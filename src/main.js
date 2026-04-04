@@ -1611,7 +1611,10 @@ body{font-family:-apple-system,BlinkMacSystemFont,'Segoe UI',sans-serif;backgrou
     <div class="hdr-cross">✝</div>
     <div><div class="hdr-title">AnchorCast</div><div class="hdr-sub">Remote</div></div>
   </div>
-  <div class="onair" id="onairBadge"><div class="onair-dot"></div>ON AIR</div>
+  <div style="display:flex;align-items:center;gap:8px">
+    <div class="onair" id="onairBadge"><div class="onair-dot"></div>ON AIR</div>
+    <button id="homeBtn" onclick="window.location.href='/'" style="background:var(--card);border:1px solid var(--border);border-radius:var(--r-xs);color:var(--text-dim);font-size:16px;padding:6px 10px;cursor:pointer;display:flex;align-items:center;justify-content:center" title="Back to main app">🏠</button>
+  </div>
 </div>
 
 <div class="status-bar">
