@@ -357,13 +357,17 @@ function renderEditor() {
   loadRichEditor();
 }
 
+var _metaDebounceTimer = null;
 function updateMeta() {
   const song = getSong();
   if (!song) return;
   song.title  = document.getElementById('songTitle').value;
   song.author = document.getElementById('songAuthor').value;
   song.key    = document.getElementById('songKey').value;
-  renderSongList(document.getElementById('searchInput').value);
+  clearTimeout(_metaDebounceTimer);
+  _metaDebounceTimer = setTimeout(() => {
+    renderSongList(document.getElementById('searchInput').value);
+  }, 300);
 }
 
 var _lyricsDebounceTimer = null;
@@ -865,35 +869,54 @@ function openSpecificSong(songId) {
 // ── Paste auto-title ──────────────────────────────────────────────────────────
 // When the user pastes into the lyrics editor, try to extract a title from the
 // pasted content and fill the title input if it's currently blank/untitled.
+function _titleCaseWords(str) {
+  return str.replace(/\b\w/g, c => c.toUpperCase());
+}
+function _extractAutoTitle(raw) {
+  const lines = raw.split('\n').map(l => l.trim()).filter(Boolean);
+  if (!lines.length) return '';
+  const firstLine = lines[0];
+  const byMatch   = firstLine.match(/^(.+?)\s+by\s+(.+)$/i);
+  const dashMatch = firstLine.match(/^(.+?)\s*[-–—]\s*(.+)$/);
+  if (byMatch && !/^\[/.test(firstLine))   return _titleCaseWords(byMatch[1].trim());
+  if (dashMatch && !/^\[/.test(firstLine)) return _titleCaseWords(dashMatch[1].trim());
+  let contentLine = '';
+  for (const line of lines) {
+    const t = line.trim();
+    if (/^\[.+\]$/.test(t) || /^\{.+\}$/.test(t)) continue;
+    if (/^(verse|chorus|bridge|pre[\s-]?chorus|outro|tag|interlude|hook|refrain|vamp)\s*\d*[:\s]?$/i.test(t)) continue;
+    contentLine = t;
+    break;
+  }
+  if (!contentLine) return '';
+  const words = contentLine.split(/\s+/).slice(0, 5);
+  return _titleCaseWords(words.join(' '));
+}
+
 document.getElementById('lyricsEditor')?.addEventListener('paste', () => {
-  // Defer so paste content is available in the textarea value
   setTimeout(() => {
     const song = getSong();
     if (!song) return;
     const titleInput = document.getElementById('songTitle');
-    // Only auto-fill if title is blank or still the generic "New Song" default
     const currentTitle = (titleInput?.value || '').trim();
     if (currentTitle && currentTitle !== 'New Song') return;
 
     const raw = document.getElementById('lyricsEditor').value.trim();
     if (!raw) return;
 
-    // Use parseLyrics to extract the title using the same logic as import
-    const parsed = parseLyrics(raw, '', '');
-    if (parsed.title && parsed.title !== 'New Song') {
-      // Trim to a reasonable length and title-case it
-      const autoTitle = parsed.title.slice(0, 60).replace(/^\[.*?\]\s*/, '').trim();
-      if (autoTitle && titleInput) {
-        titleInput.value = autoTitle;
-        song.title = autoTitle;
-        if (parsed.author && !document.getElementById('songAuthor')?.value.trim()) {
-          document.getElementById('songAuthor').value = parsed.author;
-          song.author = parsed.author;
-        }
-        renderSongList(document.getElementById('searchInput').value);
-        showToast(`✓ Title detected: "${autoTitle}"`);
+    const autoTitle = _extractAutoTitle(raw);
+    if (autoTitle && autoTitle !== 'New Song' && titleInput) {
+      titleInput.value = autoTitle;
+      song.title = autoTitle;
+      const parsed = parseLyrics(raw, '', '');
+      if (parsed.author && !document.getElementById('songAuthor')?.value.trim()) {
+        document.getElementById('songAuthor').value = parsed.author;
+        song.author = parsed.author;
       }
+      renderSongList(document.getElementById('searchInput').value);
+      showToast(`✓ Title: "${autoTitle}"`);
     }
+    onLyricsChange();
   }, 50);
 });
 
