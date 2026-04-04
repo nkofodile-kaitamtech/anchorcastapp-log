@@ -631,7 +631,7 @@ function renderSongsFiltered(items){
           songSel={songId:sid,slideIdx:si};
           document.querySelectorAll('#songsList .chip').forEach(function(x){x.classList.remove('active');});
           c.classList.add('active');
-          cmd('present-song',{songId:sid,slideIdx:si},'\\u2713 '+label+' selected');
+          cmd('present-song',{songId:sid,slideIdx:si},'\\u2713 Selected: '+label+' \\u2014 press PRESENT SONG to go live');
         };
         chips.appendChild(c);
       })(s.id,idx,sec);
@@ -656,7 +656,7 @@ function renderMedia(items){
     card.appendChild(thumb);card.appendChild(info);card.appendChild(play);
     card.onclick=function(){
       mediaSel={mediaId:item.id};
-      cmd('present-media',{mediaId:item.id},'\\u2713 '+item.title);
+      cmd('present-media',{mediaId:item.id},'\\u2713 Selected: '+item.title+' \\u2014 press PRESENT MEDIA to go live');
     };
     el.appendChild(card);
   });
