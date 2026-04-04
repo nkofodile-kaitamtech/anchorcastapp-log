@@ -89,9 +89,42 @@ window.AIDetection = (() => {
   }
 
   // ── 1. DIRECT REFERENCE DETECTION ────────────────────────────────────────
+  // Catches both numeric ("Romans 8:5") and spoken-number ("Romans eight five")
   function detectDirect(text) {
     if (!window.BibleDB) return [];
-    return window.BibleDB.detectReferences(text) || [];
+    const results = window.BibleDB.detectReferences(text) || [];
+
+    // Also detect spoken-number references: "Romans eight five", "Psalm twenty three one"
+    const lower = text.toLowerCase().replace(/[^a-z0-9\s]/g, ' ').replace(/\s+/g, ' ').trim();
+    const numWordPattern = '(?:one|two|three|four|five|six|six|seven|eight|nine|ten|eleven|twelve|thirteen|fourteen|fifteen|sixteen|seventeen|eighteen|nineteen|twenty|thirty|forty|fifty|sixty|first|second|third|fourth|fifth|sixth|seventh|eighth|ninth|tenth|\\d+)';
+    const compoundNum = `(?:${numWordPattern}(?:\\s+${numWordPattern})?)`;
+    const bookPattern = Object.keys(BOOK_NAMES)
+      .sort((a, b) => b.length - a.length)
+      .map(b => b.replace(/[.*+?^${}()|[\]\\]/g, '\\$&'))
+      .join('|');
+    const spokenRefRe = new RegExp(`(${bookPattern})\\s+(${compoundNum})(?:\\s+(?:verse\\s+)?(?:and\\s+)?(${compoundNum}))?(?:\\s|$|,|\\.)`, 'gi');
+    let m;
+    while ((m = spokenRefRe.exec(lower)) !== null) {
+      const bookStr = m[1]?.trim();
+      const chStr = m[2]?.trim();
+      const vStr = m[3]?.trim();
+      if (!bookStr || !chStr) continue;
+      const ch = wordsToNumber(chStr);
+      if (!ch) continue;
+      const v = vStr ? wordsToNumber(vStr) : null;
+      const bibleRef = window.BibleDB.parseReference?.(`${bookStr} ${ch}:${v || 1}`);
+      if (!bibleRef) continue;
+      const verseText = window.BibleDB.getVerse(bibleRef.book, ch, v || 1);
+      if (!verseText) continue;
+      // Skip if already found by numeric detection
+      if (results.some(r => r.book === bibleRef.book && r.chapter === ch && r.verse === (v || 1))) continue;
+      results.push({
+        bookIdx: BOOK_NAMES[bookStr], book: bibleRef.book, chapter: ch, verse: v || 1,
+        ref: `${bibleRef.book} ${ch}:${v || 1}`,
+        confidence: v ? 0.93 : 0.85, type: 'direct',
+      });
+    }
+    return results;
   }
 
   // ── 2. VERBAL MENTION DETECTION ──────────────────────────────────────────
