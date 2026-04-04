@@ -32,6 +32,74 @@
     </div>
     <div class="tb-divider"></div>
 
+    <nav class="web-menubar" id="webMenubar">
+      <div class="web-menu" data-menu="file">
+        <span class="web-menu-label">File</span>
+        <div class="web-menu-dropdown">
+          <div class="web-menu-item" onclick="wmAction('schedule-new')">New Schedule<span class="shortcut">Ctrl+N</span></div>
+          <div class="web-menu-sep"></div>
+          <div class="web-menu-item" onclick="wmAction('schedule-save')">Save Schedule<span class="shortcut">Ctrl+S</span></div>
+          <div class="web-menu-item" onclick="wmAction('schedule-save-as')">Save Schedule As…<span class="shortcut">Ctrl+Shift+S</span></div>
+          <div class="web-menu-sep"></div>
+          <div class="web-menu-item" onclick="wmAction('schedule-open')">Open Schedule…<span class="shortcut">Ctrl+O</span></div>
+          <div class="web-menu-sep"></div>
+          <div class="web-menu-item" onclick="wmAction('schedule-export')">Export Schedule to File…</div>
+          <div class="web-menu-item" onclick="wmAction('schedule-import')">Import Schedule from File…</div>
+        </div>
+      </div>
+      <div class="web-menu" data-menu="settings">
+        <span class="web-menu-label">Settings</span>
+        <div class="web-menu-dropdown">
+          <div class="web-menu-item" onclick="wmAction('preferences')">Preferences…<span class="shortcut">Ctrl+,</span></div>
+        </div>
+      </div>
+      <div class="web-menu" data-menu="tools">
+        <span class="web-menu-label">Tools</span>
+        <div class="web-menu-dropdown">
+          <div class="web-menu-item" onclick="wmAction('sermon-notes')">Generate Sermon Notes<span class="shortcut">Ctrl+Shift+N</span></div>
+          <div class="web-menu-item" onclick="wmAction('theme-designer')">Theme Designer<span class="shortcut">Ctrl+T</span></div>
+          <div class="web-menu-item" onclick="wmAction('presentation-editor')">Presentation Editor<span class="shortcut">Ctrl+E</span></div>
+          <div class="web-menu-item" onclick="wmAction('song-manager')">Song Manager<span class="shortcut">Ctrl+M</span></div>
+          <div class="web-menu-item" onclick="wmAction('bible-manager')">Bible Manager</div>
+          <div class="web-menu-item" onclick="wmAction('sermon-history')">Sermon History<span class="shortcut">Ctrl+H</span></div>
+          <div class="web-menu-sep"></div>
+          <div class="web-menu-item" onclick="wmAction('remote-url')">Remote Control URL…</div>
+          <div class="web-menu-item" onclick="wmAction('external-output')">External Output…</div>
+        </div>
+      </div>
+      <div class="web-menu" data-menu="display">
+        <span class="web-menu-label">Display</span>
+        <div class="web-menu-dropdown">
+          <div class="web-menu-item" onclick="wmAction('open-projection')">Open Projection<span class="shortcut">Ctrl+P</span></div>
+          <div class="web-menu-item" onclick="wmAction('close-projection')">Close Projection</div>
+          <div class="web-menu-sep"></div>
+          <div class="web-menu-item" onclick="wmAction('go-live')">Go Live<span class="shortcut">Ctrl+L</span></div>
+          <div class="web-menu-item" onclick="wmAction('next-item')">Next Item →<span class="shortcut">Ctrl+→</span></div>
+          <div class="web-menu-item" onclick="wmAction('prev-item')">Prev Item ←<span class="shortcut">Ctrl+←</span></div>
+          <div class="web-menu-item" onclick="wmAction('clear-display')">Clear Display<span class="shortcut">Ctrl+⌫</span></div>
+        </div>
+      </div>
+      <div class="web-menu" data-menu="view">
+        <span class="web-menu-label">View</span>
+        <div class="web-menu-dropdown">
+          <div class="web-menu-item" onclick="wmAction('fullscreen')">Toggle Fullscreen</div>
+          <div class="web-menu-sep"></div>
+          <div class="web-menu-item" onclick="wmAction('show-occ')">Operator Command Center<span class="shortcut">Ctrl+Shift+O</span></div>
+        </div>
+      </div>
+      <div class="web-menu" data-menu="help">
+        <span class="web-menu-label">Help</span>
+        <div class="web-menu-dropdown">
+          <div class="web-menu-item" onclick="wmAction('help')">Documentation & Help<span class="shortcut">F1</span></div>
+          <div class="web-menu-item" onclick="wmAction('shortcuts')">Keyboard Shortcuts</div>
+          <div class="web-menu-sep"></div>
+          <div class="web-menu-item" onclick="wmAction('about')">About AnchorCast</div>
+        </div>
+      </div>
+    </nav>
+
+    <div class="tb-divider"></div>
+
     <!-- Connection mode -->
     <div class="status-pill offline" id="modeToggle" title="Click to toggle Online / Offline">
       <div class="status-dot"></div>

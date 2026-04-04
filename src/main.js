@@ -799,24 +799,9 @@ function buildMenu(){
       {type:'separator'},
       {label:'Exit',accelerator:'Alt+F4',role:'quit'},
     ]},
-    // ── AnchorCast ────────────────────────────────────────────────────────
-    {label:'AnchorCast',submenu:[
-      {label:'About AnchorCast',click:showAbout},
-      {type:'separator'},
+    // ── Settings ──────────────────────────────────────────────────────────
+    {label:'Settings',submenu:[
       {label:'Preferences…',accelerator:'CmdOrCtrl+,',click:()=>createSettingsWindow()},
-      {label:'Theme Designer',accelerator:'CmdOrCtrl+T',click:createThemeWindow},
-    ]},
-    // ── Display ───────────────────────────────────────────────────────────
-    {label:'Display',submenu:[
-      {label:'Open Projection',accelerator:'CmdOrCtrl+P',click:()=>{
-        createProjectionWindow(screen.getAllDisplays()[0].id);
-      }},
-      {label:'Close Projection',click:()=>{if(projectionWindow)projectionWindow.close();}},
-      {type:'separator'},
-      {label:'Go Live',accelerator:'CmdOrCtrl+L',click:()=>mainWindow?.webContents.send('shortcut-go-live')},
-      {label:'Next Item  →',accelerator:'CmdOrCtrl+Right',click:()=>mainWindow?.webContents.send('shortcut-next')},
-      {label:'Prev Item  ←',accelerator:'CmdOrCtrl+Left',click:()=>mainWindow?.webContents.send('shortcut-prev')},
-      {label:'Clear Display',accelerator:'CmdOrCtrl+Backspace',click:()=>mainWindow?.webContents.send('shortcut-clear')},
     ]},
     // ── Tools ─────────────────────────────────────────────────────────────
     {label:'Tools',submenu:[
@@ -829,6 +814,18 @@ function buildMenu(){
       {type:'separator'},
       {label:'Remote Control URL…',click:showRemoteUrl},
       {label:'External Output…',click:()=>mainWindow?.webContents.send('open-ndi-panel')},
+    ]},
+    // ── Display ───────────────────────────────────────────────────────────
+    {label:'Display',submenu:[
+      {label:'Open Projection',accelerator:'CmdOrCtrl+P',click:()=>{
+        createProjectionWindow(screen.getAllDisplays()[0].id);
+      }},
+      {label:'Close Projection',click:()=>{if(projectionWindow)projectionWindow.close();}},
+      {type:'separator'},
+      {label:'Go Live',accelerator:'CmdOrCtrl+L',click:()=>mainWindow?.webContents.send('shortcut-go-live')},
+      {label:'Next Item  →',accelerator:'CmdOrCtrl+Right',click:()=>mainWindow?.webContents.send('shortcut-next')},
+      {label:'Prev Item  ←',accelerator:'CmdOrCtrl+Left',click:()=>mainWindow?.webContents.send('shortcut-prev')},
+      {label:'Clear Display',accelerator:'CmdOrCtrl+Backspace',click:()=>mainWindow?.webContents.send('shortcut-clear')},
     ]},
     // ── View ──────────────────────────────────────────────────────────────
     {label:'View',submenu:[

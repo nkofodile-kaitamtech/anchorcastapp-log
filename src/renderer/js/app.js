@@ -520,6 +520,98 @@ function openSettings() {
   }
 }
 
+// ─── WEB MENU BAR ────────────────────────────────────────────────────────────
+(function initWebMenubar() {
+  let _openMenu = null;
+  document.addEventListener('click', e => {
+    const label = e.target.closest('.web-menu-label');
+    const menu  = e.target.closest('.web-menu');
+    if (label && menu) {
+      e.stopPropagation();
+      if (menu === _openMenu) { menu.classList.remove('open'); _openMenu = null; }
+      else {
+        if (_openMenu) _openMenu.classList.remove('open');
+        menu.classList.add('open'); _openMenu = menu;
+      }
+      return;
+    }
+    if (_openMenu) { _openMenu.classList.remove('open'); _openMenu = null; }
+  });
+  document.querySelectorAll('.web-menu-label').forEach(lbl => {
+    lbl.addEventListener('mouseenter', () => {
+      if (_openMenu && _openMenu !== lbl.parentElement) {
+        _openMenu.classList.remove('open');
+        lbl.parentElement.classList.add('open');
+        _openMenu = lbl.parentElement;
+      }
+    });
+  });
+})();
+
+function wmAction(id) {
+  document.querySelectorAll('.web-menu.open').forEach(m => m.classList.remove('open'));
+  switch (id) {
+    case 'schedule-new':    if (typeof newSchedule === 'function') newSchedule(); break;
+    case 'schedule-save':   if (typeof saveSchedule === 'function') saveSchedule(); break;
+    case 'schedule-save-as':if (typeof saveScheduleAs === 'function') saveScheduleAs(); break;
+    case 'schedule-open':   if (typeof openSchedule === 'function') openSchedule(); break;
+    case 'schedule-export': if (typeof exportSchedule === 'function') exportSchedule(); break;
+    case 'schedule-import': if (typeof importSchedule === 'function') importSchedule(); break;
+    case 'preferences':     openSettings(); break;
+    case 'sermon-notes':    showModal('notesOverlay'); break;
+    case 'theme-designer':
+      if (window.electronAPI) window.electronAPI.openThemeDesigner({ category: 'scripture' });
+      else window.open('/theme-designer.html', '_blank');
+      break;
+    case 'presentation-editor':
+      if (window.electronAPI) window.electronAPI.openPresentationEditor();
+      else window.open('/presentation-editor.html', '_blank');
+      break;
+    case 'song-manager':
+      if (window.electronAPI) window.electronAPI.openSongManager();
+      else window.open('/song-manager.html', '_blank');
+      break;
+    case 'bible-manager':
+      if (window.electronAPI) window.electronAPI.openBibleManager();
+      else window.open('/bible-manager.html', '_blank');
+      break;
+    case 'sermon-history':
+      if (window.electronAPI) window.electronAPI.openHistory();
+      else window.open('/help.html', '_blank');
+      break;
+    case 'remote-url':      openRemotePopover(); break;
+    case 'external-output':
+      if (window.electronAPI) window.electronAPI.send('open-ndi-panel');
+      else toast('External Output requires the desktop app');
+      break;
+    case 'open-projection': openProjection(); break;
+    case 'close-projection':
+      if (typeof projWin !== 'undefined' && projWin) projWin.close();
+      break;
+    case 'go-live':         toggleGoLive(); break;
+    case 'next-item':       if (typeof navNext === 'function') navNext(); break;
+    case 'prev-item':       if (typeof navPrev === 'function') navPrev(); break;
+    case 'clear-display':   if (typeof clearDisplay === 'function') clearDisplay(); break;
+    case 'fullscreen':
+      if (document.fullscreenElement) document.exitFullscreen();
+      else document.documentElement.requestFullscreen();
+      break;
+    case 'show-occ':        if (typeof toggleOCC === 'function') toggleOCC(); break;
+    case 'help':
+      if (window.electronAPI) window.electronAPI.openHelp();
+      else window.open('/help.html', '_blank');
+      break;
+    case 'shortcuts':
+      if (typeof showShortcutsModal === 'function') showShortcutsModal();
+      else toast('Keyboard shortcuts: see Help page');
+      break;
+    case 'about':
+      if (typeof showAboutModal === 'function') showAboutModal();
+      else toast('AnchorCast — Live Sermon Display');
+      break;
+  }
+}
+
 // ─── EVENTS ───────────────────────────────────────────────────────────────────
 function bindEvents() {
   // Titlebar
