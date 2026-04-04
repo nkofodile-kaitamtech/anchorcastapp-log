@@ -293,6 +293,94 @@ app.get('/api/library', (req, res) => {
 const VALID_CONTROL_ACTIONS = ['present','present-song','present-media','present-current','clear','next','prev','presentation-next','presentation-prev'];
 let pendingControlCommands = [];
 let _controlCmdSeq = 0;
+
+function _serverProjection(module, payload) {
+  currentRenderState = { module, payload, updatedAt: Date.now() };
+  emitter.emit('render-state', currentRenderState);
+  for (const send of clients) {
+    send('render-state', currentRenderState);
+  }
+}
+
+let _serverLiveState = { songId: null, slideIdx: 0, mediaId: null, mode: null };
+
+function _handleServerSideProjection(action, data) {
+  if (action === 'clear') {
+    _serverLiveState = { songId: null, slideIdx: 0, mediaId: null, mode: null };
+    _serverProjection('clear', null);
+    return;
+  }
+  if (action === 'present-song') {
+    const songs = readJSON(SONGS_FILE, []);
+    const song = songs.find(s => String(s.id) === String(data?.songId));
+    if (song && song.sections) {
+      const idx = Math.max(0, Math.min(parseInt(data?.slideIdx ?? 0, 10) || 0, (song.sections.length || 1) - 1));
+      _serverLiveState = { songId: String(song.id), slideIdx: idx, mediaId: null, mode: 'song' };
+      const sec = song.sections[idx];
+      const lines = (sec?.lines || []).filter(l => l && l.trim());
+      _serverProjection('song', {
+        title: song.title || '',
+        author: song.author || '',
+        sectionLabel: sec?.label || '',
+        lines,
+        theme: 'song_sanctuary',
+        songVerticalAlign: 'center',
+      });
+    }
+    return;
+  }
+  if (action === 'present-media') {
+    const media = readJSON(MEDIA_FILE, []);
+    const item = media.find(m => String(m.id) === String(data?.mediaId));
+    if (item) {
+      _serverLiveState = { songId: null, slideIdx: 0, mediaId: String(item.id), mode: 'media' };
+      _serverProjection('media', {
+        id: item.id, name: item.title || item.name, path: item.path,
+        type: item.type, loop: item.loop !== false, mute: item.mute === true,
+      });
+    }
+    return;
+  }
+  if (action === 'present-current') {
+    if (_serverLiveState.mode === 'song' && _serverLiveState.songId) {
+      const songs = readJSON(SONGS_FILE, []);
+      const song = songs.find(s => String(s.id) === String(_serverLiveState.songId));
+      if (song?.sections) {
+        const idx = _serverLiveState.slideIdx;
+        const sec = song.sections[idx];
+        if (sec) {
+          const lines = (sec.lines || []).filter(l => l && l.trim());
+          _serverProjection('song', {
+            title: song.title || '', author: song.author || '',
+            sectionLabel: sec.label || '', lines,
+            theme: 'song_sanctuary', songVerticalAlign: 'center',
+          });
+        }
+      }
+    }
+    return;
+  }
+  if (action === 'next' || action === 'prev') {
+    const dir = action === 'next' ? 1 : -1;
+    if (_serverLiveState.mode === 'song' && _serverLiveState.songId) {
+      const songs = readJSON(SONGS_FILE, []);
+      const song = songs.find(s => String(s.id) === String(_serverLiveState.songId));
+      if (song?.sections?.length) {
+        const newIdx = Math.max(0, Math.min(_serverLiveState.slideIdx + dir, song.sections.length - 1));
+        _serverLiveState.slideIdx = newIdx;
+        const sec = song.sections[newIdx];
+        const lines = (sec?.lines || []).filter(l => l && l.trim());
+        _serverProjection('song', {
+          title: song.title || '', author: song.author || '',
+          sectionLabel: sec?.label || '', lines,
+          theme: 'song_sanctuary', songVerticalAlign: 'center',
+        });
+      }
+    }
+    return;
+  }
+}
+
 app.post('/api/control', (req, res) => {
   const { action, data } = req.body || {};
   if (!action || typeof action !== 'string' || !VALID_CONTROL_ACTIONS.includes(action)) {
@@ -302,6 +390,7 @@ app.post('/api/control', (req, res) => {
   pendingControlCommands.push(cmd);
   if (pendingControlCommands.length > 50) pendingControlCommands = pendingControlCommands.slice(-50);
   console.log(`[Control] cmd#${cmd.id} ${action} → ${clients.size} SSE client(s)`);
+  _handleServerSideProjection(action, data);
   emitter.emit('remote-control', cmd);
   for (const send of clients) {
     send('remote-control', cmd);
