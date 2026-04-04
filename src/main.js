@@ -3816,14 +3816,15 @@ let pcmTranscribing = false;
 let pcmQueue        = [];
 
 // ── PCM pipeline tuning for small.en on CPU ──────────────────────────────────
-// CHUNK SIZE: 3s keeps latency low for live verse detection.
-//   Shorter chunks = faster transcript delivery to the detection engine.
-//   Whisper still gets enough context per chunk for accurate decoding.
-// OVERLAP: 0.5s catches boundary words without over-suppressing new content.
+// CHUNK SIZE: 4.5s gives Whisper complete sentences with enough context.
+//   Too short (< 3s) → incomplete sentences → more errors and confusion.
+//   Too long (> 6s)  → latency too high for live use.
+// OVERLAP: 0.75s catches boundary words without over-suppressing new content.
+//   Too much overlap (> 1s) → stitching drops valid new lines.
 // RMS GATE: 180 = quiet room background noise threshold.
 //   Raise to 300+ if the mic picks up PA system hum.
-const PCM_FLUSH_SECONDS    = 3.0;
-const PCM_OVERLAP_SECONDS  = 0.5;
+const PCM_FLUSH_SECONDS    = 4.5;
+const PCM_OVERLAP_SECONDS  = 0.75;
 const PCM_MIN_RMS          = 180;
 const PCM_MIN_ACTIVE_RATIO = 0.012;
 const PCM_MAX_QUEUE_CHUNKS = 3;
@@ -3936,7 +3937,7 @@ async function processNextChunk() {
     if (useLocal) {
       try {
         const audioDurationMs = (merged.length / pcmSampleRate) * 1000;
-        // Timeout = 4× audio duration + 8s buffer (small.en on CPU: ~3-5s per 3s chunk)
+        // Timeout = 3× audio duration + 8s buffer (small.en on CPU: ~5-8s per 4.5s chunk)
         const timeoutMs = Math.ceil(Math.max(25000, audioDurationMs * 4 + 8000));
         const res = await fetch(`${WHISPER_URL}/transcribe`, {
           method: 'POST',
