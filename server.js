@@ -390,10 +390,14 @@ app.post('/api/control', (req, res) => {
   pendingControlCommands.push(cmd);
   if (pendingControlCommands.length > 50) pendingControlCommands = pendingControlCommands.slice(-50);
   console.log(`[Control] cmd#${cmd.id} ${action} → ${clients.size} SSE client(s)`);
-  _handleServerSideProjection(action, data);
-  emitter.emit('remote-control', cmd);
-  for (const send of clients) {
-    send('remote-control', cmd);
+  const SERVER_HANDLED = ['present-song','present-media','present-current','clear','next','prev'];
+  if (SERVER_HANDLED.includes(action)) {
+    _handleServerSideProjection(action, data);
+  } else {
+    emitter.emit('remote-control', cmd);
+    for (const send of clients) {
+      send('remote-control', cmd);
+    }
   }
   res.json({ ok: true });
 });
