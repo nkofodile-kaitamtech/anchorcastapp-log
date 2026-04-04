@@ -15,16 +15,15 @@ This project was originally an Electron desktop app that has been adapted to run
 
 ### AI Detection Engine (`src/renderer/js/ai-detection.js`)
 Multi-layer Bible verse detection from live sermon transcript:
-- **Direct**: Regex-based citation matching (e.g., "John 3:16") via BibleDB.detectReferences
-- **Verbal**: Spoken cues ("turn to", "book of", "Paul says in") with multi-word number support ("twenty eight" → 28)
-- **Book context tracking**: Remembers active book/chapter for 60s so "verse 28" resolves to the last-mentioned book (e.g., Romans 8:28)
-- **Keyword signatures**: ~230 regex patterns for famous verse phrases
-- **Content search**: Fuzzy n-gram matching against BibleDB with sentence-boundary extraction and context-boosted scoring
+- **Direct**: Regex-based citation matching (e.g., "John 3:16") via BibleDB.detectReferences — runs on new line only
+- **Verbal**: Spoken cues ("turn to", "go to", "bible says in") with word-to-number support
+- **Keyword signatures**: ~45 regex patterns for famous verse phrases
+- **Content search**: Fuzzy n-gram matching against BibleDB (offline fallback when Claude unavailable), debounced 1.5s
 - **Learned phrases**: User-reviewed phrases stored locally
-- **Claude AI**: Online-only, debounced 2s, detects paraphrases/allusions
-- **Cross-method dedup**: processText() deduplicates by ref, keeping highest confidence
-- Book name aliases include common abbreviations (gen, matt, rev, phil, eph, etc.)
-- Biblical word corrections in app.js fix ~60 common Whisper mishearings before detection
+- **Claude AI**: Online-only, debounced 2s, detects paraphrases/quotes/mentions
+- Rolling window: 8 lines (~25s context); emit cooldowns: 8s direct, 20s others
+- Content search runs as offline fallback only when Claude is unavailable
+- Biblical word corrections in app.js fix common Whisper mishearings before detection
 
 ### Key Files
 - `server.js` — Express web server, serves static frontend + REST API
