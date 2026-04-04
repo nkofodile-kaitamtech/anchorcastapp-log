@@ -1439,34 +1439,38 @@ function handleRemoteCmd(cmd,res,role='admin'){
     case 'present-song':
       if(!(role === 'admin' || remoteRoleCan(role,'songs'))) return deny();
       if(data && data.songId != null){
-        const payload = JSON.stringify(data || {});
-        safeExec(`(function(){ var data=${payload}; if(!window.State) return; var song=(State.songs||[]).find(function(s){return String(s.id)===String(data.songId);}); if(!song) return; if(State.currentTab!=='song'&&typeof switchTab==='function') switchTab('song'); var slideIdx=Math.max(0,Math.min(parseInt(data.slideIdx||0,10)||0,((song.sections||[]).length||1)-1)); if(typeof selectSong==='function') selectSong(song.id); State.currentSongId=song.id; State.currentSongSlideIdx=slideIdx; if(window.electronAPI&&window.electronAPI.openProjection) window.electronAPI.openProjection(); if(typeof _setLiveOn==='function') _setLiveOn(); if(typeof presentSongSlide==='function') presentSongSlide(slideIdx); })();`);
+        // Open projection window first so it's ready when the IPC handler projects
+        safeExec("if(window.electronAPI&&window.electronAPI.openProjection) window.electronAPI.openProjection();");
+        // Route through renderer's remote-control handler:
+        // _setLiveOn() → selectSong() → presentSongSlide() → sendSongToProjection()
+        // preload.js allowlist now includes 'remote-control' so this reaches the renderer.
+        safeSend('remote-control', { action: 'present-song', data });
       }
       break;
     case 'present-media':
       if(!(role === 'admin' || remoteRoleCan(role,'media'))) return deny();
       if(data && data.mediaId != null){
-        const payload = JSON.stringify(data || {});
-        safeExec(`(function(){ var data=${payload}; if(!window.State) return; var item=(State.media||[]).find(function(m){return String(m.id)===String(data.mediaId);}); if(!item) return; if(State.currentTab!=='media'&&typeof switchTab==='function') switchTab('media'); State.currentMediaId=item.id; if(typeof previewMedia==='function') previewMedia(item); if(window.electronAPI&&window.electronAPI.openProjection) window.electronAPI.openProjection(); if(typeof _setLiveOn==='function') _setLiveOn(); if(typeof presentMedia==='function') presentMedia(item); })();`);
+        safeExec("if(window.electronAPI&&window.electronAPI.openProjection) window.electronAPI.openProjection();");
+        safeSend('remote-control', { action: 'present-media', data });
       }
       break;
     case 'present-current':
       if(data && data.mode === 'scripture'){
         if(!remoteRoleCan(role,'scripture')) return deny();
-        // Exact GO LIVE flow: switch to book tab → openProjection → toggleGoLive/sendPreviewToLive
         safeExec("(function(){ try { if(typeof switchTab==='function'&&window.State&&State.currentTab!=='book') switchTab('book'); if(window.electronAPI&&window.electronAPI.openProjection) window.electronAPI.openProjection(); if(!State.isLive&&typeof toggleGoLive==='function') toggleGoLive(); else if(typeof sendPreviewToLive==='function') sendPreviewToLive(); } catch(_){} })();");
       } else if(data && data.mode === 'songs'){
         if(!(role === 'admin' || remoteRoleCan(role,'songs'))) return deny();
-        // Identical pattern — switch to song tab then GO LIVE flow
-        safeExec("(function(){ try { if(!window.State) return; if(typeof switchTab==='function'&&State.currentTab!=='song') switchTab('song'); if(!State.currentSongId){if(typeof toast==='function')toast('\\u26A0 Select a song slide first');return;} if(window.electronAPI&&window.electronAPI.openProjection) window.electronAPI.openProjection(); if(!State.isLive&&typeof toggleGoLive==='function') toggleGoLive(); else if(typeof sendPreviewToLive==='function') sendPreviewToLive(); } catch(_){} })();");
+        // open projection then route through renderer's present-current handler
+        safeExec("if(window.electronAPI&&window.electronAPI.openProjection) window.electronAPI.openProjection();");
+        safeSend('remote-control', { action: 'present-current', data });
       } else if(data && data.mode === 'media'){
         if(!(role === 'admin' || remoteRoleCan(role,'media'))) return deny();
-        // Identical pattern — switch to media tab then GO LIVE flow
-        safeExec("(function(){ try { if(!window.State) return; if(typeof switchTab==='function'&&State.currentTab!=='media') switchTab('media'); if(!State.currentMediaId){if(typeof toast==='function')toast('\\u26A0 Select a media item first');return;} if(window.electronAPI&&window.electronAPI.openProjection) window.electronAPI.openProjection(); if(!State.isLive&&typeof toggleGoLive==='function') toggleGoLive(); else if(typeof sendPreviewToLive==='function') sendPreviewToLive(); } catch(_){} })();");
+        safeExec("if(window.electronAPI&&window.electronAPI.openProjection) window.electronAPI.openProjection();");
+        safeSend('remote-control', { action: 'present-current', data });
       } else if(data && data.mode === 'presentation'){
         if(role !== 'admin') return deny();
-        // Identical pattern — switch to pres tab then GO LIVE flow
-        safeExec("(function(){ try { if(typeof switchTab==='function'&&window.State&&State.currentTab!=='pres') switchTab('pres'); if(window.electronAPI&&window.electronAPI.openProjection) window.electronAPI.openProjection(); if(!State.isLive&&typeof toggleGoLive==='function') toggleGoLive(); else if(typeof sendPreviewToLive==='function') sendPreviewToLive(); } catch(_){} })();");
+        safeExec("if(window.electronAPI&&window.electronAPI.openProjection) window.electronAPI.openProjection();");
+        safeSend('remote-control', { action: 'present-current', data });
       } else {
         if(!remoteRoleCan(role,'go-live')) return deny();
         safeExec("(function(){ if(window.electronAPI&&window.electronAPI.openProjection) window.electronAPI.openProjection(); if(!State.isLive&&typeof toggleGoLive==='function') toggleGoLive(); else if(typeof sendPreviewToLive==='function') sendPreviewToLive(); })();");
