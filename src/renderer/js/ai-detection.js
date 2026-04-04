@@ -11,9 +11,9 @@ window.AIDetection = (() => {
   let recentEmits    = new Map();
   let learnedPhrases = [];
 
-  // Rolling window — 8 lines gives ~25s of context, enough for cross-chunk refs
+  // Rolling window — 6 lines gives ~18s of context, enough for cross-chunk refs
   // without accumulating too much stale text that causes false positives
-  const WINDOW_SIZE = 8;
+  const WINDOW_SIZE = 6;
   let recentLines = [];
 
   async function init(key, callback) {
@@ -34,9 +34,11 @@ window.AIDetection = (() => {
     const key = `${det.ref}|${det.type || 'unknown'}`;
     const now  = Date.now();
     const last = recentEmits.get(key) || 0;
-    // direct = 8s cooldown (preacher may re-emphasise); others = 20s
-    const cooldownMs = det.type === 'direct' ? 8000 : 20000;
+    // direct = 8s cooldown (preacher may re-emphasise); others = 30s
+    const cooldownMs = det.type === 'direct' ? 8000 : 30000;
     if (now - last < cooldownMs) return;
+    // skip low-confidence detections from noisy methods
+    if ((det.confidence || 0) < 0.55) return;
     recentEmits.set(key, now);
     if (recentEmits.size > 150) recentEmits.delete(recentEmits.keys().next().value);
     onDetection(det);
@@ -147,7 +149,7 @@ window.AIDetection = (() => {
       new RegExp(`(?:turn to|go to|look at|open to|read from|found in|\\bin)\\s+(${bookPattern})(?:\\s+(?:chapter|chap|ch\\.?))?\\s+(\\w+)(?:\\s+(?:verse|v\\.?|and verse)\\s+(\\w+))?`, 'gi'),
       new RegExp(`(${bookPattern})\\s+(?:chapter|chap|ch\\.?)\\s+(\\w+)(?:\\s+(?:verse|v\\.?)\\s+(\\w+))?`, 'gi'),
       new RegExp(`(?:bible says|scripture says|it says|word says|god says)(?:\\s+in)?\\s+(${bookPattern})\\s+(\\w+)(?:\\s+(\\w+))?`, 'gi'),
-      new RegExp(`(?:written in|written|according to)\\s+(${bookPattern})\\s+(\\w+)(?:\\s+(\\w+))?`, 'gi'),
+      new RegExp(`(?:written in|according to)\\s+(${bookPattern})\\s+(\\w+)(?:\\s+(\\w+))?`, 'gi'),
     ];
 
     for (const pattern of patterns) {
@@ -197,12 +199,12 @@ window.AIDetection = (() => {
       { pattern: /faith.{0,20}assurance.{0,20}hoped/i,         book:'Hebrews',       ch:11, v:1  },
       { pattern: /love is patient.{0,20}kind/i,                book:'1 Corinthians', ch:13, v:4  },
       { pattern: /no condemnation.{0,30}christ jesus/i,        book:'Romans',        ch:8,  v:1  },
-      { pattern: /armor of god/i,                              book:'Ephesians',     ch:6,  v:11 },
-      { pattern: /nothing shall.{0,20}separate/i,              book:'Romans',        ch:8,  v:38 },
+      { pattern: /put on the.{0,15}armor of god/i,               book:'Ephesians',     ch:6,  v:11 },
+      { pattern: /nothing.{0,20}shall.{0,20}separate us/i,     book:'Romans',        ch:8,  v:38 },
       { pattern: /be anxious for nothing/i,                    book:'Philippians',   ch:4,  v:6  },
       { pattern: /peace.{0,20}surpasses.{0,20}understanding/i, book:'Philippians',   ch:4,  v:7  },
       { pattern: /stand at the door.{0,20}knock/i,             book:'Revelation',    ch:3,  v:20 },
-      { pattern: /wipe away.{0,20}tears/i,                     book:'Revelation',    ch:21, v:4  },
+      { pattern: /god.{0,20}wipe away.{0,20}tears/i,            book:'Revelation',    ch:21, v:4  },
       { pattern: /valley of the shadow of death/i,             book:'Psalms',        ch:23, v:4  },
       { pattern: /strength.{0,20}lord.{0,20}power/i,           book:'Ephesians',     ch:6,  v:10 },
       { pattern: /renewed.{0,20}renewing of.{0,10}mind/i,      book:'Romans',        ch:12, v:2  },
@@ -210,7 +212,7 @@ window.AIDetection = (() => {
       { pattern: /your body is a temple/i,                     book:'1 Corinthians', ch:6,  v:19 },
       { pattern: /holy spirit.{0,30}live in you/i,             book:'Romans',        ch:8,  v:11 },
       { pattern: /wages of sin is death/i,                     book:'Romans',        ch:6,  v:23 },
-      { pattern: /born again/i,                                book:'John',          ch:3,  v:3  },
+      { pattern: /must be born again/i,                         book:'John',          ch:3,  v:3  },
       { pattern: /new creation.{0,30}old.{0,20}passed/i,       book:'2 Corinthians', ch:5,  v:17 },
       { pattern: /lamp.{0,20}feet.{0,20}light.{0,20}path/i,    book:'Psalms',        ch:119,v:105 },
       { pattern: /be still.{0,20}know.{0,20}i am god/i,        book:'Psalms',        ch:46, v:10 },
@@ -218,9 +220,9 @@ window.AIDetection = (() => {
       { pattern: /come to me.{0,30}heavy laden/i,              book:'Matthew',       ch:11, v:28 },
       { pattern: /ask.{0,20}shall be given.{0,20}seek/i,       book:'Matthew',       ch:7,  v:7  },
       { pattern: /go.{0,20}make disciples.{0,20}all nations/i, book:'Matthew',       ch:28, v:19 },
-      { pattern: /great commission/i,                          book:'Matthew',       ch:28, v:19 },
-      { pattern: /he is risen|risen from the dead/i,           book:'Matthew',       ch:28, v:6  },
-      { pattern: /every knee.{0,20}bow.{0,20}every tongue/i,   book:'Philippians',   ch:2,  v:10 },
+      { pattern: /the great commission/i,                       book:'Matthew',       ch:28, v:19 },
+      { pattern: /he is not here.{0,20}he is risen/i,           book:'Matthew',       ch:28, v:6  },
+      { pattern: /every knee.{0,20}shall bow.{0,20}every tongue/i, book:'Philippians', ch:2,  v:10 },
       { pattern: /word of god.{0,30}living.{0,20}active/i,     book:'Hebrews',       ch:4,  v:12 },
       { pattern: /greater.{0,20}he that is in you/i,           book:'1 John',        ch:4,  v:4  },
       { pattern: /cast all your.{0,20}(care|anxiety)/i,        book:'1 Peter',       ch:5,  v:7  },
@@ -248,10 +250,10 @@ window.AIDetection = (() => {
     if (snippet.split(/\s+/).length < 5) return [];
     const results = window.BibleDB.searchVerses(snippet, 'KJV', 3);
     return results
-      .filter(r => r.score >= 6) // at least 3 matching words
+      .filter(r => r.score >= 10) // at least 5 matching bigrams to avoid noise
       .map(r => ({
         book: r.book, chapter: r.chapter, verse: r.verse, ref: r.ref,
-        text: r.text, type: 'content', confidence: Math.min(0.45 + (r.score * 0.04), 0.80),
+        text: r.text, type: 'content', confidence: Math.min(0.50 + (r.score * 0.03), 0.80),
       }));
   }
 

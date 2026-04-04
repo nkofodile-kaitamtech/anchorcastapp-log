@@ -104,11 +104,6 @@ def get_recent_context() -> str:
 _BASE_PROMPT = (
     # Genre signal — the single most impactful thing in initial_prompt
     'Church sermon. Preaching. Bible reading. Scripture. Prayer. Worship. '
-    # Common church vocabulary Whisper often mishears
-    'soul shepherd pastures righteousness valley shadow mercy grace throne kingdom '
-    'repent salvation covenant testimony sanctify glorify redeem hallelujah amen. '
-    'propitiation atonement reconciliation justification sanctification redemption '
-    'transgression iniquity trespass forgiveness repentance baptism communion. '
     # Bible books — keeps Whisper from substituting common English words
     'Genesis Exodus Leviticus Numbers Deuteronomy Joshua Judges Ruth Samuel Kings '
     'Chronicles Ezra Nehemiah Esther Job Psalms Proverbs Ecclesiastes Isaiah '
@@ -117,18 +112,11 @@ _BASE_PROMPT = (
     'Acts Romans Corinthians Galatians Ephesians Philippians Colossians '
     'Thessalonians Timothy Titus Philemon Hebrews James Peter Jude Revelation. '
     # Bible characters — prevents name substitutions
-    'Abraham Isaac Jacob Moses Aaron David Solomon Elijah Elisha Isaiah Jeremiah '
-    'Ezekiel Daniel Jonah Nehemiah Paul Peter James John Timothy Titus Philemon '
-    'Mary Joseph Lazarus Martha Nicodemus Pilate Barabbas Stephen Barnabas Silas. '
-    # Common KJV / archaic words
-    'thee thou thy thine hath doth saith hast shalt wilt wouldst verily '
-    'behold wherefore therefore lest whereby wherein whereas unto. '
-    # Common verse phrases that get garbled
-    'The LORD is my shepherd I shall not want. '
-    'For God so loved the world that he gave his only begotten Son. '
-    'I can do all things through Christ which strengtheneth me. '
-    'Trust in the LORD with all thine heart. '
-    'The Lord is my light and my salvation.'
+    'Abraham Isaac Jacob Moses David Solomon Elijah Elisha '
+    'Paul Barnabas Silas Nicodemus Lazarus Pilate. '
+    # Unique theological terms Whisper commonly mishears
+    'propitiation atonement sanctification justification '
+    'hallelujah amen.'
 )
 
 def build_initial_prompt() -> str:
@@ -191,19 +179,11 @@ def _transcribe_params():
             'Timothy Hebrews James Peter Jude Revelation Genesis Exodus Proverbs '
             'Deuteronomy Leviticus Numbers Joshua Judges Chronicles Nehemiah Ecclesiastes '
             'Habakkuk Zephaniah Zechariah Malachi Obadiah Micah Nahum Haggai Lamentations '
-            'Jesus Christ Holy Spirit God Lord Saviour Amen Hallelujah '
+            'Jesus Christ Amen Hallelujah '
             'Abraham Isaac Jacob Moses David Solomon Elijah Elisha Paul Barnabas Silas '
-            'Nicodemus Lazarus Pilate Barabbas Martha Mary Joseph '
-            'shepherd want pastures waters restoreth soul righteousness '
-            'valley shadow fear evil rod staff anoint runneth goodness mercy dwell '
-            'begotten perish everlasting eternal salvation redemption '
-            'propitiation atonement reconciliation justification sanctification '
-            'transgression iniquity trespass forgiveness repentance baptism communion '
-            'thee thou thy thine saith hath shalt verily behold unto wherefore '
-            'grace faith hope love mercy covenant salvation redemption sanctification '
-            'hallowed trespasses kingdom glory power forever '
-            'crucified resurrection ascension intercession '
-            'discipleship fellowship faithful faithfulness righteous'
+            'Nicodemus Lazarus Pilate '
+            'propitiation atonement sanctification justification '
+            'begotten crucified resurrection'
         ),
     )
 
