@@ -100,16 +100,16 @@ window.AIDetection = (() => {
     //   "Ephesians chapter one verse seven",
     //   "Ephesians chapter number one verse seven"
     const lower = text.toLowerCase().replace(/[^a-z0-9\s]/g, ' ').replace(/\s+/g, ' ').trim();
-    const numWordPattern = '(?:one|two|three|four|five|six|seven|eight|nine|ten|eleven|twelve|thirteen|fourteen|fifteen|sixteen|seventeen|eighteen|nineteen|twenty|thirty|forty|fifty|sixty|first|second|third|fourth|fifth|sixth|seventh|eighth|ninth|tenth|\\d+)';
-    const compoundNum = `(?:${numWordPattern}(?:\\s+${numWordPattern})?)`;
+    const spokenWord = '(?:one|two|three|four|five|six|seven|eight|nine|ten|eleven|twelve|thirteen|fourteen|fifteen|sixteen|seventeen|eighteen|nineteen|twenty|thirty|forty|fifty|sixty|first|second|third|fourth|fifth|sixth|seventh|eighth|ninth|tenth)';
+    const numToken = `(?:\\d+|${spokenWord}(?:\\s+${spokenWord})?)`;
     const bookPattern = Object.keys(BOOK_NAMES)
       .sort((a, b) => b.length - a.length)
       .map(b => b.replace(/[.*+?^${}()|[\]\\]/g, '\\$&'))
       .join('|');
     const chPrefix = '(?:chapter\\s+(?:number\\s+)?|chap(?:ter)?\\s+)?';
     const vPrefix = '(?:verse\\s+(?:number\\s+)?|v\\.?\\s+)?';
-    const spokenRefRe = new RegExp(`(${bookPattern})\\s+${chPrefix}(${compoundNum})(?:\\s+${vPrefix}(?:and\\s+)?(${compoundNum}))?(?:\\s|$|,|\\.)`, 'gi');
-    const loosVerseRe = new RegExp(`verse\\s+(?:number\\s+)?(${compoundNum})`, 'gi');
+    const spokenRefRe = new RegExp(`(${bookPattern})\\s+${chPrefix}(${numToken})(?:\\s+${vPrefix}(?:and\\s+)?(${numToken}))?(?:\\s|$|,|\\.)`, 'gi');
+    const loosVerseRe = new RegExp(`verse\\s+(?:number\\s+)?(${numToken})`, 'gi');
     let m;
     while ((m = spokenRefRe.exec(lower)) !== null) {
       const bookStr = m[1]?.trim();
