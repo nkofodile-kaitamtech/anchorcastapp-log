@@ -521,35 +521,31 @@ function openSettings() {
 }
 
 // ─── WEB MENU BAR ────────────────────────────────────────────────────────────
-(function initWebMenubar() {
-  let _openMenu = null;
-  document.addEventListener('click', e => {
-    const label = e.target.closest('.web-menu-label');
-    const menu  = e.target.closest('.web-menu');
-    if (label && menu) {
-      e.stopPropagation();
-      if (menu === _openMenu) { menu.classList.remove('open'); _openMenu = null; }
-      else {
-        if (_openMenu) _openMenu.classList.remove('open');
-        menu.classList.add('open'); _openMenu = menu;
-      }
-      return;
-    }
-    if (_openMenu) { _openMenu.classList.remove('open'); _openMenu = null; }
-  });
+let _wmOpen = null;
+function _wmCloseAll() { if (_wmOpen) { _wmOpen.classList.remove('open'); _wmOpen = null; } }
+document.addEventListener('mousedown', e => {
+  if (_wmOpen && !e.target.closest('.web-menu')) _wmCloseAll();
+});
+document.addEventListener('DOMContentLoaded', () => {
   document.querySelectorAll('.web-menu-label').forEach(lbl => {
+    lbl.addEventListener('click', e => {
+      e.stopPropagation();
+      const menu = lbl.parentElement;
+      if (menu === _wmOpen) { _wmCloseAll(); }
+      else { _wmCloseAll(); menu.classList.add('open'); _wmOpen = menu; }
+    });
     lbl.addEventListener('mouseenter', () => {
-      if (_openMenu && _openMenu !== lbl.parentElement) {
-        _openMenu.classList.remove('open');
+      if (_wmOpen && _wmOpen !== lbl.parentElement) {
+        _wmCloseAll();
         lbl.parentElement.classList.add('open');
-        _openMenu = lbl.parentElement;
+        _wmOpen = lbl.parentElement;
       }
     });
   });
-})();
+});
 
 function wmAction(id) {
-  document.querySelectorAll('.web-menu.open').forEach(m => m.classList.remove('open'));
+  _wmCloseAll();
   switch (id) {
     case 'schedule-new':    if (typeof newSchedule === 'function') newSchedule(); break;
     case 'schedule-save':   if (typeof saveSchedule === 'function') saveSchedule(); break;
@@ -589,25 +585,26 @@ function wmAction(id) {
       if (typeof projWin !== 'undefined' && projWin) projWin.close();
       break;
     case 'go-live':         toggleGoLive(); break;
-    case 'next-item':       if (typeof navNext === 'function') navNext(); break;
-    case 'prev-item':       if (typeof navPrev === 'function') navPrev(); break;
-    case 'clear-display':   if (typeof clearDisplay === 'function') clearDisplay(); break;
+    case 'next-item':       if (typeof nextActiveItem === 'function') nextActiveItem(); break;
+    case 'prev-item':       if (typeof prevActiveItem === 'function') prevActiveItem(); break;
+    case 'clear-display':   if (typeof ccClear === 'function') ccClear(); break;
     case 'fullscreen':
       if (document.fullscreenElement) document.exitFullscreen();
       else document.documentElement.requestFullscreen();
       break;
-    case 'show-occ':        if (typeof toggleOCC === 'function') toggleOCC(); break;
+    case 'show-occ': {
+      const cc = document.getElementById('commandCenter');
+      if (cc) { cc.style.display = ''; const b = document.getElementById('ccBody'); if (b) b.style.display = 'block'; }
+      break;
+    }
     case 'help':
-      if (window.electronAPI?.openHelp) window.electronAPI.openHelp();
-      else window.open('/help.html', '_blank');
+      window.open('/help.html', '_blank');
       break;
     case 'shortcuts':
-      if (typeof showShortcutsModal === 'function') showShortcutsModal();
-      else toast('Keyboard shortcuts: see Help page');
+      window.open('/help.html', '_blank');
       break;
     case 'about':
-      if (typeof showAboutModal === 'function') showAboutModal();
-      else toast('AnchorCast — Live Sermon Display');
+      toast('AnchorCast v1.1 — Live Sermon Display & Worship Presentation');
       break;
   }
 }
@@ -7774,17 +7771,19 @@ function ccClear(){
 
 setInterval(() => { updateCommandCenter(); }, 1500);
 
-document.getElementById('ccToggle')?.addEventListener('click',()=>{
-  const body=document.getElementById('ccBody');
-  const btn=document.getElementById('ccToggle');
-  const collapsed = body.style.display==='none';
-  body.style.display = collapsed ? 'block':'none';
-  btn.textContent = collapsed ? '—' : '□';
-});
+document.addEventListener('DOMContentLoaded', () => {
+  document.getElementById('ccToggle')?.addEventListener('click',()=>{
+    const body=document.getElementById('ccBody');
+    const btn=document.getElementById('ccToggle');
+    const collapsed = body.style.display==='none';
+    body.style.display = collapsed ? 'block':'none';
+    btn.textContent = collapsed ? '—' : '□';
+  });
 
-document.getElementById('ccClose')?.addEventListener('click',()=>{
-  const cc=document.getElementById('commandCenter');
-  if(cc) cc.style.display='none';
+  document.getElementById('ccClose')?.addEventListener('click',()=>{
+    const cc=document.getElementById('commandCenter');
+    if(cc) cc.style.display='none';
+  });
 });
 
 // Restore OCC from View menu
