@@ -1120,34 +1120,26 @@ function setupElectronEvents() {
         if (!State.songs?.length) { try { await reloadSongs(); } catch(_){} }
         const song = (State.songs || []).find(s => String(s.id) === String(payload?.songId));
         if (!song) return;
+        _setLiveOn();
         if (State.currentTab !== 'song') switchTab('song');
         selectSong(song.id);
         const slideIdx = Math.max(0, Math.min(parseInt(payload?.slideIdx ?? 0, 10) || 0, (song.sections?.length || 1) - 1));
-        State.currentSongId = song.id;
-        State.currentSongSlideIdx = slideIdx;
+        presentSongSlide(slideIdx);
+        toast(`📱 Remote Song: ${song.title} — ${(song.sections?.[slideIdx]?.label) || ('Slide ' + (slideIdx + 1))}`);
         break;
       }
       case 'present-media': {
         if (!State.media?.length) { try { await loadMedia(); } catch(_){} }
         const item = (State.media || []).find(m => String(m.id) === String(payload?.mediaId));
         if (!item) return;
+        _setLiveOn();
         if (State.currentTab !== 'media') switchTab('media');
-        State.currentMediaId = item.id;
+        previewMedia(item);
+        presentMedia(item);
+        toast(`📱 Remote Media: ${item.title || item.name || 'Media'}`);
         break;
       }
       case 'present-current': {
-        const mode = payload?.mode;
-        if (mode === 'songs' || mode === 'song') {
-          if (State.currentTab !== 'song') switchTab('song');
-          if (!State.currentSongId) { toast('⚠ Select a song slide first'); break; }
-        } else if (mode === 'media') {
-          if (State.currentTab !== 'media') switchTab('media');
-          if (!State.currentMediaId) { toast('⚠ Select a media item first'); break; }
-        } else if (mode === 'presentation') {
-          if (State.currentTab !== 'pres') switchTab('pres');
-        } else if (mode === 'scripture') {
-          if (State.currentTab !== 'book') switchTab('book');
-        }
         if (!State.isLive) _setLiveOn();
         sendPreviewToLive();
         break;

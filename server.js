@@ -38,7 +38,13 @@ app.use(express.json({ limit: '50mb' }));
 app.use('/assets', express.static(path.join(__dirname, 'assets')));
 app.use('/data', express.static(path.join(__dirname, 'data')));
 
-app.use(express.static(path.join(__dirname, 'src', 'renderer')));
+app.use(express.static(path.join(__dirname, 'src', 'renderer'), {
+  setHeaders: (res) => {
+    res.setHeader('Cache-Control', 'no-cache, no-store, must-revalidate');
+    res.setHeader('Pragma', 'no-cache');
+    res.setHeader('Expires', '0');
+  }
+}));
 
 app.get('/api/settings', (req, res) => {
   const defaults = {
@@ -295,6 +301,7 @@ app.post('/api/control', (req, res) => {
   const cmd = { id: ++_controlCmdSeq, action, data: data || null };
   pendingControlCommands.push(cmd);
   if (pendingControlCommands.length > 50) pendingControlCommands = pendingControlCommands.slice(-50);
+  console.log(`[Control] cmd#${cmd.id} ${action} → ${clients.size} SSE client(s)`);
   emitter.emit('remote-control', cmd);
   for (const send of clients) {
     send('remote-control', cmd);
@@ -631,7 +638,7 @@ function renderSongsFiltered(items){
           songSel={songId:sid,slideIdx:si};
           document.querySelectorAll('#songsList .chip').forEach(function(x){x.classList.remove('active');});
           c.classList.add('active');
-          cmd('present-song',{songId:sid,slideIdx:si},'\\u2713 Selected: '+label+' \\u2014 press PRESENT SONG to go live');
+          cmd('present-song',{songId:sid,slideIdx:si},'\\u2713 '+label+' \\u2014 Sent to projection');
         };
         chips.appendChild(c);
       })(s.id,idx,sec);
@@ -656,7 +663,7 @@ function renderMedia(items){
     card.appendChild(thumb);card.appendChild(info);card.appendChild(play);
     card.onclick=function(){
       mediaSel={mediaId:item.id};
-      cmd('present-media',{mediaId:item.id},'\\u2713 Selected: '+item.title+' \\u2014 press PRESENT MEDIA to go live');
+      cmd('present-media',{mediaId:item.id},'\\u2713 '+item.title+' \\u2014 Sent to projection');
     };
     el.appendChild(card);
   });
