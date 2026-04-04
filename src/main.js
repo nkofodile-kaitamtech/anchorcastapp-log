@@ -199,6 +199,10 @@ function ensureBundledKjv(){
 
 
 
+function sanitizeBibleTranslation(name) {
+  return String(name || 'custom').replace(/[^a-zA-Z0-9]/g, '').toLowerCase() || 'custom';
+}
+
 function sanitizeFileName(name = 'file') {
   const base = path.basename(String(name)).replace(/[<>:"/\\|?*\x00-\x1F]/g, '_').trim();
   return base || 'file';
@@ -459,9 +463,12 @@ async function startRendererServer() {
     const rendererDir = path.join(__dirname, 'renderer');
     rendererServer = http.createServer((req, res) => {
       // Simple static file server for the renderer
-      let filePath = path.join(rendererDir, req.url === '/' ? 'index.html' : req.url.split('?')[0]);
+      let urlPath;
+      try { urlPath = decodeURIComponent((req.url || '/').split('?')[0]); }
+      catch(_) { res.writeHead(400); res.end('Bad Request'); return; }
+      let filePath = path.resolve(path.join(rendererDir, urlPath === '/' ? 'index.html' : urlPath));
       // Prevent path traversal
-      if (!filePath.startsWith(rendererDir)) {
+      if (!filePath.startsWith(rendererDir + path.sep) && filePath !== rendererDir) {
         res.writeHead(403); res.end(); return;
       }
       fs.readFile(filePath, (err, data) => {
@@ -3439,9 +3446,13 @@ ipcMain.handle('get-app-info',()=>({
 
 // Bible search for Presentation Editor scripture picker
 ipcMain.handle('pres-bible-search', async (_, { query, translation }) => {
-  const dataDir = path.join(__dirname, '..', 'data');
-  const file = path.join(dataDir, `${(translation||'kjv').toLowerCase()}.json`);
-  if (!fs.existsSync(file)) return { results: [], error: 'Translation not installed' };
+  const safe = sanitizeBibleTranslation(translation || 'kjv');
+  let file = null;
+  for (const dir of getBibleSearchDirs()) {
+    const candidate = path.join(dir, `${safe}.json`);
+    if (fs.existsSync(candidate)) { file = candidate; break; }
+  }
+  if (!file) return { results: [], error: 'Translation not installed' };
   try {
     const data = JSON.parse(fs.readFileSync(file, 'utf-8'));
     const q = (query || '').toLowerCase().trim();
@@ -3535,7 +3546,8 @@ ipcMain.handle('save-bible-version', async (_, translation, data) => {
   try {
     const dataDir = BIBLE_DIR;
     fs.mkdirSync(dataDir, { recursive: true });
-    const file = path.join(dataDir, `${String(translation || 'custom').toLowerCase()}.json`);
+    const safe = sanitizeBibleTranslation(translation);
+    const file = path.join(dataDir, `${safe}.json`);
     const payload = typeof data === 'string' ? data : JSON.stringify(data);
     fs.writeFileSync(file, payload, 'utf-8');
     let count = 0;
@@ -3551,7 +3563,8 @@ ipcMain.handle('import-translation', async (_, { abbrev, data } = {}) => {
   try {
     const dataDir = BIBLE_DIR;
     fs.mkdirSync(dataDir, { recursive: true });
-    const file = path.join(dataDir, `${String(abbrev || 'custom').toLowerCase()}.json`);
+    const safe = sanitizeBibleTranslation(abbrev);
+    const file = path.join(dataDir, `${safe}.json`);
     const payload = typeof data === 'string' ? data : JSON.stringify(data);
     fs.writeFileSync(file, payload, 'utf-8');
     let verseCount = 0;
@@ -3566,9 +3579,10 @@ ipcMain.handle('import-translation', async (_, { abbrev, data } = {}) => {
 // Delete a Bible translation
 ipcMain.handle('delete-bible-version', async (_, translation) => {
   try {
-    if (String(translation || '').toUpperCase() === 'KJV') return { success: false, error: 'KJV is built in and cannot be removed' };
+    const safe = sanitizeBibleTranslation(translation);
+    if (safe === 'kjv') return { success: false, error: 'KJV is built in and cannot be removed' };
     const dataDir = BIBLE_DIR;
-    const file = path.join(dataDir, `${translation.toLowerCase()}.json`);
+    const file = path.join(dataDir, `${safe}.json`);
     if (fs.existsSync(file)) {
       fs.unlinkSync(file);
       console.log(`[BibleDB] Deleted ${file}`);
@@ -3581,9 +3595,10 @@ ipcMain.handle('delete-bible-version', async (_, translation) => {
 });
 ipcMain.handle('delete-translation', async (_, translation) => {
   try {
+    const safe = sanitizeBibleTranslation(translation);
+    if (safe === 'kjv') return { success: false, error: 'KJV is built in and cannot be removed' };
     const dataDir = BIBLE_DIR;
-    const file = path.join(dataDir, `${translation.toLowerCase()}.json`);
-    if (String(translation || '').toUpperCase() === 'KJV') return { success: false, error: 'KJV is built in and cannot be removed' };
+    const file = path.join(dataDir, `${safe}.json`);
     if (fs.existsSync(file)) fs.unlinkSync(file);
     if (mainWindow) mainWindow.webContents.send('bible-versions-updated');
     return { success: true };
@@ -5928,7 +5943,16 @@ ipcMain.handle('consume-pending-schedule-open', () => {
 });
 
 ipcMain.handle('load-schedule-file', async (_, filename) => {
-  const filePath = path.isAbsolute(filename) ? filename : path.join(SCHEDULES_DIR, filename);
+  let filePath;
+  if (path.isAbsolute(filename)) {
+    filePath = path.resolve(filename);
+    if (!_looksLikeSchedulePath(filePath)) return { success: false, error: 'Invalid schedule file' };
+  } else {
+    const safeName = path.basename(String(filename || ''));
+    if (!safeName) return { success: false, error: 'Invalid filename' };
+    filePath = path.resolve(path.join(SCHEDULES_DIR, safeName));
+    if (!filePath.startsWith(path.resolve(SCHEDULES_DIR) + path.sep)) return { success: false, error: 'Invalid path' };
+  }
   try{
     const data = JSON.parse(fs.readFileSync(filePath, 'utf-8'));
     _touchRecentSchedule(filePath, data.name);
@@ -5954,7 +5978,11 @@ ipcMain.handle('load-schedules', () => {
 
 ipcMain.handle('delete-schedule', (_, filename) => {
   try{
-    fs.unlinkSync(path.join(SCHEDULES_DIR, filename));
+    const safeName = path.basename(String(filename || ''));
+    if (!safeName) return { success: false, error: 'Invalid filename' };
+    const target = path.resolve(path.join(SCHEDULES_DIR, safeName));
+    if (!target.startsWith(path.resolve(SCHEDULES_DIR) + path.sep)) return { success: false, error: 'Invalid path' };
+    fs.unlinkSync(target);
     _refreshRecentSchedulesMenu();
     return { success: true };
   } catch(e){ return { success: false }; }

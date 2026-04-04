@@ -53,6 +53,12 @@ The remote control page is served at `/remote` from `server.js`. Architecture:
 - **Two-step flow** (matches Electron): Song/media chip tap → `present-song`/`present-media` just selects (sets State). PRESENT SONG/MEDIA button → `present-current` with mode triggers actual projection via `sendPreviewToLive()`.
 - **`_remoteStep(dir, mode)`** — Routes next/prev by `State.liveContentType` (not UI tab state) to correctly advance the live content.
 
+### Electron Security Hardening
+- `sanitizeBibleTranslation()` strips all non-alphanumeric chars from translation names before file paths in `save-bible-version`, `delete-bible-version`, `import-translation`, `delete-translation`, and `pres-bible-search`
+- Renderer static server (`startRendererServer`) uses `decodeURIComponent` + `path.resolve` + strict `startsWith` check to prevent path traversal
+- `delete-schedule` uses `path.basename` + resolved path check to prevent directory traversal
+- `pres-bible-search` uses `getBibleSearchDirs()` to find translations in all search dirs (not just hardcoded legacy path)
+
 ### Desktop-only features (unavailable in web mode)
 - NDI video output (requires native C++ addon)
 - Local Whisper transcription (requires Python + GPU)
