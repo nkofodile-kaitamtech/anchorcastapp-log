@@ -1,0 +1,1446 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+  <meta charset="UTF-8">
+  <meta http-equiv="Content-Security-Policy"
+    content="default-src 'self' http://127.0.0.1:* https://fonts.googleapis.com https://fonts.gstatic.com https://api.anthropic.com;
+             script-src 'self' 'unsafe-inline' http://127.0.0.1:*;
+             style-src 'self' 'unsafe-inline' https://fonts.googleapis.com;
+             media-src 'self' http://127.0.0.1:* mediastream: blob:;
+             connect-src 'self' http://127.0.0.1:* https://api.anthropic.com wss: ws:;">
+  <meta name="viewport" content="width=device-width, initial-scale=1.0">
+  <title>AnchorCast</title>
+  <link rel="stylesheet" href="css/app.css">
+  <link rel="stylesheet" href="css/anchorcast-theme.css">
+</head>
+<body>
+<div id="app">
+  <div id="appBootOverlay" style="position:fixed;inset:0;z-index:9999;display:flex;align-items:center;justify-content:center;background:rgba(8,16,29,.92);backdrop-filter:blur(10px)">
+    <div class="card" style="width:min(560px,90vw);padding:32px 30px;display:flex;align-items:center;gap:22px">
+      <img src="../../assets/anchorcast-splash.png" alt="AnchorCast" style="width:96px;height:96px;object-fit:contain">
+      <div style="flex:1">
+        <div style="font-size:28px;font-weight:800;line-height:1.05;background:linear-gradient(135deg,#fff,#bae6fd 40%,#c4b5fd 70%,#38bdf8);-webkit-background-clip:text;color:transparent">AnchorCast</div>
+        <div style="margin-top:6px;color:#94a3b8;letter-spacing:.14em;text-transform:uppercase;font-size:11px">Preparing media, themes and live transcript</div>
+        <div class="ac-loading-shimmer" style="height:10px;margin-top:18px;border-radius:999px;background-color:rgba(148,163,184,.12)"></div>
+      </div>
+    </div>
+  </div>
+
+  <!-- ── TITLEBAR ─────────────────────────────────────────────────────── -->
+  <div class="titlebar">
+    <div class="brand">
+      <div class="brand-icon"><img src="../../assets/anchorcast-logo.png" alt="AnchorCast"></div>
+      <div>
+        <div>AnchorCast</div>
+        <div class="brand-sub">Live Sermon Display</div>
+      </div>
+    </div>
+    <div class="tb-divider"></div>
+
+    <!-- Connection mode -->
+    <div class="status-pill offline" id="modeToggle" title="Click to toggle Online / Offline">
+      <div class="status-dot"></div>
+      <span id="modeLabel">Online</span>
+    </div>
+
+    <!-- Display mode -->
+    <div class="mode-badge manual" id="displayModeBadge" title="Click to toggle Auto / Manual mode">Manual</div>
+
+    <div class="tb-spacer"></div>
+
+    <!-- Translation selector -->
+    <select class="trans-select" id="globalTranslation" title="Bible translation">
+      <option value="KJV" selected>KJV</option>
+      
+      <option value="NIV">NIV</option>
+      <option value="NLT">NLT</option>
+      <option value="ESV">ESV</option>
+      <option value="NASB">NASB</option>
+    </select>
+
+    <!-- Projection display selector -->
+    <button class="tb-btn" id="projectionBtn" title="Open projection window">⛶ Projection</button>
+
+    <!-- Theme picker -->
+    <div class="theme-swatches" title="Display theme">
+      <div class="theme-swatch active" data-t="sanctuary" title="Sanctuary"></div>
+      <div class="theme-swatch" data-t="dawn" title="Dawn"></div>
+      <div class="theme-swatch" data-t="deep" title="Deep"></div>
+    </div>
+
+    <div class="tb-divider"></div>
+    <button class="tb-btn" id="historyBtn" title="Sermon History (Cmd+H)">📝 History</button>
+    <button class="tb-btn" id="themeBtn" title="Theme Designer (Cmd+T)">🎨 Themes</button>
+    <button class="tb-btn" id="songsBtn" title="Song Manager">🎵 Songs</button>
+    <button class="tb-btn" id="remoteBtn" title="Remote Control URL">📱 Remote</button>
+    <div class="tb-divider"></div>
+    <button class="tb-btn icon" id="settingsBtn" title="Settings">⚙</button>
+    <button class="tb-btn icon" id="notesBtn" title="Generate sermon notes">✦</button>
+
+    <!-- Go Live -->
+    <div class="go-live-btn" id="goLiveBtn">
+      <div class="live-indicator"></div>
+      <span id="goLiveTxt">Project Live</span>
+    </div>
+  </div>
+
+  <!-- ── MAIN GRID ──────────────────────────────────────────────────── -->
+  <div class="grid" id="mainGrid">
+
+    <!-- ── COL 1: LIVE TRANSCRIPT ──────────────────────────────────── -->
+    <div class="col col--tall" id="col1" style="flex:0 0 220px;min-width:140px">
+      <div class="panel panel--tall" id="transcriptPanel">
+        <div class="panel-header">
+          <div class="panel-title">🎙 Live Transcript</div>
+          <div class="panel-actions">
+            <!-- Transcription source toggle: cycles LIVE → LOCAL → CLOUD -->
+            <div id="srcToggleWrap" title="Click to switch transcription source"
+              style="display:flex;align-items:center;gap:4px;cursor:pointer;user-select:none"
+              onclick="cycleTranscriptSource()">
+              <span id="srcToggleDot"
+                style="width:7px;height:7px;border-radius:50%;background:#2ecc71;flex-shrink:0;transition:background .2s"></span>
+              <span id="srcToggleLabel"
+                style="font-size:9px;font-weight:700;letter-spacing:.04em;color:#2ecc71;transition:color .2s">LIVE</span>
+            </div>
+            <div class="mic-levels" id="micLevels">
+              <div class="mic-bar"></div><div class="mic-bar"></div>
+              <div class="mic-bar"></div><div class="mic-bar"></div>
+              <div class="mic-bar"></div>
+            </div>
+          </div>
+        </div>
+        <div class="panel-body" id="transcriptBody">
+          <div class="empty-state">
+            <span class="empty-icon">🎤</span>
+            Press <strong>Start Transcript</strong> to begin.<br>
+            Speak or play audio — verses will be<br>detected automatically.
+          </div>
+        </div>
+        <div class="transcript-footer">
+          <button class="btn-record transcript-footer__record" id="recordBtn">▶ Start Transcript</button>
+          <div class="transcript-footer__grid">
+            <button class="btn-sm" id="audioUploadBtn" title="Transcribe an audio file">🎵 File</button>
+            <input type="file" id="audioFileInput" accept="audio/*,video/*" style="display:none">
+            <button class="btn-sm" id="clearTranscriptBtn" title="Clear transcript">↺</button>
+            <button class="btn-sm" id="reviewTranscriptBtn" title="Review transcript lines">📝</button>
+            <button class="btn-sm" id="clipGeneratorBtn" title="Open clip generator">🎬</button>
+            <button class="btn-sm" id="analyticsDashboardBtn" title="Open analytics dashboard">📊</button>
+
+            <button class="btn-sm" id="sermonIntelligenceBtn" title="Open sermon intelligence engine">🧠</button>
+            <button class="btn-sm" id="liveSmartSuggestionsBtn" title="Open live smart suggestions">💡</button>
+            <button class="btn-sm" id="autoServiceBuilderBtn" title="Open auto service builder">🪄</button>
+            <button class="btn-sm" id="serviceArchiveBtn" title="Open service archive and search center">🗂</button>
+            <button class="btn-sm" id="serviceReplayBtn" title="Open service replay timeline">⏯</button>
+          </div>
+          <button class="btn-sm transcript-footer__export" id="exportTranscriptBtn" title="Export transcript">↓ Export</button>
+        </div>
+        <!-- Adaptive memory controls -->
+        <div style="padding:4px 8px 6px;border-top:1px solid var(--border);display:flex;align-items:center;gap:6px;flex-wrap:wrap">
+          <select id="tmSpeakerSelect" title="Speaker profile for adaptive corrections"
+            style="flex:1;min-width:0;background:var(--card);border:1px solid var(--border);border-radius:4px;
+              color:var(--text-dim);font-size:10px;padding:3px 5px;font-family:inherit;cursor:pointer"
+            onchange="if(window.TranscriptMemory) TranscriptMemory.setProfile(this.value)">
+            <option value="">👤 Speaker…</option>
+          </select>
+          <button id="tmToggleBtn" title="Toggle adaptive corrections"
+            style="padding:3px 7px;background:rgba(201,168,76,.08);border:1px solid var(--border);
+              border-radius:4px;color:var(--text-dim);font-size:9px;font-weight:700;cursor:pointer;
+              font-family:inherit;white-space:nowrap"
+            onclick="toggleAdaptiveCorrections()">🧠 ON</button>
+          <button title="View learning suggestions"
+            style="padding:3px 7px;background:var(--card);border:1px solid var(--border);
+              border-radius:4px;color:var(--text-dim);font-size:9px;cursor:pointer;font-family:inherit"
+            onclick="openAdaptiveSettings()">⚙</button>
+        </div>
+        <!-- Manual text input for testing without microphone -->
+        <div class="transcript-manual" id="transcriptManual" style="display:none">
+          <input class="transcript-manual-input" id="manualInput"
+            placeholder="Type sermon text and press Enter to test AI detection…"
+            autocomplete="off" spellcheck="false">
+        </div>
+      </div>
+    </div>
+
+    <div class="col-resizer" id="cr1"></div>
+
+    <!-- ── COL 2: SCHEDULE ──────────────────────────────────────────────── -->
+    <div class="col col--tall" id="col2" style="flex:0 0 220px;min-width:140px">
+      <div class="panel panel--tall" id="queuePanel">
+        <div class="panel-header">
+          <div class="panel-title">
+            📋 Schedule
+            <span class="queue-badge" id="queueCount">0</span>
+          </div>
+          <div class="panel-actions" style="gap:3px">
+            <button class="link-btn" id="addSectionBtn" title="Add section divider" style="font-size:10px;padding:2px 6px">+ §</button>
+            <button class="link-btn" id="saveScheduleBtn" title="Save schedule (Ctrl+S)">💾</button>
+            <button class="link-btn" id="loadScheduleBtn" title="Open schedule (Ctrl+O)">📂</button>
+            <button class="link-btn" id="clearQueueBtn" title="Clear all">✕</button>
+          </div>
+        </div>
+        <!-- Active item indicator bar -->
+        <div id="scheduleNameBar" style="display:none;padding:4px 10px;font-size:10px;color:var(--gold);background:rgba(201,168,76,.06);border-bottom:1px solid var(--border);white-space:nowrap;overflow:hidden;text-overflow:ellipsis"></div>
+        <!-- Current position + navigation controls (shown when schedule is active) -->
+        <div id="schedPosBar" style="display:none;padding:3px 6px;font-size:9px;color:var(--text-dim);background:var(--deep);border-bottom:1px solid var(--border);display:none;align-items:center;gap:4px">
+          <button class="sched-nav-btn" id="schedPrevBtn" title="Previous item" onclick="prevQueueItem()" style="width:18px;height:18px;font-size:11px">‹</button>
+          <span id="schedPosText" style="flex:1;text-align:center;letter-spacing:.04em"></span>
+          <button class="sched-nav-btn" id="schedNextBtn" title="Next item" onclick="nextQueueItem()" style="width:18px;height:18px;font-size:11px">›</button>
+        </div>
+        <div class="panel-body" id="queueBody">
+          <div class="empty-state" id="queueEmpty">
+            <span class="empty-icon">📋</span>
+            Your schedule is empty.<br>
+            Add verses, songs or media<br>to plan your service.
+          </div>
+        </div>
+      </div>
+    </div>
+
+    <div class="col-resizer" id="cr2"></div>
+
+    <!-- ── COL 3: PROGRAM PREVIEW (top) + BIBLE/SONG SEARCH (bottom) ─── -->
+    <div class="col" id="col3" style="flex:1 1 0;min-width:200px">
+      <div class="panel panel--top" id="previewPanel">
+        <div class="panel-header">
+          <div class="panel-title" id="previewPanelTitle">👁 Program Preview</div>
+          <div class="panel-actions">
+            <!-- View mode toggle: List ⟷ Slides (ProPresenter style) -->
+            <div id="slideViewToggle" style="display:flex;border:1px solid var(--border-lit);border-radius:4px;overflow:hidden">
+              <button id="viewListBtn" title="List view" onclick="setPreviewViewMode('list')"
+                style="padding:3px 6px;font-size:10px;background:var(--gold);color:#000;border:none;cursor:pointer;font-weight:700">☰</button>
+              <button id="viewSlideBtn" title="Slide view" onclick="setPreviewViewMode('slides')"
+                style="padding:3px 6px;font-size:10px;background:transparent;color:var(--text-dim);border:none;cursor:pointer">⊞</button>
+            </div>
+            <button class="icon-btn gold" id="presentToLiveBtn" title="Send to Live (Enter)">▶</button>
+            <button class="icon-btn" id="overlayTextOnMediaToggle" title="Overlay scripture / songs on current media">🖼＋T Off</button>
+            <button class="icon-btn" id="overlaySongToggle" title="Song overlay on media">🎵+</button>
+            <button class="icon-btn" id="overlayScriptureToggle" title="Scripture overlay on media">✝+</button>
+            <button class="icon-btn" id="overlayLowerThirdToggle" title="Lower third overlay mode">▁T</button>
+            <button class="icon-btn" id="openPreviewFullBtn" title="Preview fullscreen">⛶</button>
+          </div>
+        </div>
+
+        <!-- ── BIBLE VERSE PREVIEW (default) ────────────────────────── -->
+        <div id="versePreviewArea" style="flex:1;display:flex;flex-direction:column;min-height:0;position:relative">
+          <div class="verse-canvas" id="previewCanvas" data-theme="sanctuary">
+            <div class="verse-bg"></div>
+            <div class="verse-canvas-empty" id="previewEmpty">
+              <div class="cross">✝</div>
+              <div>No verse selected</div>
+            </div>
+            <div class="verse-display" id="previewDisplay" style="display:none"></div>
+          </div>
+          <!-- PREV / NEXT overlay arrows on the Program Preview canvas -->
+          <button id="previewPrevBtn" onclick="previewPrevSlide()"
+            title="Previous slide (Left arrow)"
+            style="position:absolute;left:0;top:50%;transform:translateY(-50%);
+              z-index:20;width:32px;height:54px;background:rgba(0,0,0,.45);
+              border:none;border-radius:0 6px 6px 0;color:#fff;font-size:20px;
+              cursor:pointer;display:flex;align-items:center;justify-content:center;
+              opacity:0;transition:opacity .15s;user-select:none"
+            onmouseenter="this.style.background='rgba(201,168,76,.55)'"
+            onmouseleave="this.style.background='rgba(0,0,0,.45)'">&#8249;</button>
+          <button id="previewNextBtn" onclick="previewNextSlide()"
+            title="Next slide (Right arrow)"
+            style="position:absolute;right:0;top:50%;transform:translateY(-50%);
+              z-index:20;width:32px;height:54px;background:rgba(0,0,0,.45);
+              border:none;border-radius:6px 0 0 6px;color:#fff;font-size:20px;
+              cursor:pointer;display:flex;align-items:center;justify-content:center;
+              opacity:0;transition:opacity .15s;user-select:none"
+            onmouseenter="this.style.background='rgba(201,168,76,.55)'"
+            onmouseleave="this.style.background='rgba(0,0,0,.45)'">&#8250;</button>
+        </div>
+
+        <!-- ── BIBLE SLIDE CARD VIEW (slide mode) ─────────────────────── -->
+        <div id="bibleSlideArea" style="display:none;flex-direction:column;flex:1;min-height:0;overflow:hidden;position:relative">
+          <div id="bibleSlideInfo" style="padding:6px 12px;background:var(--deep);border-bottom:1px solid var(--border);display:flex;align-items:center;gap:8px;flex-shrink:0">
+            <div style="flex:1;min-width:0">
+              <div id="bibleSlideTitle" style="font-size:12px;font-weight:700;color:var(--gold);white-space:nowrap;overflow:hidden;text-overflow:ellipsis;font-family:'Cinzel',serif;letter-spacing:.05em"></div>
+              <div id="bibleSlideSubtitle" style="font-size:10px;color:var(--text-dim);margin-top:1px"></div>
+            </div>
+          </div>
+          <div id="bibleSlideGrid" style="flex:1;overflow-y:auto;min-height:0;padding:8px"></div>
+        </div>
+
+        <!-- ── SONG SLIDES PREVIEW ─────────────────────────────────── -->
+        <div id="songPreviewArea" style="display:none;flex-direction:column;flex:1;min-height:0;overflow:hidden">
+          <!-- Song info bar -->
+          <div id="songPreviewBar" style="padding:7px 12px;background:var(--deep);border-bottom:1px solid var(--border);display:flex;align-items:center;gap:8px;flex-shrink:0">
+            <div style="flex:1;min-width:0">
+              <div id="songPreviewTitle" style="font-size:12px;font-weight:700;color:var(--text);white-space:nowrap;overflow:hidden;text-overflow:ellipsis"></div>
+              <div id="songPreviewMeta" style="font-size:10px;color:var(--text-dim)"></div>
+            </div>
+            <button class="btn-sm" style="font-size:10px;padding:3px 8px" title="Add all slides to Schedule"
+              onclick="addSongToQueue(State.currentSongId)">+📋 Schedule</button>
+            <button class="btn-sm" style="font-size:10px;padding:3px 8px" title="Edit in Song Manager"
+              onclick="openSongManager()">✏ Edit</button>
+          </div>
+          <!-- Numbered slide rows — click = preview, double-click = go live -->
+          <div id="songSlidesList" style="flex:1;overflow-y:auto;padding:0">
+            <div class="empty-state" id="songSlidesEmpty" style="font-size:11px">
+              Select a song to see its slides
+            </div>
+          </div>
+        </div>
+
+        <!-- ── MEDIA PREVIEW (shown when media item selected) ────────── -->
+        <div id="mediaPreviewArea" style="display:none;flex-direction:column;flex:1;min-height:0;overflow:hidden">
+          <!-- Media info bar -->
+          <div id="mediaPreviewBar" style="padding:7px 12px;background:var(--deep);border-bottom:1px solid var(--border);display:flex;align-items:center;gap:8px;flex-shrink:0">
+            <div style="flex:1;min-width:0">
+              <div id="mediaPreviewTitle" style="font-size:12px;font-weight:700;color:var(--text);white-space:nowrap;overflow:hidden;text-overflow:ellipsis"></div>
+              <div id="mediaPreviewMeta" style="font-size:10px;color:var(--text-dim)"></div>
+            </div>
+            <button class="btn-sm" style="font-size:10px;padding:3px 8px"
+              onclick="addMediaToQueueCurrent()">+📋 Schedule</button>
+            <button class="btn-sm gold" id="mediaGoLiveBtn" style="font-size:10px;padding:3px 8px"
+              onclick="presentCurrentMedia()">▶ Go Live</button>
+          </div>
+          <!-- Media preview canvas — fills remaining space -->
+          <div id="mediaPreviewCanvas" style="flex:1;position:relative;background:#000;overflow:hidden;display:flex;align-items:center;justify-content:center">
+            <!-- video/image injected here by previewMedia() -->
+          </div>
+          <!-- Video controls bar -->
+          <div id="mediaPreviewControls" style="display:none;padding:6px 10px;background:var(--deep);border-top:1px solid var(--border);align-items:center;gap:8px;flex-shrink:0">
+            <label style="display:flex;align-items:center;gap:4px;font-size:10px;color:var(--text-dim);cursor:pointer">
+              <input type="checkbox" id="mediaLoopChk" checked onchange="updateMediaOption('loop',this.checked)"> Loop
+            </label>
+            <label style="display:flex;align-items:center;gap:4px;font-size:10px;color:var(--text-dim);cursor:pointer">
+              <input type="checkbox" id="mediaMuteChk" checked onchange="updateMediaOption('mute',this.checked)"> Mute
+            </label>
+          </div>
+        </div>
+
+        <!-- ── PRESENTATION SLIDES PREVIEW ───────────────────────────── -->
+        <div id="presPreviewArea" style="display:none;flex-direction:column;flex:1;min-height:0;overflow:hidden">
+          <!-- Pres header bar -->
+          <div id="presPreviewBar" style="padding:5px 10px;background:var(--deep);border-bottom:1px solid var(--border);display:flex;align-items:center;gap:6px;flex-shrink:0">
+            <div id="presPreviewTitle" style="flex:1;font-size:11px;font-weight:700;color:var(--gold);white-space:nowrap;overflow:hidden;text-overflow:ellipsis"></div>
+            <span id="presPreviewPos" style="font-size:9px;color:var(--text-dim)"></span>
+            <button class="btn-sm" id="presPreviewImportBtn" style="font-size:10px;padding:2px 7px">+ Import</button>
+            <button class="btn-sm" id="presPreviewScheduleBtn" style="font-size:10px;padding:2px 7px">+ Schedule</button>
+            <button class="btn-sm" style="font-size:10px;padding:2px 7px" onclick="editCurrentPresentation()">✏ Edit</button>
+            <button class="btn-sm gold" style="font-size:10px;padding:2px 9px" onclick="presentCurrentPresSlide()">▶ Live</button>
+          </div>
+          <!-- ALL slides as clickable grid — fills entire preview area -->
+          <div id="presPreviewStrip" style="flex:1;overflow-y:auto;padding:8px;
+            display:grid;grid-template-columns:repeat(auto-fill,minmax(130px,1fr));
+            gap:8px;align-content:start;">
+            <div class="empty-state" id="presPreviewEmpty">
+              <span class="empty-icon" style="font-size:20px">📑</span>
+              Select a presentation
+            </div>
+          </div>
+          <!-- Nav bar -->
+          <div style="padding:4px 8px;background:var(--deep);border-top:1px solid var(--border);display:flex;align-items:center;gap:6px;flex-shrink:0">
+            <button class="btn-sm" style="font-size:10px;padding:2px 7px" onclick="navigatePresSlide(-1)">‹ Prev</button>
+            <span style="flex:1;text-align:center;font-size:9px;color:var(--text-dim)" id="presNavPos"></span>
+            <button class="btn-sm" style="font-size:10px;padding:2px 7px" onclick="navigatePresSlide(1)">Next ›</button>
+          </div>
+        </div>
+      </div>
+
+      <div class="row-resizer" id="rr3"></div>
+
+      <!-- ── BOTTOM PANEL: BIBLE SEARCH or SONG LIST ───────────────── -->
+      <div class="panel panel--bot" id="searchPanel">
+
+        <!-- Mode tabs -->
+        <div class="search-tabs" id="bottomModeTabs">
+          <div class="search-tab active" id="bookTab">📖 Bible</div>
+          <div class="search-tab" id="songLibTab">🎵 Songs</div>
+          <div class="search-tab" id="mediaLibTab">🖼 Media</div>
+          <div class="search-tab" id="presLibTab">📑 Presentations</div>
+          <div class="search-tab" id="themeLibTab">🎨 Themes</div>
+        </div>
+
+        <!-- ── BIBLE SEARCH (+ AI Context Search merged) ─────────────── -->
+        <div id="bibleSearchContent" style="display:flex;flex-direction:column;flex:1;min-height:0;overflow:hidden">
+          <div class="search-bar" style="flex-shrink:0;gap:4px">
+            <input class="search-input" id="searchInput"
+              placeholder="e.g. Ge 1 · Gen 1:1 · Genesis 1:1"
+              autocomplete="off" spellcheck="false">
+            <button class="btn-sm" id="clearBibleSearchBtn" style="flex-shrink:0;padding:5px 10px;font-size:11px">Clear</button>
+            <select class="trans-select" id="searchTranslation">
+              <option value="KJV" selected>KJV</option>
+              
+            </select>
+          </div>
+          <div class="chapter-nav" id="chapterNav" style="flex-shrink:0">
+            <button class="nav-btn" id="prevChapterBtn">‹</button>
+            <div class="chapter-nav-title" id="chapterNavTitle">Genesis 1</div>
+            <button class="nav-btn" id="nextChapterBtn">›</button>
+          </div>
+          <div class="panel-body" id="searchResults" style="flex:1;min-height:0;overflow-y:auto"></div>
+        </div>
+
+        <!-- ── SONG LIST (titles only) ───────────────────────────────── -->
+        <div id="songLibContent" style="display:none;flex-direction:column;flex:1;min-height:0;overflow:hidden">
+          <div class="search-bar" style="gap:6px">
+            <input class="search-input" id="songSearchInput" placeholder="Search songs…" autocomplete="off" spellcheck="false">
+            <button class="btn-sm" id="clearSongSearchBtn" style="flex-shrink:0;padding:5px 10px;font-size:11px">Clear</button>
+            <button class="btn-sm" id="newSongBtn" style="flex-shrink:0;padding:5px 10px;font-size:11px">+ New</button>
+          </div>
+          <div class="panel-body" id="songListBody" style="flex:1;overflow-y:auto;padding:0">
+            <div class="empty-state" id="songListEmpty">
+              <span class="empty-icon">🎵</span>
+              No songs yet.<br>Click <strong>+ New</strong> or <strong>🎵 Songs</strong><br>in the toolbar to add songs.
+            </div>
+          </div>
+        </div>
+
+        <!-- ── MEDIA LIBRARY — EasyWorship style ────────────────────── -->
+        <div id="mediaLibContent" style="display:none;flex-direction:column;flex:1;min-height:0;overflow:hidden">
+
+          <!-- Top: search + add -->
+          <div class="search-bar" style="gap:6px;flex-shrink:0">
+            <input class="search-input" id="mediaSearchInput" placeholder="Search media…" autocomplete="off" spellcheck="false">
+            <button class="btn-sm" id="addMediaBtn" style="flex-shrink:0;padding:5px 10px;font-size:11px">+ Import</button>
+            <button class="btn-sm" id="mediaIntegrityBtn" style="flex-shrink:0;padding:5px 10px;font-size:11px">Integrity</button>
+            <button class="btn-sm" id="clearMediaCacheBtn" style="flex-shrink:0;padding:5px 10px;font-size:11px">Clear Cache</button>
+            <input type="file" id="mediaFileInput"
+              accept="image/jpeg,image/png,image/gif,image/webp,image/bmp,video/mp4,video/webm,video/quicktime,video/x-msvideo,video/x-ms-wmv,audio/mpeg,audio/wav,audio/ogg,audio/flac,audio/aac,audio/mp4,audio/x-ms-wma,.mp4,.webm,.mov,.mkv,.avi,.wmv,.mp3,.wav,.flac,.aac,.m4a,.ogg,.wma"
+              multiple style="display:none">
+          </div>
+
+          <!-- Body: sidebar + content -->
+          <div style="display:flex;flex:1;min-height:0;overflow:hidden">
+
+            <!-- Category sidebar -->
+            <div id="mediaSidebar" style="width:72px;flex-shrink:0;border-right:1px solid var(--border);overflow-y:auto;padding:4px 0">
+              <div class="media-cat active" data-cat="all"    onclick="setMediaCategory('all')">
+                <span class="media-cat-icon">⊞</span><span class="media-cat-label">All</span>
+              </div>
+              <div class="media-cat" data-cat="video"  onclick="setMediaCategory('video')">
+                <span class="media-cat-icon">🎬</span><span class="media-cat-label">Videos</span>
+              </div>
+              <div class="media-cat" data-cat="image"  onclick="setMediaCategory('image')">
+                <span class="media-cat-icon">🖼</span><span class="media-cat-label">Images</span>
+              </div>
+              <div class="media-cat" data-cat="audio"  onclick="setMediaCategory('audio')">
+                <span class="media-cat-icon">🎵</span><span class="media-cat-label">Audio</span>
+              </div>
+            </div>
+
+            <!-- Main content: thumbnail strip (horizontal, like EasyWorship) -->
+            <div style="flex:1;min-width:0;display:flex;flex-direction:column;overflow:hidden">
+
+              <!-- Column headers -->
+              <div style="display:flex;align-items:center;padding:3px 8px;background:var(--deep);border-bottom:1px solid var(--border);flex-shrink:0">
+                <div style="width:72px;flex-shrink:0;font-size:9px;font-weight:700;color:var(--text-dim);letter-spacing:.06em;text-transform:uppercase">Preview</div>
+                <div style="flex:1;font-size:9px;font-weight:700;color:var(--text-dim);letter-spacing:.06em;text-transform:uppercase">Title</div>
+                <div style="width:60px;flex-shrink:0;font-size:9px;font-weight:700;color:var(--text-dim);letter-spacing:.06em;text-transform:uppercase">Type</div>
+                <div style="width:104px;flex-shrink:0;font-size:9px;font-weight:700;color:var(--text-dim);letter-spacing:.06em;text-transform:uppercase">Actions</div>
+              </div>
+
+              <!-- Scrollable list -->
+              <div id="mediaList" style="flex:1;overflow-y:auto">
+                <div class="empty-state" id="mediaEmpty">
+                  <span class="empty-icon">🖼</span>
+                  No media yet.<br>Click <strong>+ Import</strong> to add<br>images or videos.
+                </div>
+              </div>
+
+            </div>
+          </div>
+        </div>
+
+        <!-- ── PRESENTATIONS ────────────────────────────────────────── -->
+        <div id="presLibContent" style="display:none;flex-direction:column;flex:1;min-height:0;overflow:hidden;position:relative"
+             oncontextmenu="showPresContextMenu(event)">
+
+          <!-- Search bar -->
+          <div class="search-bar" style="gap:6px;flex-shrink:0">
+            <input class="search-input" id="presSearchInput" placeholder="Search presentations…" autocomplete="off" spellcheck="false">
+            <button class="btn-sm" id="presImportBtn" style="flex-shrink:0;padding:5px 10px;font-size:11px">+ Import</button>
+            <button class="btn-sm" id="presAddScheduleBtn" style="flex-shrink:0;padding:5px 10px;font-size:11px">+ Schedule</button>
+          </div>
+
+          <!-- Presentation list — full height, right-click anywhere for options -->
+          <div id="presListPanel" style="flex:1;overflow-y:auto;padding:6px 0">
+            <div class="empty-state" id="presLibEmpty">
+              <span class="empty-icon">📑</span>
+              No presentations yet.<br>
+              <span style="font-size:10px;color:var(--text-dim)">Right-click anywhere<br>to create or import.</span>
+            </div>
+          </div>
+
+          <!-- Import progress overlay -->
+          <div id="presImportProgress" style="display:none;position:absolute;inset:0;background:rgba(0,0,0,.85);z-index:20;flex-direction:column;align-items:center;justify-content:center;gap:12px"></div>
+
+          <!-- Hidden file inputs -->
+          <input type="file" id="presFileInput" accept=".pptx,.ppt,.odp,.pdf" style="display:none">
+          <input type="file" id="presPptxInput" accept=".pptx,.ppt" style="display:none">
+        </div>
+
+        <!-- ── THEMES ─────────────────────────────────────────────────── -->
+        <div id="themeLibContent" style="display:none;flex:1;min-height:0;overflow:hidden;flex-direction:row"
+             oncontextmenu="showThemeContextMenu(event)">
+
+          <!-- Left: category sidebar (EasyWorship style) -->
+          <div id="themeCatSide" style="width:140px;flex-shrink:0;background:var(--deep);border-right:1px solid var(--border);display:flex;flex-direction:column;overflow:hidden">
+            <div style="padding:5px 10px;font-size:9px;font-weight:700;color:var(--text-dim);letter-spacing:.08em;text-transform:uppercase;border-bottom:1px solid var(--border);flex-shrink:0">Themes</div>
+            <div id="themeCatList" style="overflow-y:auto;flex:1;padding:4px 0">
+              <div class="theme-cat-item active" id="tcat-song"         onclick="setThemeCategory('song')">🎵 Song</div>
+              <div class="theme-cat-item"        id="tcat-scripture"   onclick="setThemeCategory('scripture')">📖 Scripture</div>
+              <div class="theme-cat-item"        id="tcat-presentation" onclick="setThemeCategory('presentation')">📑 Presentation</div>
+            </div>
+          </div>
+
+          <!-- Right: theme thumbnail grid -->
+          <div style="flex:1;display:flex;flex-direction:column;min-width:0;overflow:hidden">
+            <!-- Search bar -->
+            <div class="search-bar" style="flex-shrink:0;gap:6px">
+              <input class="search-input" id="themeSearchInput" placeholder="Search themes…" oninput="filterThemeGrid(this.value)">
+              <button class="btn-sm" onclick="openThemeEditorFor(null)" style="flex-shrink:0;padding:4px 10px;font-size:11px">+ New</button>
+              <button class="btn-sm" onclick="openThemeEditorFor(State.currentThemeCtxId)" style="flex-shrink:0;padding:4px 10px;font-size:11px" title="Open Theme Designer">🎨</button>
+            </div>
+            <!-- Thumbnail grid -->
+            <div id="themeGrid" style="flex:1;overflow-y:auto;padding:8px;
+              display:grid;grid-template-columns:repeat(auto-fill,minmax(110px,1fr));
+              gap:8px;align-content:start">
+              <div class="empty-state" id="themeGridEmpty">
+                <span class="empty-icon">🎨</span>
+                No themes yet.<br>
+                <span style="font-size:10px;color:var(--text-dim)">Right-click to create one.</span>
+              </div>
+            </div>
+          </div>
+        </div>
+
+        <!-- Theme context menu -->
+        <div id="themeContextMenu" style="display:none;position:fixed;z-index:800;min-width:200px;background:var(--card);border:1px solid var(--border-lit);border-radius:8px;box-shadow:0 8px 24px rgba(0,0,0,.6);padding:4px 0">
+          <div class="ctx-item" onclick="openThemeEditorFor(null)">+ New <span id="themeCtxLabel">Song</span> Theme…</div>
+          <div class="ctx-item" id="themeCtxEdit" onclick="openThemeEditorFor(State.currentThemeCtxId)">✏ Edit Theme…</div>
+          <div class="ctx-sep"></div>
+          <div class="ctx-item" onclick="setThemeAsDefault()">⭐ Set As Default</div>
+          <div class="ctx-item" onclick="setThemeAsAltDefault()">☆ Set As Alt Default</div>
+          <div class="ctx-sep"></div>
+          <div class="ctx-item danger" onclick="deleteThemeFromGrid()">🗑 Delete</div>
+          <div class="ctx-sep"></div>
+          <div class="ctx-item" onclick="openThemeEditorFor(State.currentThemeCtxId)">🎨 Open Full Designer…</div>
+          <div class="ctx-item" onclick="loadThemeGrid()">↺ Refresh</div>
+        </div>
+
+      </div>
+    </div>
+
+    <div class="col-resizer" id="cr3"></div>
+
+    <!-- ── COL 4: LIVE DISPLAY (top) + AI DETECTIONS (bottom) ──────── -->
+    <div class="col" id="col4" style="flex:1 1 0;min-width:200px">
+      <div class="panel panel--top" id="livePanel">
+        <div class="panel-header">
+          <div class="panel-title">📺 Live Display</div>
+          <div class="panel-actions">
+            <!-- Timer controls -->
+            <button class="icon-btn" id="timerBtn" title="Countdown timer" onclick="toggleTimerPopup()" style="font-size:11px">⏱</button>
+            <!-- Caption -->
+            <button class="icon-btn" id="captionBtn" title="Live caption" onclick="toggleCaptionPopup()" style="font-size:11px">💬</button>
+            <button class="icon-btn remove" id="clearLiveBtn" title="Clear live display">✕</button>
+            <button class="icon-btn" id="openLiveFullBtn" title="Fullscreen projection">⛶</button>
+          </div>
+        </div>
+
+        <!-- Timer popup -->
+        <div id="timerPopup" style="display:none;padding:8px 10px;background:var(--deep);border-bottom:1px solid var(--border);gap:6px;flex-wrap:wrap;align-items:center">
+          <select id="timerMode" class="trans-select" style="font-size:10px;padding:3px 6px">
+            <option value="countdown">Countdown</option>
+            <option value="countup">Count Up</option>
+          </select>
+          <input id="timerMinutes" type="number" min="0" max="120" value="5"
+            style="width:42px;font-size:10px;padding:3px 5px;background:var(--card);border:1px solid var(--border-lit);color:var(--text);border-radius:4px;font-family:inherit">
+          <span style="font-size:10px;color:var(--text-dim)">min</span>
+          <input id="timerLabelInput" type="text" placeholder="Label…" value="SERVICE STARTS"
+            style="flex:1;min-width:60px;font-size:10px;padding:3px 6px;background:var(--card);border:1px solid var(--border-lit);color:var(--text);border-radius:4px;font-family:inherit">
+          <button class="btn-sm" id="timerStartBtn" style="font-size:10px;padding:3px 8px" onclick="startProjectionTimer()">▶ Start</button>
+          <button class="btn-sm" id="timerStopBtn"  style="font-size:10px;padding:3px 8px" onclick="stopProjectionTimer()">⏹ Stop</button>
+        </div>
+
+        <!-- Caption popup -->
+        <div id="captionPopup" style="display:none;padding:6px 10px;background:var(--deep);border-bottom:1px solid var(--border);gap:6px;display:none;align-items:center">
+          <input id="captionInput" type="text" placeholder="Type caption text…"
+            style="flex:1;font-size:11px;padding:4px 8px;background:var(--card);border:1px solid var(--border-lit);color:var(--text);border-radius:4px;font-family:inherit"
+            onkeydown="if(event.key==='Enter')sendCaption()">
+          <button class="btn-sm" style="font-size:10px;padding:3px 8px" onclick="sendCaption()">Send</button>
+          <button class="btn-sm" style="font-size:10px;padding:3px 8px" onclick="clearCaption()">Clear Screen</button>
+        </div>
+        <div class="verse-canvas" id="liveCanvas" data-theme="sanctuary">
+          <div class="verse-bg"></div>
+          <div class="verse-canvas-empty" id="liveEmpty">
+            <div class="cross">✝</div>
+            <div>Nothing on air</div>
+          </div>
+          <div class="verse-display" id="liveDisplay" style="display:none"></div>
+          <div class="live-tag" id="liveTag" style="display:none">
+            <div class="live-tag-dot"></div> LIVE
+          </div>
+        </div>
+      </div>
+
+      <div class="row-resizer" id="rr4"></div>
+
+      <div class="panel panel--bot" id="detectionsPanel">
+        <div class="panel-header">
+          <div class="panel-title">🤖 AI Detections</div>
+          <div class="panel-actions">
+            <button class="link-btn" id="reviewDetectionsBtn">📝 Review</button>
+            <button class="link-btn" id="clearDetectionsBtn">✕ Clear all</button>
+          </div>
+        </div>
+        <div class="panel-body" id="detectionsBody">
+          <div class="empty-state" id="detectionsEmpty">
+            <span class="empty-icon">🔮</span>
+            Detected verses appear here<br>automatically as the sermon<br>is transcribed.
+          </div>
+        </div>
+      </div>
+    </div>
+
+  </div><!-- /grid -->
+</div><!-- /app -->
+
+<!-- ── TOAST ─────────────────────────────────────────────────────────── -->
+<div class="toast" id="toast"></div>
+
+<style>
+/* Reveal PREV/NEXT arrows when hovering the Program Preview area */
+#versePreviewArea:hover #previewPrevBtn,
+#versePreviewArea:hover #previewNextBtn {
+  opacity: 1 !important;
+}
+/* Keep arrows visible while a verse is actively selected */
+#versePreviewArea.has-verse #previewPrevBtn,
+#versePreviewArea.has-verse #previewNextBtn {
+  opacity: 0.55;
+}
+#versePreviewArea.has-verse:hover #previewPrevBtn,
+#versePreviewArea.has-verse:hover #previewNextBtn {
+  opacity: 1 !important;
+}
+</style>
+<div class="toast" id="toast"></div>
+
+<!-- ── PROJECTION PREVIEW OVERLAY ───────────────────────────────────── -->
+<div class="proj-overlay" id="projOverlay">
+  <div class="proj-close" id="projClose">✕ Click to close &nbsp;<span class="kbd">Esc</span></div>
+  <div class="proj-inner" id="projInner">
+    <div style="font-size:80px;opacity:0.08;font-family:'Cinzel',serif">✝</div>
+    <div style="color:#555;font-size:18px;margin-top:20px">No verse selected</div>
+  </div>
+</div>
+
+<!-- ── SERMON NOTES MODAL ────────────────────────────────────────────── -->
+<div class="modal-overlay" id="notesOverlay">
+  <div class="modal">
+    <div class="modal-header">
+      <div class="modal-title">✦ Sermon Notes</div>
+      <button class="icon-btn remove" id="notesClose">✕</button>
+    </div>
+    <div class="modal-body">
+      <p style="font-size:12px;color:var(--text-sub);margin-bottom:14px">
+        AI-generated notes from the current transcript. Requires Claude API key in Settings.
+      </p>
+      <button class="notes-btn" id="generateNotesBtn">✦ Generate Notes from Transcript</button>
+      <div class="notes-output" id="notesOutput">Notes will appear here after generation…</div>
+    </div>
+    <div class="modal-footer">
+      <button class="btn-cancel" id="notesCancelBtn">Close</button>
+      <button class="btn-save" id="exportNotesBtn">Export Notes</button>
+    </div>
+  </div>
+</div>
+
+<!-- ── RESIZER ENGINE ─────────────────────────────────────────────────── -->
+<script>
+(function() {
+  'use strict';
+
+  // ── Column resizers (horizontal drag) ───────────────────────────────────
+  function initColResizer(resizerId, leftColId, rightColId) {
+    const rz   = document.getElementById(resizerId);
+    const left = document.getElementById(leftColId);
+    const right= document.getElementById(rightColId);
+    if (!rz || !left || !right) return;
+
+    let startX, startLeftW, startRightW;
+
+    rz.addEventListener('mousedown', e => {
+      e.preventDefault();
+      startX      = e.clientX;
+      startLeftW  = left.getBoundingClientRect().width;
+      startRightW = right.getBoundingClientRect().width;
+      rz.classList.add('dragging');
+      document.body.style.cursor = 'col-resize';
+      document.body.style.userSelect = 'none';
+    });
+
+    document.addEventListener('mousemove', e => {
+      if (!rz.classList.contains('dragging')) return;
+      const delta   = e.clientX - startX;
+      const minW    = parseInt(left.style.minWidth  || left.dataset.minWidth  || 120);
+      const minWR   = parseInt(right.style.minWidth || right.dataset.minWidth || 120);
+      const newLeft = Math.max(minW, startLeftW + delta);
+
+      // For flex columns: set flex-basis
+      const totalW  = startLeftW + startRightW;
+      const clampedLeft  = Math.min(newLeft, totalW - minWR);
+      const clampedRight = totalW - clampedLeft;
+
+      left.style.flex  = `0 0 ${clampedLeft}px`;
+      right.style.flex = `0 0 ${clampedRight}px`;
+    });
+
+    document.addEventListener('mouseup', () => {
+      if (!rz.classList.contains('dragging')) return;
+      rz.classList.remove('dragging');
+      document.body.style.cursor = '';
+      document.body.style.userSelect = '';
+      // Save layout
+      saveLayout();
+    });
+  }
+
+  // ── Row resizers (vertical drag within a column) ─────────────────────────
+  function initRowResizer(resizerId, topPanelId, botPanelId) {
+    const rz  = document.getElementById(resizerId);
+    const top = document.getElementById(topPanelId);
+    const bot = document.getElementById(botPanelId);
+    if (!rz || !top || !bot) return;
+
+    let startY, startTopH, startBotH;
+
+    rz.addEventListener('mousedown', e => {
+      e.preventDefault();
+      startY     = e.clientY;
+      startTopH  = top.getBoundingClientRect().height;
+      startBotH  = bot.getBoundingClientRect().height;
+      rz.classList.add('dragging');
+      document.body.style.cursor = 'row-resize';
+      document.body.style.userSelect = 'none';
+    });
+
+    document.addEventListener('mousemove', e => {
+      if (!rz.classList.contains('dragging')) return;
+      const delta  = e.clientY - startY;
+      const minH   = 120;
+      const totalH = startTopH + startBotH;
+      const newTop = Math.max(minH, Math.min(totalH - minH, startTopH + delta));
+      const newBot = totalH - newTop;
+      top.style.flex = `0 0 ${newTop}px`;
+      bot.style.flex = `0 0 ${newBot}px`;
+    });
+
+    document.addEventListener('mouseup', () => {
+      if (!rz.classList.contains('dragging')) return;
+      rz.classList.remove('dragging');
+      document.body.style.cursor = '';
+      document.body.style.userSelect = '';
+      saveLayout();
+    });
+  }
+
+  // ── Persist layout to localStorage ───────────────────────────────────────
+  function saveLayout() {
+    const layout = {
+      col1: document.getElementById('col1')?.style.flex || '',
+      col2: document.getElementById('col2')?.style.flex || '',
+      col3: document.getElementById('col3')?.style.flex || '',
+      col4: document.getElementById('col4')?.style.flex || '',
+      rr3_top: document.getElementById('previewPanel')?.style.flex    || '',
+      rr3_bot: document.getElementById('searchPanel')?.style.flex     || '',
+      rr4_top: document.getElementById('livePanel')?.style.flex       || '',
+      rr4_bot: document.getElementById('detectionsPanel')?.style.flex || '',
+    };
+    try { localStorage.setItem('sc_layout', JSON.stringify(layout)); } catch(e) {}
+  }
+
+  function restoreLayout() {
+    try {
+      const raw = localStorage.getItem('sc_layout');
+      if (!raw) return;
+      const l = JSON.parse(raw);
+      const set = (id, val) => { if (id && val) { const el = document.getElementById(id); if (el) el.style.flex = val; } };
+      set('col1', l.col1); set('col2', l.col2);
+      set('col3', l.col3); set('col4', l.col4);
+      set('previewPanel',    l.rr3_top); set('searchPanel',     l.rr3_bot);
+      set('livePanel',       l.rr4_top); set('detectionsPanel', l.rr4_bot);
+    } catch(e) {}
+  }
+
+  // ── Double-click resizer to reset to default ─────────────────────────────
+  function addResetOnDblClick(resizerId, ...restoreArgs) {
+    const rz = document.getElementById(resizerId);
+    if (!rz) return;
+    rz.addEventListener('dblclick', () => {
+      restoreArgs.forEach(id => {
+        const el = document.getElementById(id);
+        if (el) el.style.flex = '';
+      });
+      // Restore CSS defaults
+      const defaults = {
+        col1:'0 0 290px', col2:'1 1 0', col3:'1 1 0', col4:'0 0 270px',
+      };
+      restoreArgs.forEach(id => {
+        if (defaults[id]) document.getElementById(id).style.flex = defaults[id];
+      });
+      saveLayout();
+    });
+  }
+
+  // ── Init all resizers ────────────────────────────────────────────────────
+  document.addEventListener('DOMContentLoaded', () => {
+    // Column resizers
+    initColResizer('cr1', 'col1', 'col2');
+    initColResizer('cr2', 'col2', 'col3');
+    initColResizer('cr3', 'col3', 'col4');
+
+    // Row resizers inside col3 (preview/search) and col4 (live/detections)
+    initRowResizer('rr3', 'previewPanel', 'searchPanel');
+    initRowResizer('rr4', 'livePanel',    'detectionsPanel');
+
+    // Double-click any resizer to reset that pair to default
+    addResetOnDblClick('cr1', 'col1', 'col2');
+    addResetOnDblClick('cr2', 'col2', 'col3');
+    addResetOnDblClick('cr3', 'col3', 'col4');
+    addResetOnDblClick('rr3', 'previewPanel', 'searchPanel');
+    addResetOnDblClick('rr4', 'livePanel', 'detectionsPanel');
+
+    // Restore saved layout
+    restoreLayout();
+  });
+})();
+</script>
+
+<!-- ── EXTERNAL OUTPUT PANEL ──────────────────────────────────────────── -->
+<div class="modal-overlay" id="ndiOverlay">
+  <div class="modal" style="width:480px">
+    <div class="modal-header">
+      <div class="modal-title">📡 External Output</div>
+      <button class="icon-btn remove" id="ndiClose">✕</button>
+    </div>
+    <div class="modal-body">
+
+      <!-- Status row -->
+      <div style="display:flex;align-items:center;justify-content:space-between;background:var(--card);border:1px solid var(--border-lit);border-radius:var(--radius);padding:12px 14px;margin-bottom:16px">
+        <div>
+          <div style="font-size:13px;font-weight:600;color:var(--text)" id="ndiStatusLabel">External Output Off</div>
+          <div style="font-size:11px;color:var(--text-dim);margin-top:2px" id="ndiMethodLabel">Click Start to broadcast to OBS or vMix</div>
+        </div>
+        <div style="display:flex;gap:8px">
+          <button class="btn-save" id="ndiStartBtn" style="padding:7px 16px">▶ Start</button>
+          <button class="btn-cancel" id="ndiStopBtn" style="display:none;padding:7px 16px">⏹ Stop</button>
+        </div>
+      </div>
+
+      <!-- Active state info -->
+      <div id="ndiGrandioseOk" style="display:none">
+        <div style="background:rgba(46,204,113,.08);border:1px solid rgba(46,204,113,.25);border-radius:6px;padding:10px 14px;margin-bottom:12px;font-size:12px;color:#2ecc71">
+          ✓ <strong>Live stream active</strong> — connect OBS or vMix using the URLs below.
+        </div>
+      </div>
+
+      <!-- Stream URLs (shown when active) -->
+      <div id="ndiStreamUrls" style="display:none;margin-bottom:14px">
+        <div style="font-size:10px;font-weight:700;color:var(--text-sub);text-transform:uppercase;letter-spacing:.7px;margin-bottom:8px">Connect your software</div>
+
+        <div style="margin-bottom:10px">
+          <div style="font-size:11px;color:var(--text-dim);margin-bottom:4px">🎬 <strong style="color:var(--text)">OBS</strong> → Add Source → Browser Source:</div>
+          <div style="display:flex;gap:6px;align-items:center">
+            <div style="font-family:'Courier New',monospace;font-size:11px;color:var(--gold-bright);background:var(--void);border:1px solid var(--border-lit);border-radius:5px;padding:7px 10px;flex:1" id="ndiObsUrl">http://localhost:49876/stream</div>
+            <button class="btn-sm" id="ndiCopyObs" style="flex-shrink:0">Copy</button>
+          </div>
+        </div>
+
+        <div style="margin-bottom:10px">
+          <div style="font-size:11px;color:var(--text-dim);margin-bottom:4px">🎥 <strong style="color:var(--text)">vMix</strong> → Add Input → Web Browser:</div>
+          <div style="display:flex;gap:6px;align-items:center">
+            <div style="font-family:'Courier New',monospace;font-size:11px;color:var(--gold-bright);background:var(--void);border:1px solid var(--border-lit);border-radius:5px;padding:7px 10px;flex:1" id="ndiVmixUrl">http://[ip]:49876/stream</div>
+            <button class="btn-sm" id="ndiCopyVmix" style="flex-shrink:0">Copy</button>
+          </div>
+        </div>
+
+        <div style="font-size:10.5px;color:var(--text-dim);background:var(--card);border-radius:5px;padding:8px 10px;line-height:1.7">
+          📺 Set the browser source size to match your projection resolution (e.g. 1920×1080)<br>
+          🔄 Enable <strong style="color:var(--text)">Auto-Refresh</strong> in OBS browser source settings
+        </div>
+      </div>
+
+      <!-- Offline info (shown when not active) -->
+      <div id="ndiOffInfo" style="font-size:12px;color:var(--text-dim);line-height:1.8;padding:4px 0">
+        AnchorCast broadcasts your projection screen as a live video stream at 25fps.<br>
+        Any software that supports a web/browser input can receive it — OBS, vMix, Wirecast, and more.
+        <br><br>
+        <strong style="color:var(--text)">Make sure the Projection window is open</strong> before starting —
+        that is the screen being broadcast.
+      </div>
+
+    </div>
+    <div class="modal-footer">
+      <button class="btn-cancel" id="ndiCloseFooter">Close</button>
+    </div>
+  </div>
+</div>
+
+
+<input id="mediaQuickImportInput" type="file" style="display:none" multiple>
+<div id="mediaContextMenu" style="display:none;position:fixed;z-index:800;
+  background:var(--panel);border:1px solid var(--border-lit);border-radius:6px;
+  box-shadow:0 8px 24px rgba(0,0,0,.5);min-width:250px;padding:4px 0;font-size:12px">
+  <div class="ctx-item" onclick="importReplacementMediaForType(((State.media||[]).find(m=>String(m.id)===String(document.getElementById('mediaContextMenu').dataset.mediaid))||{}).type || 'image');hideMediaContextMenu()">📥 Import New Media File…</div>
+  <div class="ctx-item" onclick="editCurrentMediaProperties()">✏ Edit Media Properties…</div>
+  <div class="ctx-sep"></div>
+  <div class="ctx-item" onclick="setCurrentMediaLoop(true)">🔁 Repeating: Loop</div>
+  <div class="ctx-item" onclick="setCurrentMediaLoop(false)">⏭ Repeating: Auto / Play Once</div>
+  <div class="ctx-item" onclick="setCurrentMediaMute(true)">🔇 Audio: Mute</div>
+  <div class="ctx-item" onclick="setCurrentMediaMute(false)">🔊 Audio: On</div>
+  <div class="ctx-sep"></div>
+  <div class="ctx-item" onclick="openCurrentMediaFileLocation()">📂 Open File Location</div>
+  <div class="ctx-item danger" onclick="removeCurrentMedia()">🗑 Delete</div>
+</div>
+
+
+<div class="modal-overlay" id="mediaPropsOverlay">
+  <div class="modal" style="width:760px;max-width:92vw">
+    <div class="modal-header" style="padding:0;border-bottom:1px solid var(--border)">
+      <div style="display:flex;align-items:center;justify-content:space-between;width:100%;padding:14px 18px;background:linear-gradient(180deg, rgba(255,255,255,.02), rgba(0,0,0,.05))">
+        <div>
+          <div class="modal-title" style="display:flex;align-items:center;gap:10px">
+            <span style="display:inline-flex;align-items:center;justify-content:center;width:28px;height:28px;border-radius:6px;background:rgba(201,168,76,.12);border:1px solid rgba(201,168,76,.25)">🎛</span>
+            <span id="mediaPropsTitle">Media Properties</span>
+          </div>
+          <div style="font-size:11px;color:var(--text-dim);margin-top:4px" id="mediaPropsSubtitle">Configure playback, layout, and audio output</div>
+        </div>
+        <button class="icon-btn remove" onclick="closeMediaPropertiesDialog()">✕</button>
+      </div>
+    </div>
+    <div class="modal-body" style="padding:0;overflow:hidden">
+      <div class="media-props-shell">
+        <div class="media-props-preview">
+          <div class="media-props-preview-frame">
+            <div id="mediaPropsPreviewInner" class="media-props-preview-inner"></div>
+          </div>
+          <div class="media-props-preview-meta">
+            <div class="media-props-chip" id="mediaPropsTypeChip">MEDIA</div>
+            <div class="media-props-path" id="mediaPropsPath">assets/...</div>
+          </div>
+        </div>
+        <div class="media-props-form">
+          <div class="media-props-section">
+            <div class="form-section-title" style="margin-top:0">General</div>
+            <div class="form-group">
+              <label class="form-label" for="mediaPropName">Title</label>
+              <input class="form-input" id="mediaPropName" type="text" placeholder="Enter media title">
+            </div>
+            <div class="form-grid-2">
+              <div class="form-group">
+                <label class="form-label" for="mediaPropAspect">Aspect Ratio</label>
+                <select class="form-select" id="mediaPropAspect">
+                  <option value="auto">Auto</option>
+                  <option value="16:9">16:9 Widescreen</option>
+                  <option value="4:3">4:3 Standard</option>
+                  <option value="1:1">1:1 Square</option>
+                  <option value="fill">Fill / Crop</option>
+                  <option value="fit">Fit / Contain</option>
+                </select>
+              </div>
+              <div class="form-group">
+                <label class="form-label" for="mediaPropRepeat">Repeating</label>
+                <select class="form-select" id="mediaPropRepeat">
+                  <option value="auto">Auto</option>
+                  <option value="loop">Loop</option>
+                  <option value="once">Play Once</option>
+                </select>
+              </div>
+            </div>
+            <div class="form-grid-2">
+              <label class="media-toggle-row">
+                <span>
+                  <strong>Use as logo background</strong>
+                  <small>Allow this item to be used in branded backgrounds later.</small>
+                </span>
+                <input id="mediaPropLogoBg" type="checkbox">
+              </label>
+              <label class="media-toggle-row">
+                <span>
+                  <strong>Stretch to output</strong>
+                  <small>Fill the projection canvas even when the aspect differs.</small>
+                </span>
+                <input id="mediaPropStretch" type="checkbox">
+              </label>
+            </div>
+          </div>
+
+          <div class="media-props-section" id="mediaAudioSection">
+            <div class="form-section-title">Audio</div>
+            <div class="form-grid-2">
+              <label class="media-toggle-row">
+                <span>
+                  <strong>Mute output</strong>
+                  <small>Silence this media on projection/live output.</small>
+                </span>
+                <input id="mediaPropMute" type="checkbox">
+              </label>
+              <div class="form-group" style="margin-bottom:0">
+                <label class="form-label" for="mediaPropGain">Volume / Gain</label>
+                <input id="mediaPropGain" type="range" min="0" max="200" value="100">
+                <div class="media-slider-row"><span>0%</span><strong id="mediaPropGainLabel">100%</strong><span>200%</span></div>
+              </div>
+            </div>
+          </div>
+
+          <div class="media-props-section">
+            <div class="form-section-title">Actions</div>
+            <div class="media-actions-grid">
+              <button class="btn-cancel" onclick="openCurrentMediaFileLocation()">📂 Open File Location</button>
+              <button class="btn-cancel" onclick="copyCurrentMediaToTheme()">🎨 Copy to Theme</button>
+              <button class="btn-cancel" onclick="importReplacementForCurrentMedia()">📥 Import New File</button>
+              <button class="btn-cancel" onclick="previewCurrentMediaFromDialog()">👁 Preview in Program</button>
+            </div>
+          </div>
+        </div>
+      </div>
+    </div>
+    <div class="modal-footer">
+      <button class="btn-cancel" onclick="closeMediaPropertiesDialog()">Cancel</button>
+      <button class="btn-save" onclick="saveMediaPropertiesDialog()">Save Changes</button>
+    </div>
+  </div>
+</div>
+
+<!-- ── SCRIPTS ────────────────────────────────────────────────────────── -->
+<script src="js/bible.js"></script>
+<script src="js/ai-detection.js"></script>
+<script src="js/transcript-memory.js"></script>
+<script src="js/app.js"></script>
+<!-- ── CONTEXT MENU (right-click on presentation library) ─────────────── -->
+<div id="presContextMenu" style="display:none;position:fixed;z-index:800;
+  background:var(--panel);border:1px solid var(--border-lit);border-radius:6px;
+  box-shadow:0 8px 24px rgba(0,0,0,.5);min-width:200px;padding:4px 0;font-size:12px">
+  <div class="ctx-item" onclick="newPresentation()">📑 New Presentation</div>
+  <div class="ctx-item" onclick="editCurrentPresentation()">✏ Edit Presentation</div>
+  <div class="ctx-sep"></div>
+  <div class="ctx-item" onclick="importPresentation(false)">📂 Import Presentation File…</div>
+  <div class="ctx-item" onclick="importPresentation(true)">📊 Import PowerPoint File…</div>
+  <div class="ctx-sep"></div>
+  <div class="ctx-item danger" onclick="deleteCurrentPresentation()">🗑 Delete</div>
+</div>
+
+
+
+      <!-- Media integrity panel -->
+      <div id="mediaIntegrityOverlay" style="display:none;position:fixed;inset:0;background:rgba(0,0,0,.72);z-index:1000;align-items:center;justify-content:center;padding:24px">
+        <div style="width:min(920px,96vw);max-height:84vh;background:var(--card);border:1px solid var(--border-lit);border-radius:12px;box-shadow:0 18px 40px rgba(0,0,0,.55);display:flex;flex-direction:column;overflow:hidden">
+          <div style="display:flex;align-items:center;justify-content:space-between;padding:12px 14px;border-bottom:1px solid var(--border)">
+            <div>
+              <div style="font-weight:700">Media Integrity Panel</div>
+              <div id="mediaIntegritySummary" style="font-size:11px;color:var(--text-dim);margin-top:2px">Checking media library…</div>
+            </div>
+            <div style="display:flex;gap:8px;align-items:center">
+              <button class="btn-sm" onclick="repairMediaIntegrity()">Repair / Relink</button>
+              <button class="btn-sm" onclick="refreshMediaIntegrityPanel()">Refresh</button>
+              <button class="btn-sm" onclick="closeMediaIntegrityPanel()">Close</button>
+            </div>
+          </div>
+          <div style="padding:10px 14px;border-bottom:1px solid var(--border);font-size:11px;color:var(--text-dim)">Shows missing files, broken links, and storage location for media in the library.</div>
+          <div id="mediaIntegrityBody" style="overflow:auto;flex:1;padding:10px 14px"></div>
+        </div>
+      </div>
+
+<script>window.addEventListener("load",()=>{const o=document.getElementById("appBootOverlay");if(o){setTimeout(()=>{o.style.transition="opacity .35s ease";o.style.opacity="0";setTimeout(()=>o.remove(),380);},550);}});</script>
+
+<!-- ── TRANSCRIPT REVIEW PANEL ────────────────────────────────────────── -->
+<div id="transcriptReviewModal" style="display:none;position:fixed;inset:0;z-index:950;background:rgba(0,0,0,.66);align-items:center;justify-content:center;padding:20px">
+  <div style="width:min(980px,95vw);height:min(720px,92vh);background:var(--panel);border:1px solid var(--border-lit);border-radius:12px;box-shadow:0 24px 80px rgba(0,0,0,.5);display:flex;overflow:hidden">
+    <div style="width:36%;min-width:280px;border-right:1px solid var(--border);display:flex;flex-direction:column;background:var(--deep)">
+      <div style="padding:12px 14px;border-bottom:1px solid var(--border);display:flex;align-items:center;gap:8px">
+        <div style="font-weight:700;color:var(--text)">Transcript Review</div>
+        <div style="margin-left:auto;font-size:11px;color:var(--text-dim)" id="transcriptReviewCount">0 lines</div>
+      </div>
+      <div style="padding:10px;border-bottom:1px solid var(--border)">
+        <input id="transcriptReviewSearch" class="search-input" placeholder="Search transcript lines…" autocomplete="off" spellcheck="false">
+      </div>
+      <div id="transcriptReviewList" style="flex:1;overflow:auto;padding:8px;display:flex;flex-direction:column;gap:6px"></div>
+    </div>
+    <div style="flex:1;display:flex;flex-direction:column;min-width:0">
+      <div style="padding:12px 14px;border-bottom:1px solid var(--border);display:flex;align-items:center;gap:8px">
+        <div style="font-weight:700;color:var(--text)">Review Details</div>
+        <div id="transcriptReviewBadge" style="font-size:10px;color:var(--gold);padding:3px 8px;border:1px solid rgba(201,168,76,.25);border-radius:999px;background:rgba(201,168,76,.06)">Select a line</div>
+        <button class="btn-sm" style="margin-left:auto" onclick="closeTranscriptReviewPanel()">Close</button>
+      </div>
+      <div style="flex:1;overflow:auto;padding:14px;display:flex;flex-direction:column;gap:14px">
+        <div>
+          <div style="font-size:11px;color:var(--text-dim);margin-bottom:6px">Original transcript</div>
+          <textarea id="transcriptReviewOriginal" class="form-input" style="min-height:92px;resize:vertical" readonly></textarea>
+        </div>
+        <div>
+          <div style="font-size:11px;color:var(--text-dim);margin-bottom:6px">Corrected / reviewed transcript</div>
+          <textarea id="transcriptReviewEdited" class="form-input" style="min-height:110px;resize:vertical"></textarea>
+        </div>
+        <div style="display:flex;gap:8px;flex-wrap:wrap">
+          <button class="btn-save" type="button" onclick="approveTranscriptReview()">✓ Approve</button>
+          <button class="btn-cancel" type="button" onclick="rejectTranscriptReview()">Reject Correction</button>
+          <button class="btn-sm" type="button" onclick="applyTranscriptEditedText()">Apply Edited Text</button>
+        </div>
+        <div style="border-top:1px solid var(--border);padding-top:12px">
+          <div style="font-size:12px;font-weight:700;color:var(--text);margin-bottom:8px">Save as Rule</div>
+          <div class="form-row">
+            <div class="form-group">
+              <label class="form-label">Wrong text</label>
+              <input id="transcriptRuleSource" class="form-input" placeholder="e.g. revelations">
+            </div>
+            <div class="form-group">
+              <label class="form-label">Correct text</label>
+              <input id="transcriptRuleTarget" class="form-input" placeholder="e.g. Revelation">
+            </div>
+          </div>
+          <div class="form-row">
+            <div class="form-group">
+              <label class="form-label">Scope</label>
+              <select id="transcriptRuleScope" class="form-select">
+                <option value="global">All speakers</option>
+                <option value="speaker">Current speaker only</option>
+              </select>
+            </div>
+            <div class="form-group">
+              <label class="form-label">Rule type</label>
+              <select id="transcriptRuleType" class="form-select">
+                <option value="exact">Exact</option>
+                <option value="phrase" selected>Phrase</option>
+              </select>
+            </div>
+          </div>
+          <button class="btn-save" type="button" onclick="saveTranscriptReviewAsRule()">Save as Rule</button>
+        </div>
+      </div>
+    </div>
+  </div>
+</div>
+
+
+<!-- ── VERSE DETECTION REVIEW PANEL ───────────────────────────────────── -->
+<div id="detectionReviewModal" style="display:none;position:fixed;inset:0;z-index:955;background:rgba(0,0,0,.66);align-items:center;justify-content:center;padding:20px">
+  <div style="width:min(1020px,96vw);height:min(760px,92vh);background:var(--panel);border:1px solid var(--border-lit);border-radius:12px;box-shadow:0 24px 80px rgba(0,0,0,.5);display:flex;overflow:hidden">
+    <div style="width:36%;min-width:300px;border-right:1px solid var(--border);display:flex;flex-direction:column;background:var(--deep)">
+      <div style="padding:12px 14px;border-bottom:1px solid var(--border);display:flex;align-items:center;gap:8px">
+        <div style="font-weight:700;color:var(--text)">Verse Detection Review</div>
+        <div id="detectionReviewCount" style="margin-left:auto;font-size:11px;color:var(--text-dim)">0 detections</div>
+      </div>
+      <div style="padding:10px;border-bottom:1px solid var(--border)">
+        <input id="detectionReviewSearch" class="search-input" placeholder="Search ref, source phrase, or verse…" autocomplete="off" spellcheck="false">
+      </div>
+      <div id="detectionReviewList" style="flex:1;overflow:auto;padding:8px;display:flex;flex-direction:column;gap:6px"></div>
+    </div>
+    <div style="flex:1;display:flex;flex-direction:column;min-width:0">
+      <div style="padding:12px 14px;border-bottom:1px solid var(--border);display:flex;align-items:center;gap:8px">
+        <div style="font-weight:700;color:var(--text)">Detection Details</div>
+        <div id="detectionReviewBadge" style="font-size:10px;color:var(--gold);padding:3px 8px;border:1px solid rgba(201,168,76,.25);border-radius:999px;background:rgba(201,168,76,.06)">Select a detection</div>
+        <button class="btn-sm" style="margin-left:auto" onclick="closeDetectionReviewPanel()">Close</button>
+      </div>
+      <div style="flex:1;overflow:auto;padding:14px;display:flex;flex-direction:column;gap:14px">
+        <div class="form-row">
+          <div class="form-group">
+            <label class="form-label">Detected verse</label>
+            <input id="detectionReviewRef" class="form-input" readonly>
+          </div>
+          <div class="form-group">
+            <label class="form-label">Method / confidence</label>
+            <input id="detectionReviewMeta" class="form-input" readonly>
+          </div>
+        </div>
+        <div>
+          <label class="form-label">Source transcript text / trigger phrase</label>
+          <textarea id="detectionReviewSource" class="form-input" style="min-height:96px;resize:vertical"></textarea>
+        </div>
+        <div>
+          <label class="form-label">Verse preview</label>
+          <textarea id="detectionReviewVerseText" class="form-input" style="min-height:110px;resize:vertical" readonly></textarea>
+        </div>
+        <div style="display:flex;gap:8px;flex-wrap:wrap">
+          <button class="btn-save" type="button" onclick="approveDetectionReview()">✓ Approve</button>
+          <button class="btn-cancel" type="button" onclick="rejectDetectionReview()">Reject</button>
+          <button class="btn-sm" type="button" onclick="presentDetectionReview()">▶ Present</button>
+        </div>
+        <div style="border-top:1px solid var(--border);padding-top:12px">
+          <div style="font-size:12px;font-weight:700;color:var(--text);margin-bottom:8px">Replace with correct verse</div>
+          <div class="form-row">
+            <div class="form-group">
+              <input id="detectionReplaceRef" class="form-input" placeholder="e.g. John 3:16">
+            </div>
+            <div class="form-group">
+              <button class="btn-save" type="button" style="width:100%;padding:10px 14px" onclick="replaceDetectionReview()">Replace Detection</button>
+            </div>
+          </div>
+        </div>
+        <div style="border-top:1px solid var(--border);padding-top:12px">
+          <div style="font-size:12px;font-weight:700;color:var(--text);margin-bottom:8px">Teach this phrase</div>
+          <div class="form-hint" style="margin-bottom:8px">Save the current source phrase so AnchorCast can recognize this verse faster offline next time.</div>
+          <button class="btn-save" type="button" onclick="teachDetectionPhrase()">Teach This Phrase</button>
+        </div>
+      </div>
+    </div>
+  </div>
+</div>
+
+
+<!-- ── OPERATOR COMMAND CENTER ───────────────────────────────────────── -->
+<div id="commandCenter" style="position:fixed;bottom:20px;right:20px;width:360px;background:#11131a;border:1px solid #2f3650;border-radius:12px;box-shadow:0 20px 60px rgba(0,0,0,.5);z-index:900">
+  <div style="padding:10px 12px;border-bottom:1px solid #232838;display:flex;align-items:center">
+    <div style="font-weight:700;color:#d4af37">Operator Command Center</div>
+    <button id="ccToggle" title="Collapse / Expand" style="margin-left:auto;background:none;border:none;color:#9aa4c7;cursor:pointer;font-size:14px;padding:2px 6px">—</button>
+    <button id="ccClose" title="Close (restore from View menu)" style="background:none;border:none;color:#9aa4c7;cursor:pointer;font-size:14px;padding:2px 6px;margin-left:2px">✕</button>
+  </div>
+  <div id="ccBody" style="padding:12px;font-size:12px;color:#edf1ff">
+    <div>On Screen: <span id="ccLive">None</span></div>
+    <div>Up Next: <span id="ccNext">None</span></div>
+    <div>Transcript: <span id="ccTranscript">Idle</span></div>
+    <div>Detection: <span id="ccDetection">Idle</span></div>
+    <div>Remote Control: <span id="ccRemote">Disconnected</span></div>
+    <div style="margin-top:10px;display:flex;gap:6px;flex-wrap:wrap">
+      <button class="btn-sm" onclick="ccGoLive()">Project Live</button>
+      <button class="btn-sm" onclick="ccStopLive()">Stop Projection</button>
+      <button class="btn-sm" onclick="ccClear()">Clear Screen</button>
+    </div>
+  </div>
+</div>
+
+
+<!-- ── POST SERVICE REPORT ───────────────────────────────────────── -->
+<div id="postServiceReportModal" style="display:none;position:fixed;inset:0;background:rgba(0,0,0,.7);z-index:999;align-items:center;justify-content:center">
+  <div style="width:900px;max-width:95%;background:#11131a;border:1px solid #2f3650;border-radius:12px;padding:16px;max-height:90vh;overflow:auto">
+    <div style="display:flex;align-items:center;margin-bottom:10px">
+      <div style="font-weight:800;color:#d4af37">Post-Service Report</div>
+      <button onclick="closePostServiceReport()" style="margin-left:auto">Close</button>
+    </div>
+    <div id="psrContent" style="font-size:12px;color:#edf1ff"></div>
+  </div>
+</div>
+
+
+<!-- ── SERVICE REPLAY TIMELINE ─────────────────────────────────────── -->
+<div id="serviceReplayModal" style="display:none;position:fixed;inset:0;background:rgba(0,0,0,.72);z-index:1000;align-items:center;justify-content:center">
+  <div style="width:980px;max-width:96%;background:#11131a;border:1px solid #2f3650;border-radius:12px;padding:16px;max-height:92vh;overflow:auto">
+    <div style="display:flex;align-items:center;margin-bottom:10px">
+      <div style="font-weight:800;color:#d4af37">Service Replay Timeline</div>
+      <button onclick="closeServiceReplayTimeline()" style="margin-left:auto">Close</button>
+    </div>
+    <div style="display:flex;gap:10px;align-items:center;margin-bottom:12px">
+      <button onclick="stepReplayTimeline(-1)">◀ Prev</button>
+      <button onclick="toggleReplayAutoPlay()" id="replayPlayBtn">▶ Play</button>
+      <button onclick="stepReplayTimeline(1)">Next ▶</button>
+      <input id="replayRange" type="range" min="0" max="0" value="0" style="flex:1" oninput="setReplayTimelineIndex(parseInt(this.value,10)||0)">
+      <div id="replayIndexLabel" style="font-size:12px;color:#9aa4c7;min-width:120px;text-align:right">0 / 0</div>
+    </div>
+    <div style="display:grid;grid-template-columns:1.2fr .8fr;gap:12px">
+      <div style="background:#171922;border:1px solid #232838;border-radius:10px;padding:12px">
+        <div style="font-size:12px;color:#9aa4c7;margin-bottom:6px">Replay event</div>
+        <div id="replayEventMeta" style="font-size:12px;color:#edf1ff;margin-bottom:10px">No event</div>
+        <div style="font-size:12px;color:#9aa4c7;margin-bottom:6px">Transcript</div>
+        <div id="replayTranscriptText" style="min-height:120px;white-space:pre-wrap;font-size:13px;color:#edf1ff"></div>
+        <div style="font-size:12px;color:#9aa4c7;margin:14px 0 6px">Live / projected content</div>
+        <div id="replayLiveText" style="min-height:100px;white-space:pre-wrap;font-size:13px;color:#edf1ff"></div>
+      </div>
+      <div style="background:#171922;border:1px solid #232838;border-radius:10px;padding:12px">
+        <div style="font-size:12px;color:#9aa4c7;margin-bottom:8px">Timeline</div>
+        <div id="replayTimelineList" style="display:flex;flex-direction:column;gap:6px;max-height:520px;overflow:auto"></div>
+      </div>
+    </div>
+  </div>
+</div>
+
+
+<!-- ── SERVICE ARCHIVE + SEARCH CENTER ─────────────────────────────── -->
+<div id="serviceArchiveModal" style="display:none;position:fixed;inset:0;background:rgba(0,0,0,.74);z-index:1001;align-items:center;justify-content:center">
+  <div style="width:1080px;max-width:96%;background:#11131a;border:1px solid #2f3650;border-radius:12px;padding:16px;max-height:92vh;overflow:auto">
+    <div style="display:flex;align-items:center;gap:10px;margin-bottom:10px">
+      <div style="font-weight:800;color:#d4af37">Service Archive + Search Center</div>
+      <input id="serviceArchiveSearchInput" type="text" placeholder="Search sermons, verses, speakers, phrases..." style="flex:1;background:#171922;border:1px solid #232838;color:#edf1ff;padding:8px 10px;border-radius:8px">
+      <button onclick="runServiceArchiveSearch()">Search</button>
+      <button onclick="closeServiceArchiveCenter()" style="margin-left:auto">Close</button>
+    </div>
+    <div style="display:grid;grid-template-columns:1fr 1fr;gap:12px">
+      <div style="background:#171922;border:1px solid #232838;border-radius:10px;padding:12px">
+        <div style="display:flex;align-items:center;margin-bottom:8px">
+          <div style="font-size:13px;color:#9aa4c7">Archived Services</div>
+          <button onclick="saveCurrentServiceToArchive()" style="margin-left:auto">Save Current Service</button>
+        </div>
+        <div id="serviceArchiveList" style="display:flex;flex-direction:column;gap:6px;max-height:560px;overflow:auto"></div>
+      </div>
+      <div style="background:#171922;border:1px solid #232838;border-radius:10px;padding:12px">
+        <div style="font-size:13px;color:#9aa4c7;margin-bottom:8px">Archive Preview</div>
+        <div id="serviceArchivePreviewMeta" style="font-size:12px;color:#edf1ff;margin-bottom:8px">No service selected</div>
+        <div style="font-size:12px;color:#9aa4c7;margin-bottom:6px">Transcript excerpt</div>
+        <div id="serviceArchivePreviewTranscript" style="min-height:120px;white-space:pre-wrap;color:#edf1ff;margin-bottom:12px"></div>
+        <div style="font-size:12px;color:#9aa4c7;margin-bottom:6px">Detected verses</div>
+        <div id="serviceArchivePreviewDetections" style="min-height:90px;white-space:pre-wrap;color:#edf1ff;margin-bottom:12px"></div>
+        <div style="display:flex;gap:8px;flex-wrap:wrap">
+          <button onclick="openArchivedReplay()">Open Archived Replay</button>
+          <button onclick="loadArchivedServiceIntoReplay()">Load into Timeline</button>
+        </div>
+      </div>
+    </div>
+  </div>
+</div>
+
+
+<!-- ── AUTO SERVICE BUILDER ─────────────────────────────────────────── -->
+<div id="autoServiceBuilderModal" style="display:none;position:fixed;inset:0;background:rgba(0,0,0,.76);z-index:1002;align-items:center;justify-content:center">
+  <div style="width:1080px;max-width:96%;background:#11131a;border:1px solid #2f3650;border-radius:12px;padding:16px;max-height:92vh;overflow:auto">
+    <div style="display:flex;align-items:center;gap:10px;margin-bottom:10px">
+      <div style="font-weight:800;color:#d4af37">Auto Service Builder</div>
+      <input id="autoServiceSpeakerInput" type="text" placeholder="Optional speaker name" style="flex:1;background:#171922;border:1px solid #232838;color:#edf1ff;padding:8px 10px;border-radius:8px">
+      <button onclick="runAutoServiceBuilder()">Generate</button>
+      <button onclick="closeAutoServiceBuilder()" style="margin-left:auto">Close</button>
+    </div>
+    <div style="display:grid;grid-template-columns:1fr 1fr;gap:12px">
+      <div style="background:#171922;border:1px solid #232838;border-radius:10px;padding:12px">
+        <div style="font-size:13px;color:#9aa4c7;margin-bottom:8px">Suggested Template</div>
+        <div id="autoServiceTemplate" style="display:flex;flex-direction:column;gap:8px"></div>
+      </div>
+      <div style="background:#171922;border:1px solid #232838;border-radius:10px;padding:12px">
+        <div style="font-size:13px;color:#9aa4c7;margin-bottom:8px">Smart Suggestions</div>
+        <div style="font-size:12px;color:#9aa4c7;margin-bottom:6px">Opening songs</div>
+        <div id="autoServiceSongs" style="margin-bottom:12px"></div>
+        <div style="font-size:12px;color:#9aa4c7;margin-bottom:6px">Suggested scriptures</div>
+        <div id="autoServiceVerses" style="margin-bottom:12px"></div>
+        <div style="font-size:12px;color:#9aa4c7;margin-bottom:6px">Likely service moments</div>
+        <div id="autoServiceMoments"></div>
+        <div style="display:flex;gap:8px;flex-wrap:wrap;margin-top:14px">
+          <button onclick="buildAutoServiceSchedule()">Build Schedule</button>
+        </div>
+      </div>
+    </div>
+  </div>
+</div>
+
+
+<!-- ── LIVE SMART SUGGESTIONS ──────────────────────────────────────── -->
+<div id="liveSmartSuggestionsModal" style="display:none;position:fixed;inset:0;background:rgba(0,0,0,.76);z-index:1003;align-items:center;justify-content:center">
+  <div style="width:1020px;max-width:96%;background:#11131a;border:1px solid #2f3650;border-radius:12px;padding:16px;max-height:92vh;overflow:auto">
+    <div style="display:flex;align-items:center;gap:10px;margin-bottom:10px">
+      <div style="font-weight:800;color:#d4af37">Live Smart Suggestions</div>
+      <button onclick="refreshLiveSmartSuggestions()">Refresh</button>
+      <button onclick="closeLiveSmartSuggestions()" style="margin-left:auto">Close</button>
+    </div>
+    <div style="font-size:12px;color:#9aa4c7;margin-bottom:10px">Suggestions are generated from the current transcript context plus archived service history.</div>
+    <div style="display:grid;grid-template-columns:1fr 1fr 1fr;gap:12px">
+      <div style="background:#171922;border:1px solid #232838;border-radius:10px;padding:12px">
+        <div style="font-size:13px;color:#9aa4c7;margin-bottom:8px">Scripture Suggestions</div>
+        <div id="liveSuggestionScriptures"></div>
+      </div>
+      <div style="background:#171922;border:1px solid #232838;border-radius:10px;padding:12px">
+        <div style="font-size:13px;color:#9aa4c7;margin-bottom:8px">Song Suggestions</div>
+        <div id="liveSuggestionSongs"></div>
+      </div>
+      <div style="background:#171922;border:1px solid #232838;border-radius:10px;padding:12px">
+        <div style="font-size:13px;color:#9aa4c7;margin-bottom:8px">Service Moment Suggestions</div>
+        <div id="liveSuggestionMoments"></div>
+      </div>
+    </div>
+  </div>
+</div>
+
+
+<!-- ── SERMON INTELLIGENCE ENGINE ───────────────────────────────────── -->
+<div id="sermonIntelligenceModal" style="display:none;position:fixed;inset:0;background:rgba(0,0,0,.78);z-index:1004;align-items:center;justify-content:center">
+  <div style="width:1080px;max-width:96%;background:#11131a;border:1px solid #2f3650;border-radius:12px;padding:16px;max-height:92vh;overflow:auto">
+    <div style="display:flex;align-items:center;gap:10px;margin-bottom:10px">
+      <div style="font-weight:800;color:#d4af37">Sermon Intelligence Engine</div>
+      <button onclick="refreshSermonIntelligence()">Generate</button>
+      <button onclick="closeSermonIntelligence()" style="margin-left:auto">Close</button>
+    </div>
+    <div style="display:grid;grid-template-columns:1fr 1fr;gap:12px">
+      <div style="background:#171922;border:1px solid #232838;border-radius:10px;padding:12px">
+        <div style="font-size:13px;color:#9aa4c7;margin-bottom:8px">Title Suggestions</div>
+        <div id="sermonIntelTitles" style="margin-bottom:14px"></div>
+        <div style="font-size:13px;color:#9aa4c7;margin-bottom:8px">Top Keywords</div>
+        <div id="sermonIntelKeywords" style="margin-bottom:14px"></div>
+        <div style="font-size:13px;color:#9aa4c7;margin-bottom:8px">Recurring Verses</div>
+        <div id="sermonIntelVerses"></div>
+      </div>
+      <div style="background:#171922;border:1px solid #232838;border-radius:10px;padding:12px">
+        <div style="font-size:13px;color:#9aa4c7;margin-bottom:8px">Key Sermon Points</div>
+        <div id="sermonIntelPoints" style="margin-bottom:14px"></div>
+        <div style="font-size:13px;color:#9aa4c7;margin-bottom:8px">Sermon Structure</div>
+        <div id="sermonIntelStructure" style="margin-bottom:14px"></div>
+        <div style="font-size:13px;color:#9aa4c7;margin-bottom:8px">Archive Theme Links</div>
+        <div id="sermonIntelArchiveThemes"></div>
+      </div>
+    </div>
+    <div style="margin-top:12px;background:#171922;border:1px solid #232838;border-radius:10px;padding:12px">
+      <div style="font-size:13px;color:#9aa4c7;margin-bottom:8px">Stats</div>
+      <div id="sermonIntelStats"></div>
+    </div>
+  </div>
+</div>
+
+
+<!-- ── ANALYTICS DASHBOARD ─────────────────────────────────────────── -->
+<div id="analyticsDashboardModal" style="display:none;position:fixed;inset:0;background:rgba(0,0,0,.8);z-index:1005;align-items:center;justify-content:center">
+  <div style="width:1140px;max-width:96%;background:#11131a;border:1px solid #2f3650;border-radius:12px;padding:16px;max-height:92vh;overflow:auto">
+    <div style="display:flex;align-items:center;gap:10px;margin-bottom:10px">
+      <div style="font-weight:800;color:#d4af37">Analytics Dashboard</div>
+      <button onclick="refreshAnalyticsDashboard()">Refresh</button>
+      <button onclick="closeAnalyticsDashboard()" style="margin-left:auto">Close</button>
+    </div>
+    <div id="analyticsTotals" style="display:grid;grid-template-columns:repeat(5,1fr);gap:10px;margin-bottom:12px"></div>
+    <div style="display:grid;grid-template-columns:1fr 1fr;gap:12px">
+      <div style="background:#171922;border:1px solid #232838;border-radius:10px;padding:12px">
+        <div style="font-size:13px;color:#9aa4c7;margin-bottom:8px">Most Used Bible Books</div>
+        <div id="analyticsBooks"></div>
+        <div style="font-size:13px;color:#9aa4c7;margin:14px 0 8px">Most Quoted Verses</div>
+        <div id="analyticsVerses"></div>
+      </div>
+      <div style="background:#171922;border:1px solid #232838;border-radius:10px;padding:12px">
+        <div style="font-size:13px;color:#9aa4c7;margin-bottom:8px">Most Used Songs</div>
+        <div id="analyticsSongs"></div>
+        <div style="font-size:13px;color:#9aa4c7;margin:14px 0 8px">Speaker Patterns</div>
+        <div id="analyticsSpeakers"></div>
+      </div>
+    </div>
+    <div style="display:grid;grid-template-columns:1fr 1fr;gap:12px;margin-top:12px">
+      <div style="background:#171922;border:1px solid #232838;border-radius:10px;padding:12px">
+        <div style="font-size:13px;color:#9aa4c7;margin-bottom:8px">Keyword Frequency</div>
+        <div id="analyticsKeywords"></div>
+      </div>
+      <div style="background:#171922;border:1px solid #232838;border-radius:10px;padding:12px">
+        <div style="font-size:13px;color:#9aa4c7;margin-bottom:8px">Recent Service Length Trends</div>
+        <div id="analyticsServiceLengths"></div>
+      </div>
+    </div>
+  </div>
+</div>
+
+
+<!-- ── CLIP GENERATOR ─────────────────────────────────────────────── -->
+<div id="clipGeneratorModal" style="display:none;position:fixed;inset:0;background:rgba(0,0,0,.82);z-index:1006;align-items:center;justify-content:center">
+  <div style="width:1120px;max-width:96%;background:#11131a;border:1px solid #2f3650;border-radius:12px;padding:16px;max-height:92vh;overflow:auto">
+    <div style="display:flex;align-items:center;gap:10px;margin-bottom:10px">
+      <div style="font-weight:800;color:#d4af37">Clip Generator</div>
+      <button onclick="refreshClipGenerator()">Generate</button>
+      <button onclick="closeClipGenerator()" style="margin-left:auto">Close</button>
+    </div>
+    <div style="font-size:12px;color:#9aa4c7;margin-bottom:10px">Generates sermon clip packages from transcript, detected verses, and replay events.</div>
+    <div style="display:grid;grid-template-columns:1fr 1fr;gap:12px">
+      <div style="background:#171922;border:1px solid #232838;border-radius:10px;padding:12px">
+        <div style="font-size:13px;color:#9aa4c7;margin-bottom:8px">Clip Candidates</div>
+        <div id="clipGeneratorList"></div>
+      </div>
+      <div style="background:#171922;border:1px solid #232838;border-radius:10px;padding:12px">
+        <div style="font-size:13px;color:#9aa4c7;margin-bottom:8px">Clip Preview</div>
+        <input id="clipTitleInput" type="text" placeholder="Clip title" style="width:100%;background:#11131a;border:1px solid #232838;color:#edf1ff;padding:8px 10px;border-radius:8px;margin-bottom:8px">
+        <div id="clipPreviewMeta" style="font-size:12px;color:#edf1ff;margin-bottom:8px">No clip selected</div>
+        <div style="font-size:12px;color:#9aa4c7;margin-bottom:6px">Transcript snippet</div>
+        <div id="clipPreviewTranscript" style="min-height:120px;white-space:pre-wrap;color:#edf1ff;margin-bottom:12px"></div>
+        <div style="font-size:12px;color:#9aa4c7;margin-bottom:6px">Verses</div>
+        <div id="clipPreviewVerses" style="min-height:80px;white-space:pre-wrap;color:#edf1ff;margin-bottom:12px"></div>
+        <div style="display:flex;gap:8px;flex-wrap:wrap">
+          <button onclick="saveSelectedClipPackage()">Save Clip Package</button>
+        </div>
+      </div>
+    </div>
+  </div>
+</div>
+
+</body>
+</html>

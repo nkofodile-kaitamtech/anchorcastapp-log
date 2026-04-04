@@ -1,0 +1,8461 @@
+// AnchorCast — Main Application
+// Renderer process: UI logic, state, event handling
+
+'use strict';
+
+// ─── STATE ───────────────────────────────────────────────────────────────────
+const State = {
+  isRecording:   false,
+  isOnline:      false,
+  isLive:        false,
+  isAutoMode:    false,
+  isProjectionOpen: false,
+  currentTranslation: 'KJV',
+  currentTheme:  'sanctuary',
+  currentTab:    'book',
+  currentBook:   'Genesis',
+  currentChapter: 1,
+  previewVerse:  null,
+  liveVerse:     null,
+  liveContentType: null,         // null = nothing live; set when content goes live
+  verseParts:    null,   // array of text parts if verse was split
+  versePartIdx:  0,      // current part index
+  previewViewMode: 'list', // 'list' | 'slides'
+  queue:         [],
+  whisperSource: 'local',    // 'deepgram' | 'local' | 'cloud' (default local offline)
+  whisperLocalReady: false,
+  media:         [],
+  currentMediaId: null,
+  currentQueueIdx: null,  // index of currently active schedule item
+  presentations:   [],    // loaded presentation list
+  currentPresId:   null,  // active presentation ID
+  currentPresSlides: [],  // slides for active presentation
+  currentPresSlideIdx: 0, // current slide index
+  detections:    [],
+  transcriptLines: [],
+  reviewTranscriptLineId: null,
+  reviewDetectionId: null,
+  inlineSuggestions: [],
+  replayTimeline: [],
+  replayIndex: 0,
+  replayAutoPlayTimer: null,
+  serviceArchiveItems: [],
+  serviceArchiveSelected: null,
+  autoServiceSuggestions: null,
+  liveSmartSuggestions: null,
+  liveSmartSuggestionsTimer: null,
+  sermonIntelligence: null,
+  analyticsDashboard: null,
+  clipCandidates: [],
+  clipSelected: null,
+  settings:      {},
+  themes:        [],
+  currentSongTheme: null,  // active song theme ID (from settings.songTheme)
+  programOverlayTextOnMedia: null,
+  currentPresTheme: null,  // active presentation theme ID
+  generatedNotes: null,
+  recordingStartTime: null,
+  remoteInfo:    null,
+  // Songs
+  songs:           null,  // null = not loaded yet
+  currentSongId:   null,
+  currentSongSlideIdx: null,
+  // Schedule
+  scheduleName:    null,
+};
+
+
+async function loadDefaultBibleReference() {
+  try {
+    State.currentBook = 'Genesis';
+    State.currentChapter = 1;
+    State.previewVerse = { book: 'Genesis', chapter: 1, verse: 1, ref: 'Genesis 1:1' };
+    State.searchQuery = 'Genesis 1';
+    const si = document.getElementById('searchInput');
+    const st = document.getElementById('searchTranslation');
+    const gt = document.getElementById('globalTranslation');
+    const nav = document.getElementById('chapterNavTitle');
+    if (si) si.value = 'Genesis 1';
+    if (st) st.value = State.currentTranslation || 'KJV';
+    if (gt) gt.value = State.currentTranslation || 'KJV';
+    if (nav) nav.textContent = 'Genesis 1';
+    if (typeof renderSearchResults === 'function') {
+      renderSearchResults();
+      setTimeout(() => { try { highlightVerseRow(1); } catch (_) {} }, 80);
+    }
+  } catch (_) {}
+}
+
+// ─── INIT ─────────────────────────────────────────────────────────────────────
+
+function syncStartupBroadcastUI() {
+  try {
+    State.isLive = false;
+    const btn = document.getElementById('goLiveBtn');
+    const txt = document.getElementById('goLiveTxt');
+    const tag = document.getElementById('liveTag');
+    btn?.classList?.toggle('active', false);
+    if (txt) txt.textContent = 'Project Live';
+    if (tag) tag.style.display = 'none';
+
+    const liveDisplay = document.getElementById('liveDisplay');
+    const liveEmpty = document.getElementById('liveEmpty');
+    if (liveDisplay) {
+      liveDisplay.innerHTML = '';
+      liveDisplay.style.display = 'none';
+    }
+    if (liveEmpty) liveEmpty.style.display = 'flex';
+  } catch (_) {}
+}
+
+function initializeDefaultStartupCanvas() {
+  try {
+    // Reset live / preview selections to the required first-launch canvas
+    State.isLive = false;
+    State.liveVerse = null;
+    State.liveContentType = null;       // FIX: null when resetting
+    State.currentSongId = null;
+    State.currentSongSlideIdx = null;
+    State.currentMediaId = null;
+    State.currentPresId = null;
+    State.currentPresSlides = [];   // FIX: empty array not null (avoids .length crash)
+    State.currentQueueIdx = null;
+    State.scheduleName = null;
+    State.queue = [];
+
+    syncStartupBroadcastUI();
+
+    // Return preview column to Program Preview
+    try { backToVersePreview(); } catch (_) {}
+    State.currentTab = 'book';
+    try { switchTab('book'); } catch (_) {}
+
+    // Force default Bible startup state
+    State.currentBook = 'Genesis';
+    State.currentChapter = 1;
+    State.previewVerse = { book: 'Genesis', chapter: 1, verse: 1, ref: 'Genesis 1:1' };
+    State.searchQuery = 'Genesis 1';
+
+    const searchInput = document.getElementById('searchInput');
+    const navTitle = document.getElementById('chapterNavTitle');
+    if (searchInput) searchInput.value = 'Genesis 1';
+    if (navTitle) navTitle.textContent = 'Genesis 1';
+
+    // Ensure empty schedule panel on normal launch
+    try { renderQueue(); } catch (_) {}
+    try { updateScheduleNameBar(); } catch (_) {}
+
+    // Ensure search + preview reflect Genesis 1 on initial canvas
+    try { renderSearchResults(); } catch (_) {}
+    setTimeout(() => {
+      try { highlightVerseRow(1); } catch (_) {}
+      try { syncBibleListHighlightAndScroll(); } catch (_) {}
+    }, 80);
+  } catch (_) {}
+}
+
+
+async function init() {
+  // Load settings
+  if (window.electronAPI) {
+    State.settings = await window.electronAPI.getSettings();
+    if (typeof State.settings.onlineMode !== 'boolean') State.settings.onlineMode = false;
+    if (!State.settings.whisperSource) State.settings.whisperSource = 'local';
+    applySettings(State.settings);
+    setupElectronEvents();
+    await refreshTranslationDropdowns();
+    try { await loadBibleData(); } catch (_) {}
+    if (!BibleDB?.translations?.[State.currentTranslation]) State.currentTranslation = 'KJV';
+    await loadDefaultBibleReference();
+  }
+
+  // Load themes into State so custom theme data is available for projection
+  if (window.electronAPI?.getThemes) {
+    window.electronAPI.getThemes().then(themes => {
+      State.themes = themes || [];
+      refreshThemeSwatches();
+    }).catch(() => {});
+  }
+
+  // Init AI detection
+  if (window.AIDetection) {
+    AIDetection.init(State.settings.apiKey || '', handleDetection);
+  }
+
+  // Init Adaptive Transcript Memory
+  if (window.TranscriptMemory) {
+    TranscriptMemory.init().catch(() => {});
+  }
+
+  // Load remote server state for button indicator
+  if (window.electronAPI?.getRemoteInfo) {
+    window.electronAPI.getRemoteInfo().then(info => {
+      State.remoteInfo = info;
+      updateRemoteBtn(info);
+    }).catch(() => {});
+  }
+
+  // Render initial search view
+  renderSearchResults();
+  try { syncBibleListHighlightAndScroll(); } catch (_) {}
+
+  // Bind all UI events
+  bindEvents();
+
+  // Force the required first-launch default canvas.
+  // If a schedule/file was explicitly opened, the pending launcher can still override afterward.
+  initializeDefaultStartupCanvas();
+
+  setTimeout(() => { _checkPendingScheduleLaunch(); }, 150);
+
+  console.log('[AnchorCast] Ready');
+}
+
+
+function updateOnlineUI() {
+  const onlineBtn  = document.getElementById('onlineToggle');
+  const offlineBtn = document.getElementById('offlineToggle');
+  const pill       = document.getElementById('modeToggle');
+  const label      = document.getElementById('modeLabel');
+  if (onlineBtn)  onlineBtn.classList.toggle('active',  !!State.isOnline);
+  if (offlineBtn) offlineBtn.classList.toggle('active', !State.isOnline);
+  if (pill)  pill.className    = 'status-pill ' + (State.isOnline ? 'online' : 'offline');
+  if (label) label.textContent = State.isOnline ? 'Online' : 'Offline';
+}
+
+// ─── SETTINGS ─────────────────────────────────────────────────────────────────
+function applySettings(s) {
+  if (!s) return;
+  if (s.translation) {
+    State.currentTranslation = s.translation;
+    const gt = document.getElementById('globalTranslation');
+    const st = document.getElementById('searchTranslation');
+    if (gt) gt.value = s.translation;
+    if (st) st.value = s.translation;
+  }
+  if (s.theme) setTheme(s.theme);
+  if (s.songTheme) State.currentSongTheme = s.songTheme;
+  if (s.presTheme) State.currentPresTheme = s.presTheme;
+  // Store scripture ref position (used by syncProjection)
+  State.settings = { ...State.settings, ...s };
+  State.programOverlayTextOnMedia = !!State.settings.overlayTextOnMedia;
+  updateOverlayTextOnMediaUI();
+  if (typeof s.onlineMode === 'boolean') {
+    State.isOnline = !!s.onlineMode;
+  } else {
+    State.isOnline = false;
+  }
+  if (s.whisperSource && ['deepgram','local','cloud'].includes(s.whisperSource)) {
+    State.whisperSource = s.whisperSource;
+  } else {
+    State.whisperSource = 'local';
+  }
+  if (window.electronAPI?.setWhisperSource) {
+    window.electronAPI.setWhisperSource(State.whisperSource).catch(() => {});
+  }
+  if (typeof updateOnlineUI === 'function') updateOnlineUI();
+  if (s.displayMode === 'auto') setDisplayMode(true);
+  // Apply adaptive transcript memory settings
+  if (window.TranscriptMemory) {
+    TranscriptMemory.enabled = s.adaptiveEnabled !== false;
+    const btn = document.getElementById('tmToggleBtn');
+    if (btn) {
+      btn.textContent  = TranscriptMemory.enabled ? '🧠 ON' : '🧠 OFF';
+      btn.style.color  = TranscriptMemory.enabled ? 'var(--gold)' : 'var(--text-dim)';
+    }
+  }
+  if (s.apiKey && window.AIDetection) {
+    AIDetection.init(s.apiKey, handleDetection);
+  }
+}
+
+
+function overlayTextOnMediaEnabled(kind = null) {
+  const master = !!(State.programOverlayTextOnMedia ?? State.settings?.overlayTextOnMedia);
+  if (!master) return false;
+  if (kind === 'song') return State.settings?.overlayTextOnMediaSongs !== false;
+  if (kind === 'scripture') return State.settings?.overlayTextOnMediaScripture !== false;
+  return true;
+}
+
+function updateOverlayTextOnMediaUI() {
+  const btn = document.getElementById('overlayTextOnMediaToggle');
+  const on = overlayTextOnMediaEnabled();
+  if (btn) {
+    btn.classList.toggle('active', on);
+    btn.style.background = on ? 'rgba(201,168,76,.22)' : '';
+    btn.style.borderColor = on ? 'rgba(201,168,76,.45)' : '';
+    btn.textContent = on ? '🖼＋T On' : '🖼＋T Off';
+    btn.title = on ? 'Overlay on media is ON' : 'Overlay on media is OFF';
+  }
+  const songBtn = document.getElementById('overlaySongToggle');
+  if (songBtn) {
+    const songOn = overlayTextOnMediaEnabled('song');
+    songBtn.classList.toggle('active', songOn);
+    songBtn.style.background = songOn ? 'rgba(201,168,76,.22)' : '';
+    songBtn.title = songOn ? 'Song overlay enabled' : 'Song overlay disabled';
+  }
+  const scrBtn = document.getElementById('overlayScriptureToggle');
+  if (scrBtn) {
+    const scrOn = overlayTextOnMediaEnabled('scripture');
+    scrBtn.classList.toggle('active', scrOn);
+    scrBtn.style.background = scrOn ? 'rgba(201,168,76,.22)' : '';
+    scrBtn.title = scrOn ? 'Scripture overlay enabled' : 'Scripture overlay disabled';
+  }
+  const ltBtn = document.getElementById('overlayLowerThirdToggle');
+  if (ltBtn) {
+    const ltOn = !!State.settings?.overlayTextOnMediaLowerThird;
+    ltBtn.classList.toggle('active', ltOn);
+    ltBtn.style.background = ltOn ? 'rgba(201,168,76,.22)' : '';
+    ltBtn.title = ltOn ? 'Lower third mode enabled' : 'Lower third mode disabled';
+  }
+}
+
+function getCurrentBackgroundMediaItem() {
+  if (State.currentMediaId == null) return null;
+  return (State.media || []).find(m => String(m.id) === String(State.currentMediaId)) || null;
+}
+
+function _sameMediaIdentity(a, b) {
+  if (!a || !b) return false;
+  return String(a.type || '') === String(b.type || '') && String(a.path || '') === String(b.path || '');
+}
+
+function renderLiveBackgroundMedia(container, item) {
+  if (!container || !item) return;
+  const sameItem = _sameMediaIdentity(container.__mediaItem, item);
+  container.style.background = '#000';
+  container.__mediaItem = { ...item };
+  if (item.type === 'audio') {
+    if (!sameItem) {
+      container.innerHTML = `<div style="position:absolute;inset:0;display:flex;flex-direction:column;align-items:center;justify-content:center;gap:10px;background:radial-gradient(ellipse at 50% 50%, #1a0a2e 0%, #000 100%);color:#fff"><div style="font-size:42px">🎵</div><div style="font-size:12px;color:#ddd;text-align:center;padding:0 24px">${escapeHtml(item.title || item.name || '')}</div></div>`;
+    }
+    return;
+  }
+  if (item.type === 'video') {
+    let vid = sameItem ? container.querySelector('video') : null;
+    if (!vid) {
+      container.innerHTML = '';
+      vid = document.createElement('video');
+      vid.style.cssText = 'position:absolute;inset:0;width:100%;height:100%;display:block;object-fit:' + (item.aspectRatio === 'cover' ? 'cover' : 'contain');
+      vid.autoplay = true;
+      vid.setAttribute('playsinline', '');
+      container.appendChild(vid);
+    }
+    vid.style.objectFit = (item.aspectRatio === 'cover' ? 'cover' : 'contain');
+    vid.loop = item.loop !== false;
+    vid.muted = true;
+    const nextSrc = toMediaUrl(item.path);
+    if (!sameItem || !vid.src || !vid.src.endsWith(encodeURI(String(item.path || '')).replace(/#/g, '%23'))) {
+      vid.src = nextSrc;
+      vid.load();
+    }
+    vid.play().catch(() => {});
+    return;
+  }
+  let img = sameItem ? container.querySelector('img') : null;
+  if (!img) {
+    container.innerHTML = '';
+    img = document.createElement('img');
+    img.style.cssText = 'position:absolute;inset:0;width:100%;height:100%;display:block;object-fit:' + (item.aspectRatio === 'cover' ? 'cover' : 'contain');
+    container.appendChild(img);
+  }
+  img.style.objectFit = (item.aspectRatio === 'cover' ? 'cover' : 'contain');
+  const nextSrc = toMediaUrl(item.path);
+  if (!sameItem) img.src = nextSrc;
+}
+
+function getOverlayTextPrefs(kind = null) {
+  const enabled = overlayTextOnMediaEnabled(kind);
+  return {
+    enabled,
+    lowerThird: enabled && !!State.settings?.overlayTextOnMediaLowerThird,
+    dim: enabled ? Math.max(0, Math.min(90, Number(State.settings?.overlayTextOnMediaDim ?? 35))) : 0,
+  };
+}
+
+function getLiveTextTarget(kind = null) {
+  const liveDisplay = document.getElementById('liveDisplay');
+  const liveEmpty = document.getElementById('liveEmpty');
+  const prefs = getOverlayTextPrefs(kind);
+  const item = prefs.enabled ? getCurrentBackgroundMediaItem() : null;
+  if (!liveDisplay) return { host: null, overlay: false };
+  if (!item) {
+    liveDisplay.querySelectorAll('video,audio').forEach(m => { try { m.pause(); } catch(e) {} });
+    liveDisplay.innerHTML = '';
+    liveDisplay.style.padding = '';
+    liveDisplay.style.position = '';
+    liveDisplay.style.display = 'flex';
+    if (liveEmpty) liveEmpty.style.display = 'none';
+    return { host: liveDisplay, overlay: false };
+  }
+  liveDisplay.style.cssText = 'display:flex;position:relative;overflow:hidden;padding:0;background:#000';
+  let bg = liveDisplay.querySelector('.live-media-bg');
+  let dim = liveDisplay.querySelector('.live-media-dim');
+  let fg = liveDisplay.querySelector('.live-text-overlay-host');
+  const canReuseBg = !!(bg && _sameMediaIdentity(bg.__mediaItem, item));
+  if (!bg || !dim || !fg) {
+    liveDisplay.querySelectorAll('video,audio').forEach(m => { try { m.pause(); } catch(e) {} });
+    liveDisplay.innerHTML = '';
+    bg = document.createElement('div');
+    bg.className = 'live-media-bg';
+    bg.style.cssText = 'position:absolute;inset:0;z-index:0;overflow:hidden;background:#000';
+    dim = document.createElement('div');
+    dim.className = 'live-media-dim';
+    fg = document.createElement('div');
+    fg.className = 'live-text-overlay-host';
+    liveDisplay.appendChild(bg);
+    liveDisplay.appendChild(dim);
+    liveDisplay.appendChild(fg);
+  }
+  if (!canReuseBg) renderLiveBackgroundMedia(bg, item);
+  else renderLiveBackgroundMedia(bg, item);
+  dim.style.cssText = `position:absolute;inset:0;z-index:1;background:rgba(0,0,0,${prefs.dim/100});pointer-events:none`;
+  fg.style.cssText = prefs.lowerThird
+    ? 'position:absolute;left:0;right:0;bottom:0;z-index:2;display:flex;align-items:flex-end;justify-content:center;padding:0 0 5vh 0;background:transparent;min-height:42%'
+    : 'position:absolute;inset:0;z-index:2;display:flex;align-items:center;justify-content:center;padding:0;background:transparent';
+  fg.innerHTML = '';
+  if (liveEmpty) liveEmpty.style.display = 'none';
+  return { host: fg, overlay: true };
+}
+
+function getLiveThemeTextHost(display) {
+  if (!display) return null;
+  let fg = display.querySelector('.live-theme-fg');
+  if (!fg) {
+    fg = document.createElement('div');
+    fg.className = 'live-theme-fg';
+    fg.style.cssText = 'position:absolute;inset:0;z-index:2;display:flex;align-items:center;justify-content:center;background:transparent';
+    display.appendChild(fg);
+  }
+  fg.innerHTML = '';
+  fg.style.cssText = 'position:absolute;inset:0;z-index:2;display:flex;align-items:center;justify-content:center;background:transparent';
+  return fg;
+}
+
+async function toggleOverlayTextOnMedia() {
+  State.programOverlayTextOnMedia = !overlayTextOnMediaEnabled();
+  updateOverlayTextOnMediaUI();
+  try {
+    if (window.electronAPI) {
+      const s = await window.electronAPI.getSettings();
+      await window.electronAPI.saveSettings({ ...s, overlayTextOnMedia: State.programOverlayTextOnMedia });
+      State.settings = { ...State.settings, overlayTextOnMedia: State.programOverlayTextOnMedia };
+    }
+  } catch (e) {}
+  refreshCanvases();
+  toast(State.programOverlayTextOnMedia ? '🖼 Text overlay on media enabled' : '🖼 Text overlay on media disabled');
+}
+async function toggleOverlayModule(kind) {
+  try {
+    const s = await window.electronAPI.getSettings();
+    const key = kind === 'song' ? 'overlayTextOnMediaSongs' : 'overlayTextOnMediaScripture';
+    const next = !(State.settings?.[key] !== false);
+    await window.electronAPI.saveSettings({ ...s, [key]: next });
+    State.settings = { ...State.settings, [key]: next };
+    updateOverlayTextOnMediaUI();
+    refreshCanvases();
+    toast(`${kind === 'song' ? '🎵 Song' : '✝ Scripture'} overlay ${next ? 'enabled' : 'disabled'}`);
+  } catch (e) {}
+}
+
+async function toggleOverlayLowerThird() {
+  try {
+    const s = await window.electronAPI.getSettings();
+    const next = !State.settings?.overlayTextOnMediaLowerThird;
+    await window.electronAPI.saveSettings({ ...s, overlayTextOnMediaLowerThird: next });
+    State.settings = { ...State.settings, overlayTextOnMediaLowerThird: next };
+    updateOverlayTextOnMediaUI();
+    refreshCanvases();
+    toast(next ? '▁ Overlay lower-third enabled' : '▁ Overlay lower-third disabled');
+  } catch (e) {}
+}
+
+
+// Populate translation dropdowns with only installed versions
+async function refreshTranslationDropdowns() {
+  if (!window.electronAPI) return;
+  let installed = {};
+  try { installed = await window.electronAPI.getInstalledVersions() || {}; }
+  catch(e) {}
+
+  // Build available list: KJV always first (built-in seed), then all installed
+  const available = [];
+  const seen = new Set();
+
+  // Always include KJV
+  available.push({ id: 'KJV', label: 'KJV' });
+  seen.add('KJV');
+
+  // Add all installed translations in alphabetical order
+  for (const id of Object.keys(installed).sort()) {
+    if (!seen.has(id)) {
+      available.push({ id, label: id });
+      seen.add(id);
+    }
+  }
+
+  ['globalTranslation', 'searchTranslation'].forEach(selId => {
+    const sel = document.getElementById(selId);
+    if (!sel) return;
+    const current = sel.value;
+    sel.innerHTML = '';
+    available.forEach(t => {
+      const opt = document.createElement('option');
+      opt.value = t.id;
+      opt.textContent = t.label;
+      if (t.id === current) opt.selected = true;
+      sel.appendChild(opt);
+    });
+    if (!sel.querySelector(`option[value="${current}"]`) && available.length) {
+      sel.value = available[0].id;
+      State.currentTranslation = available[0].id;
+    }
+  });
+}
+
+function openSettings() {
+  if (window.electronAPI) {
+    window.electronAPI.openSettings();
+  }
+}
+
+// ─── EVENTS ───────────────────────────────────────────────────────────────────
+function bindEvents() {
+  // Titlebar
+  document.getElementById('modeToggle').addEventListener('click', toggleMode);
+  document.getElementById('displayModeBadge').addEventListener('click', () => setDisplayMode(!State.isAutoMode));
+  document.getElementById('goLiveBtn').addEventListener('click', toggleGoLive);
+  document.getElementById('settingsBtn').addEventListener('click', openSettings);
+  document.getElementById('notesBtn').addEventListener('click', () => showModal('notesOverlay'));
+  window.electronAPI?.on?.('open-sermon-notes', () => showModal('notesOverlay'));
+  document.getElementById('overlaySongToggle')?.addEventListener('click', () => toggleOverlayModule('song'));
+  document.getElementById('overlayScriptureToggle')?.addEventListener('click', () => toggleOverlayModule('scripture'));
+  document.getElementById('overlayLowerThirdToggle')?.addEventListener('click', () => toggleOverlayLowerThird());
+  document.getElementById('projectionBtn').addEventListener('click', openProjection);
+  document.getElementById('historyBtn')?.addEventListener('click', () => {
+    if (window.electronAPI) window.electronAPI.openHistory();
+    else toast('ℹ Sermon History requires the desktop app');
+  });
+  document.getElementById('themeBtn')?.addEventListener('click', () => {
+    if (window.electronAPI) window.electronAPI.openThemeDesigner({ category: State.currentTab === 'theme' ? _themeCategory : 'scripture' });
+    else toast('ℹ Theme Designer requires the desktop app');
+  });
+  document.getElementById('remoteBtn')?.addEventListener('click', openRemotePopover);
+
+  // Songs toolbar button — opens song manager editor window
+  document.getElementById('songsBtn')?.addEventListener('click', () => {
+    if (window.electronAPI) window.electronAPI.openSongManager();
+    else toast('ℹ Song Manager requires the desktop app');
+  });
+
+  // Bottom panel tab listeners
+  document.getElementById('songLibTab')?.addEventListener('click',  () => switchTab('song'));
+  document.getElementById('mediaLibTab')?.addEventListener('click', () => switchTab('media'));
+  document.getElementById('presLibTab')?.addEventListener('click',  () => switchTab('pres'));
+  document.getElementById('themeLibTab')?.addEventListener('click', () => switchTab('theme'));
+
+  // Song search + new/edit buttons
+  document.getElementById('songSearchInput')?.addEventListener('input', e => {
+    renderSongList(e.target.value);
+  });
+  document.getElementById('clearSongSearchBtn')?.addEventListener('click', () => {
+    const inp = document.getElementById('songSearchInput');
+    if (inp) inp.value = '';
+    renderSongList('');
+  });
+  document.getElementById('newSongBtn')?.addEventListener('click', () => {
+    if (window.electronAPI) window.electronAPI.openSongManager({ newSong: true });
+    else toast('ℹ Song Manager requires the desktop app');
+  });
+  document.getElementById('editSongBtn')?.addEventListener('click', () => {
+    if (!State.currentSongId) { toast('ℹ Select a song first'); return; }
+    if (window.electronAPI) window.electronAPI.openSongManager({ songId: State.currentSongId });
+    else toast('ℹ Song Manager requires the desktop app');
+  });
+
+  // Song list click — single delegated handler, wired once here
+  document.getElementById('songListBody')?.addEventListener('click', _songListClickHandler);
+  // Song slides click — single delegated handler, wired once here
+  document.getElementById('songSlidesList')?.addEventListener('click',   _songSlideClickHandler);
+  document.getElementById('songSlidesList')?.addEventListener('dblclick', _songSlideClickHandler);
+
+  // Media tab — add button and search
+  document.getElementById('addMediaBtn')?.addEventListener('click', () => {
+    document.getElementById('mediaFileInput')?.click();
+  });
+  document.getElementById('mediaFileInput')?.addEventListener('change', async (e) => {
+    const files = Array.from(e.target.files || []);
+    if (files.length) await addMediaFiles(files);
+    e.target.value = '';
+  });
+  document.getElementById('mediaSearchInput')?.addEventListener('input', e => {
+    renderMediaList(e.target.value);
+  });
+  document.getElementById('mediaIntegrityBtn')?.addEventListener('click', showMediaIntegrityPanel);
+  document.getElementById('clearMediaCacheBtn')?.addEventListener('click', clearMediaCacheAction);
+  document.getElementById('globalTranslation').addEventListener('change', e => {
+    State.currentTranslation = e.target.value;
+    document.getElementById('searchTranslation').value = e.target.value;
+    refreshCanvases();
+  });
+
+  // Theme swatches
+  document.querySelectorAll('.theme-swatch').forEach(sw => {
+    sw.addEventListener('click', () => setTheme(sw.dataset.t));
+  });
+
+  // Transcript
+  document.getElementById('recordBtn').addEventListener('click', toggleRecording);
+  document.getElementById('clearTranscriptBtn').addEventListener('click', clearTranscript);
+  document.getElementById('exportTranscriptBtn').addEventListener('click', exportTranscript);
+  document.getElementById('reviewTranscriptBtn')?.addEventListener('click', openTranscriptReviewPanel);
+  if (document.getElementById('serviceReplayBtn')) document.getElementById('serviceReplayBtn').addEventListener('click', openServiceReplayTimeline);
+  if (document.getElementById('serviceArchiveBtn')) document.getElementById('serviceArchiveBtn').addEventListener('click', openServiceArchiveCenter);
+  if (document.getElementById('autoServiceBuilderBtn')) document.getElementById('autoServiceBuilderBtn').addEventListener('click', openAutoServiceBuilder);
+  if (document.getElementById('liveSmartSuggestionsBtn')) document.getElementById('liveSmartSuggestionsBtn').addEventListener('click', openLiveSmartSuggestions);
+  if (document.getElementById('sermonIntelligenceBtn')) document.getElementById('sermonIntelligenceBtn').addEventListener('click', openSermonIntelligence);
+  if (document.getElementById('analyticsDashboardBtn')) document.getElementById('analyticsDashboardBtn').addEventListener('click', openAnalyticsDashboard);
+  if (document.getElementById('clipGeneratorBtn')) document.getElementById('clipGeneratorBtn').addEventListener('click', openClipGenerator);
+  if (document.getElementById('serviceArchiveSearchInput')) document.getElementById('serviceArchiveSearchInput').addEventListener('keydown', (e) => { if (e.key === 'Enter') runServiceArchiveSearch(); });
+  document.getElementById('transcriptReviewSearch')?.addEventListener('input', renderTranscriptReviewList);
+
+  // Audio file upload — transcribe a recorded sermon file
+  document.getElementById('audioUploadBtn')?.addEventListener('click', () => {
+    document.getElementById('audioFileInput')?.click();
+  });
+  document.getElementById('audioFileInput')?.addEventListener('change', async (e) => {
+    const file = e.target.files?.[0];
+    if (!file) return;
+    e.target.value = ''; // reset so same file can be re-selected
+    await transcribeAudioFile(file);
+  });
+
+  // Manual text input — type sermon text to test AI detection
+  const manualInput = document.getElementById('manualInput');
+  if (manualInput) {
+    manualInput.addEventListener('keydown', (e) => {
+      if (e.key === 'Enter' && manualInput.value.trim()) {
+        const text = manualInput.value.trim();
+        manualInput.value = '';
+        // Ensure recording state is active
+        if (!State.isRecording) {
+          State.isRecording = true;
+          State.recordingStartTime = Date.now();
+          const btn = document.getElementById('recordBtn');
+          btn.textContent = '⏹ Stop Transcript';
+          btn.classList.add('active');
+          startMicAnimation();
+          const body = document.getElementById('transcriptBody');
+          const empty = body.querySelector('.empty-state');
+          if (empty) empty.remove();
+        }
+        pushTranscriptLine(text, true);
+      }
+    });
+    // Show manual input when transcript starts
+    document.getElementById('recordBtn')?.addEventListener('click', () => {
+      setTimeout(() => {
+        if (manualInput) manualInput.parentElement.style.display =
+          State.isRecording ? 'block' : 'none';
+      }, 100);
+    });
+  }
+
+  // Preview panel
+  document.getElementById('presentToLiveBtn').addEventListener('click', sendPreviewToLive);
+  document.getElementById('openPreviewFullBtn').addEventListener('click', openFullscreenPreview);
+
+
+  // Live panel
+  document.getElementById('clearLiveBtn').addEventListener('click', clearLive);
+  document.getElementById('openLiveFullBtn').addEventListener('click', openProjection);
+
+  // Queue
+  document.getElementById('clearQueueBtn').addEventListener('click', clearQueue);
+  document.getElementById('saveScheduleBtn')?.addEventListener('click', saveSchedule);
+  document.getElementById('loadScheduleBtn')?.addEventListener('click', openLoadScheduleModal);
+  document.getElementById('addSectionBtn')?.addEventListener('click', addSectionHeader);
+
+  // Presentations tab
+  document.getElementById('presFileInput')?.addEventListener('change', async (e) => {
+    const file = e.target.files?.[0];
+    if (file) await importPresentation(file);
+    e.target.value = '';
+  });
+  document.getElementById('presPptxInput')?.addEventListener('change', async (e) => {
+    const file = e.target.files?.[0];
+    if (file) await importPresentation(file);
+    e.target.value = '';
+  });
+  document.getElementById('presSearchInput')?.addEventListener('input', e => {
+    renderPresLibStrip(e.target.value);
+  });
+  const queueCurrentPresentation = () => {
+    if (!State.currentPresId || !State.currentPresSlides?.length) { toast('⚠ Select a presentation first'); return; }
+    addPresentationToQueue(State.currentPresId);
+  };
+  document.getElementById('presImportBtn')?.addEventListener('click', () => importPresentation(false));
+  document.getElementById('presPreviewImportBtn')?.addEventListener('click', () => importPresentation(false));
+  document.getElementById('presAddScheduleBtn')?.addEventListener('click', queueCurrentPresentation);
+  document.getElementById('presPreviewScheduleBtn')?.addEventListener('click', queueCurrentPresentation);
+
+  // Search
+  document.getElementById('bookTab').addEventListener('click', () => switchTab('book'));
+  // Context search tab removed — merged into Bible Search
+  document.getElementById('searchInput').addEventListener('input', e => handleSearchInput(e.target.value));
+  document.getElementById('searchInput').addEventListener('keydown', e => {
+    if (e.key !== 'Enter') return;
+    e.preventDefault();
+    e.stopPropagation();
+    const q = (e.currentTarget.value || '').trim();
+    if (!q) return;
+    smartSearch(q, { sendLive: true });
+  });
+  document.getElementById('clearBibleSearchBtn')?.addEventListener('click', () => {
+    const input = document.getElementById('searchInput');
+    if (input) input.value = '';
+    State.searchQuery = '';
+    // Keep the currently displayed chapter/verse intact; only clear the typed query.
+    try { renderSearchResults(); } catch (_) {}
+    setTimeout(() => { try { highlightVerseRow(State.previewVerse?.verse || 1); } catch (_) {} }, 50);
+    input?.focus();
+  });
+  document.getElementById('searchTranslation').addEventListener('change', e => {
+    State.currentTranslation = e.target.value;
+    document.getElementById('globalTranslation').value = e.target.value;
+    refreshCanvases();
+    renderSearchResults();
+    setTimeout(() => { try { highlightVerseRow(State.previewVerse?.verse || 1); } catch (_) {} }, 50);
+  });
+  document.getElementById('prevChapterBtn').addEventListener('click', prevChapter);
+  document.getElementById('nextChapterBtn').addEventListener('click', nextChapter);
+
+  // Detections
+  document.getElementById('clearDetectionsBtn').addEventListener('click', clearDetections);
+  document.getElementById('reviewDetectionsBtn')?.addEventListener('click', openDetectionReviewPanel);
+  document.getElementById('detectionReviewSearch')?.addEventListener('input', renderDetectionReviewList);
+
+  // Notes modal
+  document.getElementById('generateNotesBtn').addEventListener('click', generateSermonNotes);
+  document.getElementById('notesCancelBtn').addEventListener('click', () => closeModal('notesOverlay'));
+  document.getElementById('notesClose').addEventListener('click', () => closeModal('notesOverlay'));
+  document.getElementById('exportNotesBtn').addEventListener('click', exportNotes);
+
+  // NDI panel
+  document.getElementById('ndiClose')?.addEventListener('click', () => closeModal('ndiOverlay'));
+  document.getElementById('ndiCloseFooter')?.addEventListener('click', () => closeModal('ndiOverlay'));
+  document.getElementById('ndiStartBtn')?.addEventListener('click', async () => {
+    if (!window.electronAPI) return;
+    document.getElementById('ndiStatusLabel').textContent = '⏳ Starting NDI…';
+    const result = await window.electronAPI.ndiStart();
+    updateNdiPanel(result);
+  });
+  document.getElementById('ndiStopBtn')?.addEventListener('click', async () => {
+    if (!window.electronAPI) return;
+    await window.electronAPI.ndiStop();
+    updateNdiPanel({ status: 'disabled', method: 'none' });
+  });
+  // NDI copy buttons
+  document.getElementById('ndiCopyObs')?.addEventListener('click', () => {
+    const u = document.getElementById('ndiObsUrl')?.textContent;
+    if(u){ navigator.clipboard?.writeText(u); toast('📋 OBS URL copied!'); }
+  });
+  document.getElementById('ndiCopyVmix')?.addEventListener('click', () => {
+    const u = document.getElementById('ndiVmixUrl')?.textContent;
+    if(u){ navigator.clipboard?.writeText(u); toast('📋 vMix URL copied!'); }
+  });
+
+  // Projection overlay
+  document.getElementById('projClose').addEventListener('click', closeFullscreenPreview);
+  document.getElementById('projOverlay').addEventListener('click', e => {
+    if (e.target === document.getElementById('projOverlay') || e.target === document.getElementById('projClose'))
+      closeFullscreenPreview();
+  });
+
+  // Keyboard shortcuts
+  document.addEventListener('keydown', handleKeyboard);
+
+  // Modal backdrop click
+  document.querySelectorAll('.modal-overlay').forEach(overlay => {
+    overlay.addEventListener('click', e => {
+      if (e.target === overlay) closeModal(overlay.id);
+    });
+  });
+
+  // Wire IPC menu + editor events
+  _wireMenuEvents();
+  _wirePresEditorSaved();
+}
+
+function setupElectronEvents() {
+  if (!window.electronAPI) return;
+  window.electronAPI.on('projection-opened', () => { State.isProjectionOpen = true; });
+  window.electronAPI.on('projection-closed', () => { State.isProjectionOpen = false; });
+  window.electronAPI.on('shortcut-go-live', toggleGoLive);
+  window.electronAPI.on('shortcut-next', () => nextActiveItem());
+  window.electronAPI.on('shortcut-prev', () => prevActiveItem());
+  window.electronAPI.on('shortcut-clear', clearLive);
+  window.electronAPI.on('open-settings-modal', openSettings);
+  // BUG-16 FIX: register transcript-no-key ONCE here instead of inside
+  // startPcmCapture() — which ran on every recording start and stacked
+  // duplicate listeners (after 3 restarts the toast fired 3 times).
+  window.electronAPI.on('transcript-no-key', () => {
+    toast('⚠ Invalid API key, missing API key, or billing/fund issue. Check Settings and your provider account.');
+  });
+  // Reload settings when settings window saves
+  window.electronAPI.on('settings-saved', async (payload) => {
+    // themeOnly=true means ONLY a theme ID was saved (song/scripture/presentation theme picker).
+    // In this case we must NOT re-project live scripture — only re-render the live song if applicable.
+    const themeOnly = !!(payload && payload.themeOnly);
+    const changedKeys = (payload && Array.isArray(payload.changedKeys)) ? payload.changedKeys : [];
+    const onlyThemeChanged = themeOnly;  // explicit flag is reliable; key-diff heuristic was fragile
+
+    State.settings = await window.electronAPI.getSettings();
+    applySettings(State.settings);
+    refreshTranslationDropdowns();
+    if (State.settings.apiKey && window.AIDetection) {
+      AIDetection.init(State.settings.apiKey, handleDetection);
+    }
+    updateSrcToggleUI();
+
+    // If only song/presentation theme keys changed, re-render the song/pres output
+    // and stop — do NOT re-project scripture even if liveContentType === 'scripture'.
+    if (onlyThemeChanged) {
+      if (State.isLive && State.liveContentType === 'song' && State.currentSongId != null && State.currentSongSlideIdx != null) {
+        const song = (State.songs || []).find(s => String(s.id) === String(State.currentSongId));
+        if (song?.sections?.[State.currentSongSlideIdx]) {
+          const sec = song.sections[State.currentSongSlideIdx];
+          const lines = (sec.lines || []).filter(l => l.trim());
+          renderSongLiveDisplay(song, sec, lines, getActiveSongThemeData(), 'present');
+          await sendSongToProjection(song, State.currentSongSlideIdx);
+        }
+      }
+      // Song/pres theme change: no toast, no scripture re-projection
+      return;
+    }
+
+    // General settings change — re-render the active live module
+    if (State.isLive && State.liveContentType === 'song' && State.currentSongId != null && State.currentSongSlideIdx != null) {
+      State.liveVerse = null;
+      const song = (State.songs || []).find(s => String(s.id) === String(State.currentSongId));
+      if (song?.sections?.[State.currentSongSlideIdx]) {
+        const sec = song.sections[State.currentSongSlideIdx];
+        const lines = (sec.lines || []).filter(l => l.trim());
+        const themeData = getActiveSongThemeData();
+        renderSongLiveDisplay(song, sec, lines, themeData, 'present');
+        await sendSongToProjection(song, State.currentSongSlideIdx);
+      }
+    } else if (State.isLive && State.liveContentType === 'scripture' && State.liveVerse) {
+      const { book, chapter, verse, ref } = State.liveVerse;
+      updateLiveDisplay(book, chapter, verse, ref);
+      syncProjection();
+    } else if (State.isLive && State.liveContentType === 'media' && State.currentMediaId) {
+      const item = (State.media || []).find(m => m.id === State.currentMediaId);
+      if (item) {
+        previewMedia(item);
+        presentMedia(item);
+      }
+    } else {
+      refreshCanvases();
+    }
+    toast('✓ Settings applied');
+  });
+  window.electronAPI.on('bible-versions-updated', async () => {
+    try { await loadBibleData(); } catch(_) {}
+    await refreshTranslationDropdowns();
+    if (!BibleDB?.translations?.[State.currentTranslation]) State.currentTranslation = 'KJV';
+    const gt = document.getElementById('globalTranslation');
+    const st = document.getElementById('searchTranslation');
+    if (gt) gt.value = State.currentTranslation;
+    if (st) st.value = State.currentTranslation;
+    try { renderBibleSearch(); } catch (_) {}
+    try { refreshCanvases(); } catch (_) {}
+    toast('✓ Bible versions refreshed');
+  });
+  window.electronAPI.on('ndi-status', (info) => {
+    updateNdiPanel(info);
+  });
+  window.electronAPI.on('open-ndi-panel', () => {
+    openNdiPanel();
+  });
+  // Reload song library when Song Manager saves
+  window.electronAPI.on('songs-saved', async () => {
+    const prevSongId = State.currentSongId;
+    const prevSlideIdx = State.currentSongSlideIdx;
+    const wasLiveSong = !!(State.isLive && State.liveContentType === 'song' && prevSongId != null);
+    await reloadSongs();
+
+    if (prevSongId != null) {
+      const refreshedSong = (State.songs || []).find(s => String(s.id) === String(prevSongId));
+      if (refreshedSong) {
+        State.currentSongId = refreshedSong.id;
+        if (prevSlideIdx != null) {
+          State.currentSongSlideIdx = Math.max(0, Math.min(prevSlideIdx, (refreshedSong.sections?.length || 1) - 1));
+        }
+        try { selectSong(refreshedSong.id); } catch (_) {}
+      }
+    }
+
+    if (wasLiveSong) {
+      const liveSong = (State.songs || []).find(s => String(s.id) === String(State.currentSongId));
+      const liveIdx = Math.max(0, Math.min(State.currentSongSlideIdx ?? 0, ((liveSong?.sections || []).length || 1) - 1));
+      if (liveSong?.sections?.[liveIdx]) {
+        const sec = liveSong.sections[liveIdx];
+        const lines = (sec.lines || []).filter(l => String(l || '').trim());
+        const themeData = getActiveSongThemeData();
+        try { renderSongLiveDisplay(liveSong, sec, lines, themeData, 'present'); } catch (_) {}
+        try { await sendSongToProjection(liveSong, liveIdx); } catch (_) {}
+      }
+    }
+
+    if (State.currentTab === 'song') toast('🎵 Song library updated');
+  });
+
+  // Reload themes when Theme Designer saves — re-apply active themes immediately
+  window.electronAPI.on('themes-updated', async () => {
+    try {
+      const fresh = await window.electronAPI.getThemes();
+      if (fresh) State.themes = fresh;
+    } catch(e) {}
+    // Refresh theme swatches and grid
+    refreshThemeSwatches();
+    if (State.currentTab === 'theme') {
+      loadThemeGrid();
+    }
+    // Only re-render if a scripture or presentation theme changed — not song themes.
+    // Song theme updates don't affect live scripture projection, so we avoid an
+    // unintended re-projection of the current verse when a song theme is saved.
+    const liveType = State.liveContentType || '';
+    if (liveType === 'scripture' || liveType === 'presentation') {
+      refreshCanvases();
+    } else if (liveType === 'song' && State.currentSongId != null) {
+      // Re-render song live display with updated song theme
+      const song = (State.songs || []).find(s => String(s.id) === String(State.currentSongId));
+      if (song && State.currentSongSlideIdx != null) {
+        const sec   = song.sections[State.currentSongSlideIdx];
+        const lines = (sec?.lines || []).filter(l => l.trim());
+        renderSongLiveDisplay(song, sec, lines, getActiveSongThemeData(), 'present');
+        if (State.isLive) sendSongToProjection(song, State.currentSongSlideIdx);
+      }
+    }
+    toast('🎨 Themes updated');
+  });
+
+  // Whisper local server status
+  window.electronAPI.on('whisper-status', (status) => {
+    State.whisperLocalReady = !!status?.ready;
+    updateSrcToggleUI();
+  });
+  window.electronAPI.whisperStatus?.().then(s => {
+    State.whisperLocalReady = !!s?.ready;
+    // Default preference: Local first, then live streaming, then cloud.
+    if (State.whisperLocalReady) {
+      State.whisperSource = 'local';
+    } else if (State.settings?.deepgramKey) {
+      State.whisperSource = 'deepgram';
+    } else if (State.settings?.openAiKey) {
+      State.whisperSource = 'cloud';
+    }
+    window.electronAPI?.setWhisperSource?.(State.whisperSource);
+    updateSrcToggleUI();
+  });
+  // Remote control from phone/tablet
+  window.electronAPI.on('remote-present', (data) => {
+    if (!data) return;
+    const ref = data.book
+      ? { book: data.book, chapter: data.chapter, verse: data.verse }
+      : BibleDB.parseReference(data.rawRef || data.ref);
+    if (ref) {
+      presentVerse(ref.book, ref.chapter, ref.verse, data.ref || `${ref.book} ${ref.chapter}:${ref.verse}`);
+      if (typeof applyScriptureCapitalizationForActiveOutput === 'function') applyScriptureCapitalizationForActiveOutput();
+      toast(`📱 Remote: ${data.ref || ref.book + ' ' + ref.chapter + ':' + ref.verse}`);
+    }
+  });
+  window.electronAPI.on('remote-queue-add', (data) => {
+    if (data?.book) addToQueue(data.book, data.chapter, data.verse, data.ref);
+  });
+  window.electronAPI.on('remote-set-translation', (translation) => {
+    if (!translation) return;
+    State.currentTranslation = translation;
+    document.getElementById('globalTranslation').value = translation;
+    document.getElementById('searchTranslation').value = translation;
+    if (typeof applyScriptureCapitalizationForActiveOutput === 'function') applyScriptureCapitalizationForActiveOutput();
+    refreshCanvases();
+    toast(`📱 Translation → ${translation}`);
+  });
+  window.electronAPI.on('remote-present-song', (data) => {
+    const song = (State.songs || []).find(s => String(s.id) === String(data?.songId));
+    if (!song) return;
+    if (State.currentTab !== 'song') switchTab('song');
+    selectSong(song.id);
+    const slideIdx = Math.max(0, Math.min(parseInt(data?.slideIdx ?? 0, 10) || 0, (song.sections?.length || 1) - 1));
+    presentSongSlide(slideIdx);
+    toast(`📱 Remote Song: ${song.title} — ${(song.sections?.[slideIdx]?.label) || ('Slide ' + (slideIdx + 1))}`);
+  });
+  window.electronAPI.on('remote-present-media', (data) => {
+    const item = (State.media || []).find(m => String(m.id) === String(data?.mediaId));
+    if (!item) return;
+    if (State.currentTab !== 'media') switchTab('media');
+    previewMedia(item);
+    presentMedia(item);
+    toast(`📱 Remote Media: ${item.title || item.name || 'Media'}`);
+  });
+  window.electronAPI.on('http-server-started', (info) => {
+    State.remoteInfo = info;
+    updateRemoteBtn(info);
+  });
+}
+
+
+function syncBibleListHighlightAndScroll() {
+  try {
+    const body = document.getElementById('searchResults');
+    if (!body) return;
+    const items = Array.from(body.querySelectorAll('.search-item, .verse-list-item, [data-verse-index], [data-ref]'));
+    if (!items.length) return;
+    let active = body.querySelector('.active, .selected, .current');
+    if (!active && State.previewVerse) {
+      const refNeedle = `${State.previewVerse.book} ${State.previewVerse.chapter}:${State.previewVerse.verse}`;
+      active = items.find(el => (el.dataset.ref || '').includes(refNeedle)) || null;
+    }
+    if (!active && Number.isInteger(State.previewIndex)) active = items[State.previewIndex] || null;
+    if (!active) return;
+
+    items.forEach((el, idx) => {
+      const should = el === active;
+      el.classList.toggle('active', should);
+      el.classList.toggle('selected', should);
+      el.classList.toggle('current', should);
+      if (should) State.previewIndex = idx;
+    });
+
+    const activeRect = active.getBoundingClientRect();
+    const bodyRect = body.getBoundingClientRect();
+    if (activeRect.top < bodyRect.top || activeRect.bottom > bodyRect.bottom) {
+      active.scrollIntoView({ block: 'nearest', inline: 'nearest' });
+    }
+    body.style.overflowY = 'auto';
+  } catch (_) {}
+}
+
+
+function handleKeyboard(e) {
+  const tag = document.activeElement?.tagName;
+  const isInput = tag === 'INPUT' || tag === 'SELECT' || tag === 'TEXTAREA';
+
+  if (e.key === 'Escape') {
+    closeFullscreenPreview();
+    closeModal('notesOverlay');
+    closeModal('ndiOverlay');
+  }
+
+  // Ctrl+L → Go Live toggle
+  if ((e.ctrlKey || e.metaKey) && (e.key === 'l' || e.key === 'L')) {
+    e.preventDefault();
+    toggleGoLive();
+    return;
+  }
+
+  // Don't fire shortcuts when user is typing
+  if (isInput) return;
+
+  if (e.key === 'Tab') { e.preventDefault(); } // Tab no longer cycles context
+
+  if (e.key === 'Enter' || e.key === ' ') {
+    // Bible list view: only Enter should send live. Space is reserved for typing/search flow.
+    if (State.currentTab === 'book' && State.previewViewMode === 'list') {
+      if (e.key === 'Enter') {
+        e.preventDefault();
+        if (!State.previewVerse) ensureBibleSelection();
+        sendPreviewToLive();
+      }
+      return;
+    }
+    e.preventDefault();
+    if (State.currentTab === 'book' && !State.previewVerse) ensureBibleSelection();
+    sendPreviewToLive();
+    return;
+  }
+
+  // Arrow navigation — Down/Right = Next, Up/Left = Prev
+  // ALL arrow keys route through _stepPreviewSlide() which reads the Program
+  // Preview slide cards — never the Schedule queue.
+  if (e.key === 'ArrowDown' || e.key === 'ArrowRight' ||
+      e.key === 'ArrowUp'   || e.key === 'ArrowLeft') {
+    e.preventDefault();
+    const dir = (e.key === 'ArrowDown' || e.key === 'ArrowRight') ? 1 : -1;
+    _stepPreviewSlide(dir);
+    return;
+  }
+}
+
+// ── Song slide navigation — updates highlight on list rows AND slide cards ────
+function navigateSongSlide(direction) {
+  const song = (State.songs || []).find(s => String(s.id) === String(State.currentSongId));
+  if (!song || !song.sections?.length) return;
+
+  const total = song.sections.length;
+  // PREV/NEXT FIX: when no slide has been selected yet (null), treat the
+  // current position as 0 (first slide), not -1. The old ?? -1 default meant
+  // pressing NEXT jumped to slide 1 instead of previewing slide 0 first,
+  // and PREV from null clamped to 0 silently doing nothing visible.
+  const current = State.currentSongSlideIdx ?? 0;
+  let   next    = current + direction;
+  if (next < 0)      next = 0;
+  if (next >= total) next = total - 1;
+  if (next === current && State.currentSongSlideIdx != null) return;
+
+  // Trigger preview/live output
+  if (State.isLive) presentSongSlide(next);
+  else              previewSongSlide(next);
+
+  // Keep state in sync so the next arrow press anchors from the right position
+  State.currentSongSlideIdx = next;
+
+  // Update card highlight + scroll in slide mode
+  if (State.previewViewMode === 'slides') {
+    const allCards = document.querySelectorAll('#songSlidesList .slide-card');
+    allCards.forEach((c, i) => c.classList.toggle('active', i === next));
+    const activeCard = document.querySelector('#songSlidesList .slide-card[data-idx="' + next + '"]');
+    if (activeCard) activeCard.scrollIntoView({ block: 'nearest', behavior: 'smooth' });
+  }
+}
+
+// ── Bible verse navigation — handles both list rows and slide cards ────────────
+// Bible slide cards live in #bibleSlideGrid, list rows in #searchResults
+function navigateSearchVerses(direction) {
+  const isSlideMode = State.previewViewMode === 'slides' && State.currentTab === 'book';
+
+  if (isSlideMode) {
+    const cards = Array.from(document.querySelectorAll('#bibleSlideGrid .slide-card[data-verse]'));
+    if (!cards.length) return false;
+
+    let curIdx = cards.findIndex(c => c.classList.contains('active'));
+    if (curIdx === -1) curIdx = direction > 0 ? -1 : cards.length;
+
+    const nextIdx = curIdx + direction;
+    if (nextIdx < 0 || nextIdx >= cards.length) return false;
+
+    const card    = cards[nextIdx];
+    const verse   = parseInt(card.dataset.verse);
+    const partIdx = parseInt(card.dataset.partIdx  || '0');
+    const ref     = State.currentBook + ' ' + State.currentChapter + ':' + verse;
+
+    // Update highlight
+    cards.forEach(c => c.classList.remove('active'));
+    card.classList.add('active');
+    card.scrollIntoView({ block: 'nearest', behavior: 'smooth' });
+
+    // Set part state from the card's data attributes
+    const parts = _splitVerseForTheme(State.currentBook, State.currentChapter, verse, ref);
+    State.previewVerse  = { book: State.currentBook, chapter: State.currentChapter, verse, ref };
+    State.verseParts    = parts;
+    State.versePartIdx  = partIdx;
+    _updateVersePartIndicator(partIdx + 1, parts.length);
+
+    presentVerse(State.currentBook, State.currentChapter, verse, ref, { parts, partIdx });
+    if (State.isLive) sendPreviewToLive();
+    toast(`👁 ${ref}${parts.length > 1 ? ` · ${partIdx+1}/${parts.length}` : ''}`);
+    return true;
+
+  } else {
+    // List mode — .verse-row items
+    const rows = Array.from(document.querySelectorAll('#searchResults .verse-row[data-verse]'));
+    if (!rows.length) return false;
+
+    let curIdx = rows.findIndex(r => r.classList.contains('active'));
+    if (curIdx === -1) curIdx = direction > 0 ? -1 : rows.length;
+
+    const nextIdx = curIdx + direction;
+    if (nextIdx < 0 || nextIdx >= rows.length) return false;
+
+    const row   = rows[nextIdx];
+    const verse = parseInt(row.dataset.verse);
+    const ref   = State.currentBook + ' ' + State.currentChapter + ':' + verse;
+
+    rows.forEach(r => {
+      r.classList.remove('active','selected','current');
+    });
+    row.classList.add('active','selected','current');
+    row.scrollIntoView({ block: 'nearest', behavior: 'smooth' });
+
+    presentVerse(State.currentBook, State.currentChapter, verse, ref);
+    try { highlightVerseRow(verse); } catch (_) {}
+    if (State.isLive) sendPreviewToLive();
+    return true;
+  }
+}
+
+// ─── REMOTE CONTROL POPOVER ───────────────────────────────────────────────────
+function updateRemoteBtn(info) {
+  const btn = document.getElementById('remoteBtn');
+  if (!btn) return;
+  const enabled = !info?.disabled && info?.ip;
+  btn.classList.toggle('remote-active', !!enabled);
+  btn.title = enabled
+    ? `Remote: http://${info.ip}:${info.port}/remote (Click to manage)`
+    : 'Remote Control (disabled)';
+}
+
+async function openRemotePopover() {
+  if (!window.electronAPI) { toast('ℹ Remote Control requires the desktop app'); return; }
+
+  // Fetch fresh info
+  const info = await window.electronAPI.getRemoteInfo().catch(() => null);
+  if (info) { State.remoteInfo = info; }
+  const data = State.remoteInfo || info || { ip: null, port: 8080, enabled: false };
+
+  // Remove any existing popover
+  document.getElementById('remotePopover')?.remove();
+
+  const enabled = data.enabled !== false && data.ip;
+  const url = enabled ? `http://${data.ip}:${data.port}/remote` : null;
+
+  const pop = document.createElement('div');
+  pop.id = 'remotePopover';
+  pop.style.cssText = `
+    position:fixed; top:54px; right:16px; z-index:400;
+    background:var(--panel); border:1px solid var(--border-lit);
+    border-radius:10px; padding:18px 20px; width:320px;
+    box-shadow:0 8px 40px rgba(0,0,0,0.7); animation:slideIn .15s ease;
+  `;
+
+  pop.innerHTML = `
+    <div style="display:flex;align-items:center;justify-content:space-between;margin-bottom:14px">
+      <div style="font-family:'Cinzel',serif;font-size:12px;font-weight:600;color:var(--gold-bright);letter-spacing:1px">📱 Remote Control</div>
+      <button id="remotePopClose" style="background:none;border:none;color:var(--text-dim);font-size:16px;cursor:pointer;line-height:1;padding:2px 4px">✕</button>
+    </div>
+
+    <div style="display:flex;align-items:center;justify-content:space-between;margin-bottom:14px;padding:10px 12px;background:var(--card);border-radius:7px;border:1px solid var(--border)">
+      <div>
+        <div style="font-size:11px;font-weight:600;color:var(--text);margin-bottom:2px">Remote Server</div>
+        <div style="font-size:10px;color:var(--text-dim)">Allow phones on same WiFi to control the app</div>
+      </div>
+      <div id="remoteToggle" class="remote-toggle ${enabled ? 'on' : 'off'}" title="${enabled ? 'Click to disable' : 'Click to enable'}">
+        <div class="remote-toggle-knob"></div>
+      </div>
+    </div>
+
+    <div id="remoteUrlSection" style="display:${enabled ? 'block' : 'none'}">
+      <div style="font-size:10px;font-weight:600;color:var(--text-sub);text-transform:uppercase;letter-spacing:.7px;margin-bottom:6px">Open on phone/tablet (same WiFi):</div>
+      <div style="background:var(--void);border:1px solid var(--border-lit);border-radius:6px;padding:10px 12px;display:flex;align-items:center;gap:8px;margin-bottom:10px">
+        <div style="font-family:'Courier New',monospace;font-size:12px;color:var(--gold-bright);flex:1;word-break:break-all">${url || '—'}</div>
+        <button id="remoteCopyBtn" title="Copy URL" style="padding:4px 8px;background:var(--gold-glow);border:1px solid var(--gold-dim);border-radius:4px;color:var(--gold);font-size:10px;font-weight:700;cursor:pointer;font-family:inherit;white-space:nowrap;flex-shrink:0">Copy</button>
+      </div>
+      <div style="font-size:10px;color:var(--text-dim);line-height:1.6">
+        Port: <strong style="color:var(--text)">${data.port}</strong>
+        &nbsp;·&nbsp; IP: <strong style="color:var(--text)">${data.ip || '—'}</strong>
+      </div>
+      <div style="margin-top:10px">
+        <div style="font-size:10px;font-weight:600;color:var(--text-sub);text-transform:uppercase;letter-spacing:.7px;margin-bottom:5px">Network Adapter</div>
+        <select id="remoteAdapterSel" style="width:100%;background:var(--card);border:1px solid var(--border-lit);border-radius:5px;color:var(--text);font-family:inherit;font-size:11px;padding:6px 8px;outline:none">
+          <option value="">Auto-detect</option>
+          ${(data.adapters||[]).map(a=>`<option value="${a.name}" ${a.name===data.selectedAdapter?'selected':''}>${a.label}</option>`).join('')}
+        </select>
+        <div style="font-size:10px;color:var(--text-dim);margin-top:4px" id="adapterIpHint">Select the adapter your phone is on (same WiFi)</div>
+      </div>
+    </div>
+
+    <div id="remoteOffSection" style="display:${enabled ? 'none' : 'block'}">
+      <div style="font-size:11px;color:var(--text-dim);text-align:center;padding:8px 0">Remote control is disabled.<br>Toggle ON to start the server.</div>
+    </div>
+
+    <div style="margin-top:12px;padding-top:12px;border-top:1px solid var(--border);font-size:10px;color:var(--text-dim)">
+      Change port in <a href="#" id="remoteOpenSettings" style="color:var(--gold);text-decoration:none">⚙ Settings → Audio tab</a>
+    </div>
+  `;
+
+  document.body.appendChild(pop);
+
+  // Toggle switch
+  const toggle = pop.querySelector('#remoteToggle');
+  toggle.addEventListener('click', async () => {
+    const nowEnabled = !toggle.classList.contains('on');
+    toggle.classList.toggle('on', nowEnabled);
+    toggle.classList.toggle('off', !nowEnabled);
+    const result = await window.electronAPI.toggleRemote(nowEnabled);
+    State.remoteInfo = { ...data, ...result, enabled: nowEnabled };
+
+    const urlSection = pop.querySelector('#remoteUrlSection');
+    const offSection = pop.querySelector('#remoteOffSection');
+    const urlEl = pop.querySelector('div[style*="Courier"]');
+
+    if (nowEnabled && result.ip) {
+      const newUrl = `http://${result.ip}:${result.port}/remote`;
+      if (urlEl) urlEl.textContent = newUrl;
+      urlSection.style.display = 'block';
+      offSection.style.display = 'none';
+      updateRemoteBtn({ ip: result.ip, port: result.port, disabled: false });
+      toast(`📱 Remote ON — http://${result.ip}:${result.port}/remote`);
+    } else {
+      urlSection.style.display = 'none';
+      offSection.style.display = 'block';
+      updateRemoteBtn({ ip: null, disabled: true });
+      toast('📵 Remote control disabled');
+    }
+  });
+
+  // Adapter change
+  pop.querySelector('#remoteAdapterSel')?.addEventListener('change', async e => {
+    const adapterName = e.target.value || null;
+    if (!window.electronAPI?.setNetworkAdapter) return;
+    const result = await window.electronAPI.setNetworkAdapter(adapterName);
+    if (result?.ip) {
+      const newUrl = `http://${result.ip}:${data.port}/remote`;
+      const urlEl = pop.querySelector('div[style*="Courier"]');
+      const hint = pop.querySelector('#adapterIpHint');
+      if (urlEl) urlEl.textContent = newUrl;
+      if (hint) hint.textContent = `IP: ${result.ip} — URL updated above`;
+      State.remoteInfo = { ...State.remoteInfo, ip: result.ip };
+      updateRemoteBtn({ ip: result.ip, port: data.port, disabled: false });
+      toast(`📶 Remote IP updated: ${result.ip}`);
+    }
+  });
+
+  // Copy URL
+  pop.querySelector('#remoteCopyBtn')?.addEventListener('click', () => {
+    if (url) { navigator.clipboard?.writeText(url).catch(()=>{}); toast('📋 URL copied!'); }
+  });
+
+  // Open settings
+  pop.querySelector('#remoteOpenSettings')?.addEventListener('click', e => {
+    e.preventDefault();
+    openSettings();
+    pop.remove();
+  });
+
+  // Close
+  pop.querySelector('#remotePopClose').addEventListener('click', () => pop.remove());
+
+  // Click outside to close
+  setTimeout(() => {
+    document.addEventListener('click', function outside(e) {
+      if (!pop.contains(e.target) && e.target.id !== 'remoteBtn') {
+        pop.remove();
+        document.removeEventListener('click', outside);
+      }
+    });
+  }, 50);
+}
+let recognition = null;
+let demoInterval = null;
+let micAnimInterval = null;
+
+const SERMON_DEMO = [
+  "Good morning church. Let us open our hearts to receive God's word today.",
+  "We are going to begin in the Gospel of John, chapter three, and verse sixteen.",
+  "For God so loved the world that he gave his only begotten Son.",
+  "That whoever believes in him should not perish but have everlasting life.",
+  "This verse is perhaps the most profound statement in all of scripture.",
+  "Turn with me now to Romans chapter eight, verse twenty eight.",
+  "We know that all things work together for good to those who love God.",
+  "The prophet Isaiah in chapter forty verse thirty one reminds us:",
+  "But those who wait on the Lord shall renew their strength.",
+  "They shall mount up with wings like eagles, and run and not be weary.",
+  "Paul writes to the church at Philippi, I can do all things through Christ who strengthens me.",
+  "David wrote in Psalm twenty three, The Lord is my shepherd, I shall not want.",
+  "Jeremiah twenty nine eleven says, I know the plans I have for you says the Lord.",
+  "Plans for welfare and not for evil, to give you a future and a hope.",
+  "And in John fourteen six, Jesus said, I am the way, the truth, and the life.",
+];
+let demoIdx = 0;
+
+function toggleRecording() {
+  if (State.isRecording) stopRecording();
+  else startRecording();
+}
+
+function startRecording() {
+  State.isRecording = true;
+  State.recordingStartTime = Date.now();
+  const btn = document.getElementById('recordBtn');
+  btn.textContent = '⏹ Stop Transcript';
+  btn.classList.add('active');
+  startMicAnimation();
+
+  // Clear empty state
+  const body = document.getElementById('transcriptBody');
+  const empty = body.querySelector('.empty-state');
+  if (empty) empty.remove();
+
+  // Start adaptive memory session
+  if (window.TranscriptMemory) {
+    const profileSel = document.getElementById('tmSpeakerSelect');
+    const profileId  = profileSel?.value || null;
+    TranscriptMemory.startSession(profileId);
+  }
+
+  // Always use AudioWorklet PCM pipeline — works in Electron without Google
+  startPcmCapture();
+}
+
+// ── AudioWorklet PCM capture pipeline ────────────────────────────────────────
+// Mic → AudioContext → AudioWorklet → Float32 → downsample → Int16 PCM → IPC → Claude
+let pcmAudioContext  = null;
+let pcmWorkletNode   = null;
+let pcmSourceNode    = null;
+let pcmStream        = null;
+let pcmTranscriptUnsub = null;
+
+const TARGET_SAMPLE_RATE = 16000; // 16kHz — standard for speech recognition
+
+function float32ToInt16(float32) {
+  const out = new Int16Array(float32.length);
+  for (let i = 0; i < float32.length; i++) {
+    const s = Math.max(-1, Math.min(1, float32[i]));
+    out[i] = s < 0 ? s * 0x8000 : s * 0x7fff;
+  }
+  return out;
+}
+
+function downsampleBuffer(input, inputRate, targetRate) {
+  if (inputRate === targetRate) return input;
+  const ratio = inputRate / targetRate;
+  const outputLength = Math.round(input.length / ratio);
+  const output = new Float32Array(outputLength);
+  let offsetResult = 0;
+  let offsetBuffer = 0;
+  while (offsetResult < output.length) {
+    const nextOffsetBuffer = Math.round((offsetResult + 1) * ratio);
+    let accum = 0, count = 0;
+    for (let i = offsetBuffer; i < nextOffsetBuffer && i < input.length; i++) {
+      accum += input[i]; count++;
+    }
+    output[offsetResult] = count > 0 ? accum / count : 0;
+    offsetResult++;
+    offsetBuffer = nextOffsetBuffer;
+  }
+  return output;
+}
+
+async function startPcmCapture() {
+  try {
+    // Get mic stream
+    pcmStream = await navigator.mediaDevices.getUserMedia({
+      audio: {
+        channelCount: 1,
+        echoCancellation: true,
+        noiseSuppression: true,
+        autoGainControl: true,
+      },
+      video: false,
+    });
+
+    toast('🎙 Microphone active — speak now');
+
+    // Start Deepgram WebSocket if that's the selected source
+    if (State.whisperSource === 'deepgram') {
+      startDeepgramStream();
+    }
+
+    // Create AudioContext
+    pcmAudioContext = new AudioContext({ latencyHint: 'interactive' });
+    const nativeRate = pcmAudioContext.sampleRate;
+
+    // Load AudioWorklet processor
+    // It needs to be served as a URL — our renderer server handles this
+    const workletUrl = '/pcm-worklet-processor.js';
+    await pcmAudioContext.audioWorklet.addModule(workletUrl);
+
+    // Create nodes
+    pcmSourceNode  = pcmAudioContext.createMediaStreamSource(pcmStream);
+    pcmWorkletNode = new AudioWorkletNode(pcmAudioContext, 'pcm-capture-processor');
+    pcmSourceNode.connect(pcmWorkletNode);
+
+    // Receive Float32 chunks from AudioWorklet thread
+    pcmWorkletNode.port.onmessage = (event) => {
+      if (!State.isRecording) return;
+      const floatChunk  = event.data;
+      const downsampled = downsampleBuffer(floatChunk, nativeRate, TARGET_SAMPLE_RATE);
+      const pcm16       = float32ToInt16(downsampled);
+
+      if (State.whisperSource === 'deepgram' && deepgramConnected) {
+        // Deepgram: send raw PCM directly over WebSocket — ~300ms latency
+        sendPcmToDeepgram(pcm16.buffer);
+      } else {
+        // Local Whisper or OpenAI: accumulate in main process via IPC
+        if (window.electronAPI?.pushAudioPcm) {
+          window.electronAPI.pushAudioPcm(pcm16.buffer);
+        }
+      }
+    };
+
+    // Listen for transcript results from main process
+    // BUG-17 FIX: guard the callback against late-arriving results after
+    // stopRecording() has already been called. The !State.isRecording check
+    // handles the normal case, but if the unsub function ever fails silently
+    // we also check that the worklet node still exists (it is nulled in stopRecording).
+    if (window.electronAPI?.onTranscript) {
+      pcmTranscriptUnsub = window.electronAPI.onTranscript((text) => {
+        if (!State.isRecording || !pcmWorkletNode || !text?.trim()) return;
+        pushTranscriptLine(text.trim(), true);
+      });
+    }
+
+  } catch(err) {
+    if (err.name === 'NotAllowedError') {
+      toast('⚠ Microphone denied — check OS Settings → Privacy → Microphone');
+    } else if (err.name === 'NotFoundError') {
+      toast('⚠ No microphone found — connect a mic and try again');
+    } else {
+      toast(`⚠ Mic error: ${err.message}`);
+      console.warn('[PCM]', err.name, err.message);
+    }
+    stopRecording();
+  }
+}
+
+async function startSpeechAPI() {
+  const SpeechRecognition = window.SpeechRecognition || window.webkitSpeechRecognition;
+  if (!SpeechRecognition) {
+    startDemoMode();
+    return;
+  }
+
+  try {
+    const stream = await navigator.mediaDevices.getUserMedia({ audio: true, video: false });
+    stream.getTracks().forEach(t => t.stop());
+  } catch (err) {
+    toast(`⚠ Microphone error: ${err.message}`);
+    startDemoMode();
+    return;
+  }
+
+  recognition = new SpeechRecognition();
+  recognition.continuous = true;
+  recognition.interimResults = true;
+  recognition.lang = 'en-US';
+  recognition.maxAlternatives = 1;
+
+  recognition.onresult = (e) => {
+    let interim = '';
+    for (let i = e.resultIndex; i < e.results.length; i++) {
+      if (e.results[i].isFinal) {
+        const text = e.results[i][0].transcript.trim();
+        if (text) pushTranscriptLine(text, true);
+        removeInterim();
+      } else {
+        interim += e.results[i][0].transcript;
+      }
+    }
+    if (interim) updateInterim(interim);
+  };
+
+  recognition.onerror = (e) => {
+    if (e.error === 'network') {
+      toast('⚠ Web Speech requires internet — add Claude API key in Settings for offline transcription');
+      stopRecording();
+    } else if (e.error === 'not-allowed') {
+      toast('⚠ Microphone blocked — check OS privacy settings');
+    } else if (e.error === 'no-speech') {
+      return;
+    }
+  };
+
+  recognition.onend = () => { if (State.isRecording) try { recognition.start(); } catch(e) {} };
+  recognition.onstart = () => toast('🎙 Microphone active — speak now');
+
+  try { recognition.start(); } catch(e) { startDemoMode(); }
+}
+
+function startDemoMode() {
+  demoIdx = 0;
+  toast('▶ Demo mode — simulating live sermon');
+  demoInterval = setInterval(() => {
+    if (!State.isRecording) return;
+    const line = SERMON_DEMO[demoIdx % SERMON_DEMO.length];
+    pushTranscriptLine(line, true);
+    demoIdx++;
+  }, 3200);
+}
+
+// ── Audio file transcription ──────────────────────────────────────────────────
+// Decodes any audio/video file via Web Audio API, resamples to 16kHz PCM,
+// sends through the same IPC pipeline as the live microphone
+let fileTranscribeAbort = false;
+
+async function transcribeAudioFile(file) {
+  if (!window.electronAPI?.pushAudioPcm) {
+    toast('⚠ Audio file transcription requires the desktop app');
+    return;
+  }
+
+  // Check a transcription source is available
+  if (State.whisperSource === 'local' && !State.whisperLocalReady) {
+    toast('⚠ Local Whisper not ready. Rebuild with bundled Whisper resources, or run setup_whisper.bat from the installed AnchorCast folder.');
+    return;
+  }
+  if (State.whisperSource === 'online' && !State.settings?.openAiKey) {
+    toast('⚠ Add an OpenAI API key in Settings for cloud transcription');
+    return;
+  }
+
+  toast(`📂 Loading: ${file.name}`);
+  fileTranscribeAbort = false;
+
+  try {
+    // Read file as ArrayBuffer
+    const arrayBuf = await file.arrayBuffer();
+
+    // Decode audio (supports mp3, wav, m4a, mp4, ogg, webm, flac…)
+    const audioCtx = new AudioContext({ sampleRate: 16000 }); // decode directly to 16kHz
+    let audioBuffer;
+    try {
+      audioBuffer = await audioCtx.decodeAudioData(arrayBuf);
+    } catch(e) {
+      toast(`⚠ Cannot decode "${file.name}" — try MP3, WAV, or M4A`);
+      await audioCtx.close();
+      return;
+    }
+
+    const sampleRate   = audioBuffer.sampleRate;     // should be 16000
+    const numChannels  = audioBuffer.numberOfChannels;
+    const totalSamples = audioBuffer.length;
+    await audioCtx.close();
+
+    // Mix down to mono
+    const monoData = new Float32Array(totalSamples);
+    for (let ch = 0; ch < numChannels; ch++) {
+      const chData = audioBuffer.getChannelData(ch);
+      for (let i = 0; i < totalSamples; i++) monoData[i] += chData[i];
+    }
+    if (numChannels > 1) {
+      for (let i = 0; i < totalSamples; i++) monoData[i] /= numChannels;
+    }
+
+    // Start "recording" state for UI
+    if (State.isRecording) stopRecording();
+    State.isRecording = true;
+    State.recordingStartTime = Date.now();
+    const btn = document.getElementById('recordBtn');
+    btn.textContent = '⏹ Stop';
+    btn.classList.add('active');
+    startMicAnimation();
+    const body = document.getElementById('transcriptBody');
+    const empty = body.querySelector('.empty-state');
+    if (empty) empty.remove();
+
+    // Wire transcript result listener
+    if (window.electronAPI?.onTranscript && !pcmTranscriptUnsub) {
+      pcmTranscriptUnsub = window.electronAPI.onTranscript((text) => {
+        if (!text?.trim()) return;
+        pushTranscriptLine(text.trim(), true);
+      });
+    }
+
+    const CHUNK_SAMPLES = Math.floor(sampleRate * 2.5); // 2.5s chunks
+    const totalChunks   = Math.ceil(totalSamples / CHUNK_SAMPLES);
+    const durationSec   = totalSamples / sampleRate;
+
+    toast(`🎵 Transcribing ${file.name} (${Math.round(durationSec)}s)…`);
+    document.getElementById('audioUploadBtn').textContent = '⏳';
+    document.getElementById('audioUploadBtn').disabled = true;
+
+    // Send chunks with small gaps so the IPC queue doesn't flood
+    for (let i = 0; i < totalChunks; i++) {
+      if (fileTranscribeAbort || !State.isRecording) break;
+
+      const start  = i * CHUNK_SAMPLES;
+      const end    = Math.min(start + CHUNK_SAMPLES, totalSamples);
+      const chunk  = monoData.slice(start, end);
+
+      // Convert Float32 → Int16
+      const int16 = new Int16Array(chunk.length);
+      for (let j = 0; j < chunk.length; j++) {
+        const s = Math.max(-1, Math.min(1, chunk[j]));
+        int16[j] = s < 0 ? s * 0x8000 : s * 0x7fff;
+      }
+
+      // Update mic animation to show progress
+      const progress = Math.round(((i + 1) / totalChunks) * 100);
+      document.querySelectorAll('#micLevels .mic-bar').forEach((b, bi) => {
+        b.style.height = (progress / 100 > bi / 5 ? 12 : 4) + 'px';
+      });
+
+      await window.electronAPI.pushAudioPcm(int16.buffer);
+
+      // Pace the chunks — don't send faster than real-time to avoid queue flood
+      await new Promise(r => setTimeout(r, 400));
+    }
+
+    // Wait for last transcription to come back
+    await new Promise(r => setTimeout(r, 4000));
+
+    toast(`✓ File transcription complete`);
+
+  } catch(e) {
+    console.warn('[FileTranscribe]', e.message);
+    toast(`⚠ Transcription failed: ${e.message}`);
+  } finally {
+    // Restore button
+    const uploadBtn = document.getElementById('audioUploadBtn');
+    if (uploadBtn) { uploadBtn.textContent = '🎵 File'; uploadBtn.disabled = false; }
+    // Stop recording state
+    if (State.isRecording) {
+      State.isRecording = false;
+      const btn = document.getElementById('recordBtn');
+      btn.textContent = '▶ Start Transcript';
+      btn.classList.remove('active');
+      stopMicAnimation();
+      if (pcmTranscriptUnsub) { pcmTranscriptUnsub(); pcmTranscriptUnsub = null; }
+      saveTranscriptHistory();
+      if (window.TranscriptMemory) {
+        TranscriptMemory.endSession();
+        if (State.settings?.adaptiveLearningEnabled !== false) {
+          setTimeout(() => TranscriptMemory.runLearningJob(), 1200);
+        }
+      }
+    }
+  }
+}
+
+function stopRecording() {
+  fileTranscribeAbort = true; // abort any in-progress file transcription
+  State.isRecording = false;
+  const btn = document.getElementById('recordBtn');
+  btn.textContent = '▶ Start Transcript';
+  btn.classList.remove('active');
+  stopMicAnimation();
+  removeInterim();
+
+  // Stop Deepgram WebSocket
+  stopDeepgramSocket();
+
+  // Stop Web Speech API fallback
+  if (recognition) { try { recognition.stop(); } catch(e){} recognition = null; }
+
+  // Stop PCM AudioWorklet pipeline
+  if (pcmWorkletNode)  { try { pcmWorkletNode.disconnect(); }  catch(e){} pcmWorkletNode = null; }
+  if (pcmSourceNode)   { try { pcmSourceNode.disconnect(); }   catch(e){} pcmSourceNode  = null; }
+  if (pcmStream)       { pcmStream.getTracks().forEach(t => t.stop()); pcmStream = null; }
+  if (pcmAudioContext) { try { pcmAudioContext.close(); }       catch(e){} pcmAudioContext = null; }
+  if (pcmTranscriptUnsub) { pcmTranscriptUnsub(); pcmTranscriptUnsub = null; }
+
+  // Stop demo mode
+  if (demoInterval)    { clearInterval(demoInterval); demoInterval = null; }
+
+  saveTranscriptHistory();
+
+  // End adaptive memory session and trigger offline learning
+  if (window.TranscriptMemory) {
+    TranscriptMemory.endSession();
+    if (State.settings?.adaptiveLearningEnabled !== false) {
+      setTimeout(() => TranscriptMemory.runLearningJob(), 2000);
+    }
+  }
+
+  toast('⏹ Transcription stopped');
+}
+
+// ── Client-side Biblical word corrections ────────────────────────────────────
+// Runs on every transcript line as a fast pre-pass before adaptive memory.
+// Fixes common Whisper mishearings of Biblical/church vocabulary.
+const _BIBLICAL_FIXES = [
+  [/shall not watch/gi,              'shall not want'],
+  [/shall not wash/gi,               'shall not want'],
+  [/shall not won/gi,                'shall not want'],
+  [/I shall not pass\b/gi,           'I shall not want'],
+  [/I shall not past\b/gi,           'I shall not want'],
+  [/\bgreen pass\b/gi,               'green pastures'],
+  [/\bgreen pace\b/gi,               'green pastures'],
+  [/\bgreen pastor\b/gi,             'green pastures'],
+  [/still water(?!s)/gi,             'still waters'],
+  [/restoreth my son/gi,             'restoreth my soul'],
+  [/restored my son/gi,              'restoreth my soul'],
+  [/restore my son/gi,               'restoreth my soul'],
+  [/leadeth my son/gi,               'leadeth my soul'],
+  [/rivers of righteousness/gi,      'paths of righteousness'],
+  [/walk through the back/gi,        'walk through the valley'],
+  [/through the back\b/gi,           'through the valley'],
+  [/shadow death/gi,                 'shadow of death'],
+  [/I will fear and all evil/gi,     'I will fear no evil'],
+  [/\bfear and all evil/gi,          'fear no evil'],
+  [/my cup runny(?:\s+over)?\b/gi,   'my cup runneth over'],
+  [/my cup running(?:\s+over)?\b/gi,'my cup runneth over'],
+  [/\bthigh kingdom/gi,              'thy kingdom'],
+  [/\bethernet\b/gi,                 'eternal'],
+  [/\bhollowly\b/gi,                 'hallowed'],
+  [/hollow be thy name/gi,           'hallowed be thy name'],
+  [/hallow be thy name/gi,           'hallowed be thy name'],
+  [/our daily broad\b/gi,            'our daily bread'],
+  [/goodness mercy/gi,               'goodness and mercy'],
+  [/\brod staff\b/gi,                'rod and staff'],
+  [/\bsabour\b/gi,                   'saviour'],
+  [/\brevelations\b/gi,              'Revelation'],
+];
+function _applyBiblicalFixes(text) {
+  let out = text;
+  for (const [pat, rep] of _BIBLICAL_FIXES) out = out.replace(pat, rep);
+  return out;
+}
+
+function pushTranscriptLine(text, detectVerses = false) {
+  if (!text?.trim()) return;
+
+  // Apply Biblical word corrections before everything else
+  const correctedInput = _applyBiblicalFixes(text);
+
+  let displayText = correctedInput;
+  let chunkId = null;
+  let appliedRules = [];
+
+  // ── Adaptive correction pass ──────────────────────────────────────────────
+  if (window.TranscriptMemory?.enabled) {
+    const result = TranscriptMemory.process(correctedInput);
+    displayText = result.corrected || correctedInput;
+    chunkId = result.chunkId;
+    appliedRules = result.appliedRules || [];
+  }
+
+  const line = {
+    id: `tl_${Date.now()}_${Math.random().toString(36).slice(2,6)}`,
+    text: displayText,
+    raw: correctedInput,
+    chunkId,
+    time: Date.now(),
+    corrected: displayText !== correctedInput,  // true when ANY fix was applied
+    appliedRules,
+  };
+  State.transcriptLines.push(line);
+  _pushReplayEvent('transcript-line', {
+    text: line.text || '',
+    transcript: line.text || '',
+    liveText: line.raw && line.raw !== line.text ? `Original: ${line.raw}` : '',
+    summary: line.text || ''
+  });
+
+  const body = document.getElementById('transcriptBody');
+  body.querySelectorAll('.transcript-line.current').forEach(el => el.classList.remove('current'));
+
+  const div = document.createElement('div');
+  div.className = 'transcript-line current';
+  div.dataset.chunkId = chunkId || '';
+  div.dataset.rawText = correctedInput;
+  div.dataset.lineId = line.id;
+  div.textContent = displayText;
+  div.addEventListener('click', () => selectTranscriptReviewLine(line.id));
+  div.addEventListener('dblclick', () => { openTranscriptReviewPanel(); selectTranscriptReviewLine(line.id); });
+
+  // Show correction indicator if text was changed
+  if (displayText !== text) {  // show indicator if any fix changed the original
+    div.title = `Original: "${text}"`;
+    div.style.borderLeft = '2px solid rgba(201,168,76,.4)';
+    div.style.paddingLeft = '6px';
+
+    const sug = document.createElement('div');
+    sug.className = 'transcript-inline-suggestion';
+    sug.style.cssText = 'margin-top:6px;padding:6px 8px;border:1px solid rgba(201,168,76,.18);border-radius:6px;background:rgba(201,168,76,.06);font-size:11px;color:var(--text-dim)';
+    sug.innerHTML = `Did you mean: <strong style="color:var(--gold)">${escapeHtml(displayText)}</strong> instead of <span>${escapeHtml(text)}</span>? <button type="button" style="margin-left:8px" class="btn-sm">Review</button>`;
+    sug.querySelector('button')?.addEventListener('click', () => { openTranscriptReviewPanel(); selectTranscriptReviewLine(line.id); });
+    div.appendChild(sug);
+  }
+
+  body.appendChild(div);
+  body.scrollTop = body.scrollHeight;
+
+  if (detectVerses && window.AIDetection) {
+    AIDetection.processText(displayText, State.isOnline);
+  }
+}
+
+function updateInterim(text) {
+  let el = document.getElementById('interimLine');
+  if (!el) {
+    el = document.createElement('div');
+    el.id = 'interimLine';
+    el.className = 'transcript-interim';
+    document.getElementById('transcriptBody').appendChild(el);
+  }
+  el.innerHTML = text + '<span class="cursor-blink"></span>';
+  document.getElementById('transcriptBody').scrollTop = 99999;
+}
+
+function removeInterim() {
+  const el = document.getElementById('interimLine');
+  if (el) el.remove();
+}
+
+function clearTranscript() {
+  State.transcriptLines = [];
+  document.getElementById('transcriptBody').innerHTML =
+    `<div class="empty-state"><span class="empty-icon">🎤</span>Start transcription to see the live sermon text here.</div>`;
+  toast('↺ Transcript cleared');
+}
+
+async function exportTranscript() {
+  const text = State.transcriptLines.map(l => l.text).join('\n');
+  if (!text) { toast('⚠ No transcript to export'); return; }
+  if (window.electronAPI) {
+    const result = await window.electronAPI.exportTranscript({
+      content: text,
+      defaultName: `sermon-${new Date().toISOString().slice(0,10)}.txt`
+    });
+    if (result.success) toast('↓ Transcript exported');
+  } else {
+    const blob = new Blob([text], { type: 'text/plain' });
+    const a = document.createElement('a');
+    a.href = URL.createObjectURL(blob);
+    a.download = `sermon-${new Date().toISOString().slice(0,10)}.txt`;
+    a.click();
+    toast('↓ Transcript exported');
+  }
+}
+
+async function saveTranscriptHistory() {
+  const text = State.transcriptLines.map(l => l.text).join('\n');
+  if (!text || !window.electronAPI) return;
+  const words = text.split(/\s+/).filter(Boolean).length;
+  const duration = Math.round((Date.now() - (State.recordingStartTime || Date.now())) / 1000);
+  await window.electronAPI.saveTranscript({
+    title: `Sermon — ${new Date().toLocaleDateString('en-US', { weekday: 'long', month: 'short', day: 'numeric' })}`,
+    text,
+    lineCount: State.transcriptLines.length,
+    verseCount: State.detections.length,
+    wordCount: words,
+    duration,
+    detectedVerses: State.detections.map(d => d.ref),
+    date: new Date().toISOString(),
+  });
+}
+
+// ─── MIC ANIMATION ────────────────────────────────────────────────────────────
+function startMicAnimation() {
+  const bars = document.querySelectorAll('#micLevels .mic-bar');
+  micAnimInterval = setInterval(() => {
+    bars.forEach(b => { b.style.height = (Math.random() * 14 + 3) + 'px'; });
+  }, 100);
+}
+function stopMicAnimation() {
+  clearInterval(micAnimInterval);
+  document.querySelectorAll('#micLevels .mic-bar').forEach(b => { b.style.height = '4px'; });
+}
+
+// ─── AI DETECTION HANDLER ─────────────────────────────────────────────────────
+function handleDetection(detection) {
+  const lastLine = (State.transcriptLines || []).slice(-1)[0] || null;
+
+  // Deduplicate exact ref + same source phrase
+  if (State.detections.find(d => d.ref === detection.ref && String(d.sourceText || '') === String(lastLine?.text || lastLine?.raw || ''))) return;
+
+  // Apply confidence threshold by detection type
+  const type = String(detection.type || 'keyword').toLowerCase();
+  const thresholdMap = {
+    direct: parseFloat(State.settings.detectionThresholdDirect ?? 0.95),
+    verbal: parseFloat(State.settings.detectionThresholdVerbal ?? 0.85),
+    keyword: parseFloat(State.settings.detectionThresholdKeyword ?? 0.80),
+    learned: parseFloat(State.settings.detectionThresholdLearned ?? 0.75),
+  };
+  const threshold = thresholdMap[type] ?? parseFloat(State.settings.confidenceThreshold || 0.75);
+  if (detection.confidence < threshold) return;
+
+  const det = {
+    ...detection,
+    id: `det_${Date.now()}_${Math.random().toString(36).slice(2,6)}`,
+    sourceText: detection.sourcePhrase || lastLine?.text || lastLine?.raw || '',
+    sourceLineId: lastLine?.id || null,
+    status: 'pending',
+    createdAt: Date.now(),
+  };
+
+  State.detections.unshift(det);
+  _pushReplayEvent('verse-detection', {
+    ref: det.ref || '',
+    transcript: det.sourceText || '',
+    liveText: det.text || '',
+    summary: `${det.ref || ''} (${det.type || 'detection'})`
+  });
+  renderDetections();
+
+  // ── Whisper Reinforcement ──────────────────────────────────────────────────
+  // Feed the detected verse text back into Whisper's context prompt.
+  // This biases the next 30s of transcription toward the same passage vocabulary,
+  // dramatically improving detection accuracy when the preacher quotes the same verse.
+  if (det.text && window.electronAPI?.reinforceWhisper) {
+    // Send verse text + ref as reinforcement (e.g. "John 3:16. For God so loved the world...")
+    const reinforceText = `${det.ref}. ${det.text}`.slice(0, 350);
+    window.electronAPI.reinforceWhisper({ text: reinforceText, ttl: 30 }).catch(() => {});
+  }
+
+  // Auto mode: automatically present high-confidence verses
+  if (State.isAutoMode && det.confidence >= 0.88) {
+    navigateBibleSearch(det.book, det.chapter, det.verse);
+    presentVerse(det.book, det.chapter, det.verse, det.ref);
+    if (State.isLive) sendPreviewToLive();
+  }
+}
+
+function renderDetections() {
+  const body = document.getElementById('detectionsBody');
+  const emptyEl = document.getElementById('detectionsEmpty');
+  if(emptyEl) emptyEl.style.display = State.detections.length ? 'none' : 'block';
+
+  // Remove old detection items (keep the empty-state element)
+  body.querySelectorAll('.detection-item').forEach(e => e.remove());
+
+  // State.detections[0] = newest (via unshift). Append in order so newest is at top.
+  State.detections.forEach((det, i) => {
+    const preview = (det.text || '').slice(0, 75) + (det.text?.length > 75 ? '…' : '');
+    const confPct = Math.round(det.confidence * 100);
+    const confClass = confPct >= 85 ? 'high' : confPct >= 65 ? 'med' : 'low';
+
+    const div = document.createElement('div');
+    div.className = 'detection-item';
+    div.innerHTML = `
+      <div class="det-header">
+        <div class="det-dot ${confClass}"></div>
+        <div class="det-ref">${det.ref}</div>
+        <span class="det-type ${det.type || 'keyword'}">${det.type || 'AI'}</span>
+        <div class="det-score">${confPct}%</div>
+      </div>
+      <div class="det-preview">${preview}</div>
+      <div class="det-actions">
+        <button class="det-btn det-btn-present">▶ Present</button>
+        <button class="det-btn det-btn-queue">+ Scheduled</button>
+        <button class="det-btn det-btn-review">📝 Review</button>
+      </div>
+    `;
+
+    div.querySelector('.det-btn-present').addEventListener('click', () => {
+      presentVerse(det.book, det.chapter, det.verse, det.ref);
+      _pushReplayEvent('present-verse', { ref: det.ref || '', transcript: det.sourceText || '', liveText: det.text || '', summary: det.ref || '' });
+      navigateBibleSearch(det.book, det.chapter, det.verse);
+    });
+    div.querySelector('.det-btn-queue').addEventListener('click', () =>
+      addToQueue(det.book, det.chapter, det.verse, det.ref));
+    div.querySelector('.det-btn-review').addEventListener('click', () => { openDetectionReviewPanel(); selectDetectionReview(det.id); });
+
+    body.appendChild(div);
+  });
+}
+
+function clearDetections() {
+  State.detections = [];
+  // Clear transcriptLines too so old text can't re-trigger detections
+  // when transcription restarts
+  State.transcriptLines = [];
+  renderDetections();
+  // Clear the AI detection engine cache
+  if (window.AIDetection) AIDetection.clearCache();
+  toast('🗑 Detections cleared');
+}
+
+
+// ─── VERSE DETECTION REVIEW PANEL ────────────────────────────────────────────
+function getDetectionReviewItem() {
+  return (State.detections || []).find(d => d.id === State.reviewDetectionId) || null;
+}
+
+function openDetectionReviewPanel() {
+  const modal = document.getElementById('detectionReviewModal');
+  if (modal) modal.style.display = 'flex';
+  renderDetectionReviewList();
+  if (!getDetectionReviewItem() && State.detections?.length) {
+    selectDetectionReview(State.detections[0].id);
+  }
+}
+
+function closeDetectionReviewPanel() {
+  const modal = document.getElementById('detectionReviewModal');
+  if (modal) modal.style.display = 'none';
+}
+
+function renderDetectionReviewList() {
+  const list = document.getElementById('detectionReviewList');
+  const count = document.getElementById('detectionReviewCount');
+  const query = (document.getElementById('detectionReviewSearch')?.value || '').trim().toLowerCase();
+  if (!list) return;
+  const items = (State.detections || []).filter(d => {
+    if (!query) return true;
+    return String(d.ref || '').toLowerCase().includes(query) || String(d.sourceText || '').toLowerCase().includes(query) || String(d.text || '').toLowerCase().includes(query);
+  });
+  list.innerHTML = '';
+  if (count) count.textContent = `${items.length} detections`;
+  if (!items.length) {
+    list.innerHTML = `<div class="empty-state" style="min-height:120px"><span class="empty-icon">🔮</span>No detections to review.</div>`;
+    return;
+  }
+  items.forEach(det => {
+    const card = document.createElement('button');
+    card.type = 'button';
+    card.style.cssText = 'text-align:left;background:var(--card);border:1px solid var(--border);border-radius:8px;padding:10px;cursor:pointer;color:var(--text)';
+    if (det.id === State.reviewDetectionId) card.style.borderColor = 'var(--gold)';
+    const statusColor = det.status === 'approved' ? 'var(--live)' : det.status === 'rejected' ? '#ff6b6b' : 'var(--gold)';
+    card.innerHTML = `
+      <div style="display:flex;gap:8px;align-items:center;margin-bottom:4px">
+        <span style="font-size:10px;color:${statusColor}">${escapeHtml(det.status || 'pending')}</span>
+        <span style="font-size:10px;color:var(--text-dim)">${escapeHtml(det.type || 'ai')}</span>
+        <span style="margin-left:auto;font-size:10px;color:var(--text-dim)">${Math.round(Number(det.confidence || 0) * 100)}%</span>
+      </div>
+      <div style="font-size:12px;color:var(--text);font-weight:700">${escapeHtml(det.ref || '')}</div>
+      <div style="font-size:10px;color:var(--text-dim);margin-top:4px">${escapeHtml(String(det.sourceText || '').slice(0,120))}</div>
+    `;
+    card.addEventListener('click', () => selectDetectionReview(det.id));
+    list.appendChild(card);
+  });
+}
+
+function selectDetectionReview(id) {
+  State.reviewDetectionId = id;
+  const det = getDetectionReviewItem();
+  if (!det) return renderDetectionReviewList();
+  document.getElementById('detectionReviewRef').value = det.ref || '';
+  document.getElementById('detectionReviewMeta').value = `${det.type || 'ai'} · ${Math.round(Number(det.confidence || 0) * 100)}%`;
+  document.getElementById('detectionReviewSource').value = det.sourceText || '';
+  document.getElementById('detectionReviewVerseText').value = det.text || '';
+  document.getElementById('detectionReplaceRef').value = det.ref || '';
+  const badge = document.getElementById('detectionReviewBadge');
+  if (badge) badge.textContent = `${det.status || 'pending'} detection`;
+  renderDetectionReviewList();
+}
+
+async function persistDetectionFeedback(det, action, accepted = null) {
+  try {
+    await window.electronAPI?.saveDetectionFeedback?.({
+      detectionId: det.id,
+      ref: det.ref,
+      sourceText: det.sourceText || '',
+      action,
+      method: det.type || '',
+      confidence: det.confidence || 0,
+      accepted,
+    });
+  } catch(_) {}
+}
+
+async function approveDetectionReview() {
+  const det = getDetectionReviewItem();
+  if (!det) return;
+  det.status = 'approved';
+  await persistDetectionFeedback(det, 'approve', true);
+  selectDetectionReview(det.id);
+  toast('✓ Detection approved');
+}
+
+async function rejectDetectionReview() {
+  const det = getDetectionReviewItem();
+  if (!det) return;
+  det.status = 'rejected';
+  await persistDetectionFeedback(det, 'reject', false);
+  selectDetectionReview(det.id);
+  toast('↺ Detection rejected');
+}
+
+function presentDetectionReview() {
+  const det = getDetectionReviewItem();
+  if (!det) return;
+  presentVerse(det.book, det.chapter, det.verse, det.ref);
+  navigateBibleSearch(det.book, det.chapter, det.verse);
+  toast('▶ Detection presented');
+}
+
+async function replaceDetectionReview() {
+  const det = getDetectionReviewItem();
+  if (!det) return;
+  const nextRef = (document.getElementById('detectionReplaceRef')?.value || '').trim();
+  const parsed = window.BibleDB?.parseReference ? window.BibleDB.parseReference(nextRef) : null;
+  if (!parsed) return toast('⚠ Enter a valid Bible reference');
+  const verseText = window.BibleDB?.getVerse(parsed.book, parsed.chapter, parsed.verse || 1, State.currentTranslation) || window.BibleDB?.getVerse(parsed.book, parsed.chapter, parsed.verse || 1);
+  det.book = parsed.book;
+  det.chapter = parsed.chapter;
+  det.verse = parsed.verse || 1;
+  det.ref = `${parsed.book} ${parsed.chapter}:${parsed.verse || 1}`;
+  det.text = verseText || det.text;
+  det.status = 'replaced';
+  await persistDetectionFeedback(det, 'replace', true);
+  selectDetectionReview(det.id);
+  renderDetections();
+  toast('✓ Detection replaced');
+}
+
+async function teachDetectionPhrase() {
+  const det = getDetectionReviewItem();
+  if (!det) return;
+  const phrase = (document.getElementById('detectionReviewSource')?.value || det.sourceText || '').trim();
+  if (!phrase) return toast('⚠ Add a source phrase first');
+  const res = await window.electronAPI?.saveDetectionPhrase?.({ phrase, ref: det.ref, type: det.type || 'learned', createdBy: 'user' });
+  if (res?.success) {
+    det.status = 'taught';
+    det.sourceText = phrase;
+    await persistDetectionFeedback(det, 'teach-phrase', true);
+    await window.AIDetection?.reloadLearnedPhrases?.();
+    selectDetectionReview(det.id);
+    toast('🧠 Phrase taught for offline detection');
+  } else {
+    toast('⚠ Could not teach this phrase');
+  }
+}
+
+
+// ─── VERSE DISPLAY ────────────────────────────────────────────────────────────
+function getVerseText(book, chapter, verse) {
+  if (!window.BibleDB) return null;
+  return BibleDB.getVerse(book, chapter, verse, State.currentTranslation);
+}
+
+function buildVerseHTML(book, chapter, verse, ref) {
+  const text = getVerseText(book, chapter, verse);
+  if (!text) return null;
+  const transform = _getScriptureTransform();
+  return `
+    <div class="verse-ref-label">${ref} &nbsp;·&nbsp; ${State.currentTranslation}</div>
+    <div class="verse-body-text" style="text-transform:${transform}"><span class="verse-sup">${verse}</span>${text}</div>
+    <div class="verse-trans-label">${State.currentTranslation} &nbsp;·&nbsp; ${book} ${chapter}:${verse}</div>
+  `;
+}
+
+function presentVerse(book, chapter, verse, ref, options = {}) {
+  const html = buildVerseHTML(book, chapter, verse, ref);
+  if (!html) { toast(`⚠ Verse not found: ${ref}`); return; }
+
+  State.previewVerse = { book, chapter, verse, ref };
+
+  // Check if verse needs splitting for the current theme's text box
+  const parts = (options.parts || _splitVerseForTheme(book, chapter, verse, ref)).filter(Boolean);
+  if (!parts.length) { toast(`⚠ Could not load verse text: ${ref}`); return; }  // FIX: guard empty parts
+  const partIdx = Math.max(0, Math.min(options.partIdx || 0, Math.max(0, parts.length - 1)));
+  State.versePartIdx  = partIdx;
+  State.verseParts    = parts;
+  _updateVersePartIndicator(partIdx + 1, parts.length);
+
+  // Update Preview — show selected part
+  const display = document.getElementById('previewDisplay');
+  const empty   = document.getElementById('previewEmpty');
+  display.innerHTML = html;
+  display.style.display = 'flex';
+  empty.style.display = 'none';
+  if (parts.length > 1) {
+    _renderVersePartInPreview(parts[partIdx], ref, `${partIdx + 1}/${parts.length}`);
+  }
+  _renderVersePaginationControls();
+  _syncVerseCardActiveState();
+  try { highlightVerseRow(verse); } catch (_) {}
+
+  if (State.isAutoMode || State.isLive) {
+    updateLiveDisplay(book, chapter, verse, ref);
+    if (State.isLive) syncProjection();
+  }
+
+  if (!options.silent) toast(`👁 Preview: ${ref}${parts.length > 1 ? ` (${partIdx + 1}/${parts.length})` : ''}`);
+  // Update Program Preview PREV/NEXT overlay arrow state
+  try { _updatePreviewNavArrows(); } catch (_) {}
+}
+
+// Show part indicator badge on live canvas when verse is split
+function _updateVersePartIndicator(part, total) {
+  // Add/update a small "Part 1/2" badge on the live canvas
+  let badge = document.getElementById('versePartBadge');
+  if (!badge) {
+    badge = document.createElement('div');
+    badge.id = 'versePartBadge';
+    badge.style.cssText = 'position:absolute;top:6px;right:8px;font-size:10px;font-weight:700;' +
+      'background:rgba(201,168,76,.85);color:#000;padding:2px 7px;border-radius:4px;z-index:10;pointer-events:none';
+    const lc = document.getElementById('liveCanvas');
+    if (lc) lc.appendChild(badge);
+  }
+  if (total > 1) {
+    badge.textContent = `${part}/${total}`;
+    badge.style.display = 'block';
+  } else {
+    badge.style.display = 'none';
+  }
+}
+
+function _syncVerseCardActiveState() {
+  const cards = document.querySelectorAll('#bibleSlideGrid .slide-card[data-verse]');
+  cards.forEach(c => {
+    const isActive =
+      String(c.dataset.verse || '') === String(State.previewVerse?.verse || '') &&
+      String(c.dataset.partIdx || '0') === String(State.versePartIdx || 0);
+    c.classList.toggle('active', isActive);
+  });
+}
+
+function _renderVersePaginationControls() {
+  const display = document.getElementById('previewDisplay');
+  if (!display) return;
+  let wrap = document.getElementById('versePreviewPager');
+  if (!wrap) {
+    wrap = document.createElement('div');
+    wrap.id = 'versePreviewPager';
+    wrap.style.cssText = 'position:absolute;left:10px;right:10px;bottom:10px;display:none;align-items:center;justify-content:space-between;gap:8px;z-index:8;pointer-events:none';
+    wrap.innerHTML = `
+      <button type="button" data-dir="-1" style="pointer-events:auto;border:1px solid rgba(201,168,76,.35);background:rgba(0,0,0,.55);color:#f3e7c0;border-radius:8px;padding:6px 10px;font:600 11px/1 inherit;cursor:pointer">◀ Prev part</button>
+      <div data-role="label" style="pointer-events:none;min-width:90px;text-align:center;border:1px solid rgba(201,168,76,.25);background:rgba(0,0,0,.45);color:#f3e7c0;border-radius:999px;padding:5px 12px;font:700 11px/1 inherit;letter-spacing:.04em"></div>
+      <button type="button" data-dir="1" style="pointer-events:auto;border:1px solid rgba(201,168,76,.35);background:rgba(0,0,0,.55);color:#f3e7c0;border-radius:8px;padding:6px 10px;font:600 11px/1 inherit;cursor:pointer">Next part ▶</button>`;
+    display.appendChild(wrap);
+    wrap.querySelectorAll('button[data-dir]').forEach(btn => {
+      btn.addEventListener('click', (e) => {
+        e.stopPropagation();
+        stepVersePart(Number(btn.dataset.dir || '0'), { syncLive: !!State.liveVerse });
+      });
+    });
+  }
+  const total = State.verseParts?.length || 1;
+  const idx   = Math.max(0, Math.min(State.versePartIdx || 0, total - 1));
+  const label = wrap.querySelector('[data-role="label"]');
+  const prev  = wrap.querySelector('button[data-dir="-1"]');
+  const next  = wrap.querySelector('button[data-dir="1"]');
+  if (total > 1) {
+    wrap.style.display = 'flex';
+    if (label) label.textContent = `Part ${idx + 1} of ${total}`;
+    if (prev) prev.disabled = idx <= 0;
+    if (next) next.disabled = idx >= total - 1;
+    if (prev) prev.style.opacity = idx <= 0 ? '.45' : '1';
+    if (next) next.style.opacity = idx >= total - 1 ? '.45' : '1';
+  } else {
+    wrap.style.display = 'none';
+  }
+}
+
+function _applyCurrentVersePartToPreview() {
+  if (!State.previewVerse) return false;
+  const { book, chapter, verse, ref } = State.previewVerse;
+  const html = buildVerseHTML(book, chapter, verse, ref);
+  const display = document.getElementById('previewDisplay');
+  const empty = document.getElementById('previewEmpty');
+  if (!display || !html) return false;
+  display.innerHTML = html;
+  display.style.display = 'flex';
+  if (empty) empty.style.display = 'none';
+  const parts = State.verseParts || _splitVerseForTheme(book, chapter, verse, ref);
+  State.verseParts = parts;
+  const idx = Math.max(0, Math.min(State.versePartIdx || 0, Math.max(0, parts.length - 1)));
+  State.versePartIdx = idx;
+  if (parts.length > 1) {
+    _renderVersePartInPreview(parts[idx], ref, `${idx + 1}/${parts.length}`);
+  }
+  _renderVersePaginationControls();
+  _syncVerseCardActiveState();
+  return true;
+}
+
+function stepVersePart(delta, { syncLive = false } = {}) {
+  if (!State.previewVerse) return false;
+  const parts = State.verseParts || _splitVerseForTheme(
+    State.previewVerse.book,
+    State.previewVerse.chapter,
+    State.previewVerse.verse,
+    State.previewVerse.ref
+  );
+  if (!parts || parts.length <= 1) return false;
+  const nextIdx = (State.versePartIdx || 0) + delta;
+  if (nextIdx < 0 || nextIdx >= parts.length) return false;
+  State.verseParts = parts;
+  State.versePartIdx = nextIdx;
+  _updateVersePartIndicator(nextIdx + 1, parts.length);
+  _applyCurrentVersePartToPreview();
+  if (syncLive && State.liveVerse) {
+    updateLiveDisplay(State.liveVerse.book, State.liveVerse.chapter, State.liveVerse.verse, State.liveVerse.ref);
+    if (State.isLive) syncProjection();
+  }
+  toast(`📖 Part ${nextIdx + 1}/${parts.length}`);
+  return true;
+}
+
+
+function _escapeHtmlBasic(s) {
+  return String(s || '').replace(/&/g,'&amp;').replace(/</g,'&lt;').replace(/>/g,'&gt;');
+}
+
+function _getScriptureTransform() {
+  return State.settings?.scriptureTextTransform || 'none';
+}
+
+function _getSongTransform(themeData = null, sec = null) {
+  const explicit = State.settings?.songTextTransform;
+  if (explicit && explicit !== 'theme') return explicit;
+  const perSlide = sec?.textTransform;
+  if (perSlide && perSlide !== 'inherit') return perSlide;
+  const themeTransform = themeData?.textTransform || 'none';
+  if (themeData && themeData.builtIn === false && !themeData.forceSongThemeTransform) return 'none';
+  return themeTransform;
+}
+
+function _sanitizeSongHtml(html = '') {
+  return String(html || '')
+    .replace(/<(?!\/?(?:b|strong|i|em|u|span|div|p|br)\b)[^>]*>/gi, '')
+    .replace(/ on\w+="[^"]*"/gi, '')
+    .replace(/ on\w+='[^']*'/gi, '');
+}
+
+function _fitBoxFontSize(box = {}, content = '') {
+  const raw = String(content || '').trim();
+  const base = Number(box.fontSize || 52);
+  if (!raw) return base;
+  const width = Math.max(120, Number(box.w || 1680) - 32);
+  const height = Math.max(80, Number(box.h || 680) - 32);
+  const lineSpacing = Number(box.lineSpacing || 1.4);
+  let size = base;
+  while (size > 16) {
+    const approxCharWidth = Math.max(5, size * 0.5);
+    const charsPerLine = Math.max(6, Math.floor(width / approxCharWidth));
+    const wrappedLines = raw.split(/\n+/).reduce((sum, line) => sum + Math.max(1, Math.ceil((line.length || 1) / charsPerLine)), 0);
+    const maxLines = Math.max(1, Math.floor(height / (size * lineSpacing)));
+    if (wrappedLines <= maxLines) return size;
+    size -= 2;
+  }
+  return Math.max(16, size);
+}
+
+function renderBoxThemeToElement(display, themeData, payload = {}) {
+  if (!display || !themeData?.boxes?.length) return false;
+  const forcedTextTransform = payload.songTextTransform || payload.scriptureTextTransform || null;
+  const cw = display.clientWidth || 400;
+  const ch = display.clientHeight || 225;
+  const sc = Math.min(cw / 1920, ch / 1080);
+  const globalTransform = forcedTextTransform || themeData.textTransform || 'none';
+
+  const normBox = (box = {}) => ({
+    ...box,
+    textTransform: box.textTransform || globalTransform || 'none',
+    fontWeight: Number(box.fontWeight || (box.bold ? 700 : 400)),
+    lineSpacing: Number(box.lineSpacing || 1.4),
+    letterSpacing: Number(box.letterSpacing || 0),
+    shadow: box.shadow !== false,
+    shadowColor: box.shadowColor || '#000000',
+    shadowBlur: Number(box.shadowBlur ?? 8),
+    shadowOffsetX: Number(box.shadowOffsetX ?? 0),
+    shadowOffsetY: Number(box.shadowOffsetY ?? 2)
+  });
+
+  const rgbaFromHex = (hex, alpha) => {
+    const raw = String(hex || '#000000').replace('#','');
+    const full = raw.length === 3 ? raw.split('').map(x => x + x).join('') : raw.padEnd(6, '0').slice(0,6);
+    const r = parseInt(full.slice(0,2),16) || 0;
+    const g = parseInt(full.slice(2,4),16) || 0;
+    const b = parseInt(full.slice(4,6),16) || 0;
+    return `rgba(${r},${g},${b},${alpha})`;
+  };
+
+  let html = '';
+  themeData.boxes.forEach(rawBox => {
+    const box = normBox(rawBox);
+    const bx = (box.x * sc) + 'px', by = (box.y * sc) + 'px';
+    const bw = (box.w * sc) + 'px', bh = (box.h * sc) + 'px';
+    let fittedFontSize = box.fontSize || 52;
+    if ((box.role || '').toLowerCase() === 'main') fittedFontSize = _fitBoxFontSize(box, Array.isArray(payload.lines) ? payload.lines.join('\n') : (payload.text ?? box.text ?? ''));
+    const fs = Math.max(7, fittedFontSize * sc) + 'px';
+    let content = box.text || '';
+    const role = (box.role || '').toLowerCase();
+    if (role === 'main') {
+      content = Array.isArray(payload.lines) ? payload.lines.join('\n') : (payload.text ?? box.text ?? '');
+    } else if (role === 'ref') {
+      content = payload.ref ? `${payload.ref}${payload.translation ? ' · ' + payload.translation : ''}` : (box.text || '');
+    } else if (role === 'title') {
+      content = payload.title || payload.name || payload.ref || box.text || '';
+    } else if (role === 'subtitle') {
+      content = payload.sectionLabel || payload.subtitle || box.text || '';
+    }
+    const bgF = box.bgOpacity > 0 && box.bgFill ? `background:${rgbaFromHex(box.bgFill, box.bgOpacity/100)};` : '';
+    const bord = box.borderW > 0 ? `border:${Math.max(1, box.borderW*sc)}px solid ${box.borderColor||'#fff'};` : '';
+    const transform = forcedTextTransform || box.textTransform || globalTransform;
+    const shadowStyle = box.shadow === false ? 'none' : `${(box.shadowOffsetX * sc).toFixed(1)}px ${(box.shadowOffsetY * sc).toFixed(1)}px ${(Math.max(0, box.shadowBlur) * sc).toFixed(1)}px ${box.shadowColor || '#000000'}`;
+    html += `<div style="position:absolute;left:${bx};top:${by};width:${bw};height:${bh};
+      display:flex;align-items:${box.valign==='top'?'flex-start':box.valign==='bottom'?'flex-end':'center'};
+      justify-content:${box.align==='left'?'flex-start':box.align==='right'?'flex-end':'center'};
+      padding:${Math.max(6, 8*sc)}px;box-sizing:border-box;${bgF}${bord}
+      ${box.borderRadius ? `border-radius:${box.borderRadius*sc}px;` : ''}">
+        <div style="width:100%;white-space:pre-wrap;text-align:${box.align||'center'};
+          font-family:'${box.fontFamily||'DM Sans'}',serif;font-size:${fs};color:${box.color||'#fff'};
+          font-weight:${box.fontWeight || (box.bold?700:400)};font-style:${box.italic?'italic':'normal'};
+          line-height:${box.lineSpacing || 1.4};letter-spacing:${(box.letterSpacing || 0) * sc}px;
+          text-transform:${transform};text-shadow:${shadowStyle};">${String(content || '')
+            .replace(/&/g,'&amp;').replace(/</g,'&lt;').replace(/>/g,'&gt;')
+            .replace(/\n/g,'<br>')}</div>
+      </div>`;
+  });
+
+  display.innerHTML = html;
+  return true;
+}
+
+
+function _normalizeThemeMediaUrl(src) {
+  const raw = String(src || '').trim();
+  if (!raw) return '';
+  if (/^(file|https?|blob|data|media):/i.test(raw)) return raw;
+  if (/^[A-Za-z]:\\/.test(raw) || raw.startsWith('\\')) return 'file:///' + raw.replace(/\\/g,'/');
+  return raw;
+}
+function _applyLiveThemeBackground(display, themeData) {
+  if (!display) return;
+  let bg = display.querySelector('.live-theme-bg');
+  if (!bg) {
+    bg = document.createElement('div');
+    bg.className = 'live-theme-bg';
+    bg.style.cssText = 'position:absolute;inset:0;overflow:hidden;z-index:0;pointer-events:none;background:#000';
+    display.prepend(bg);
+  }
+  let veil = display.querySelector('.live-theme-veil');
+  if (!veil) {
+    veil = document.createElement('div');
+    veil.className = 'live-theme-veil';
+    veil.style.cssText = 'position:absolute;inset:0;z-index:1;pointer-events:none;background:transparent';
+    display.appendChild(veil);
+  }
+  const dim = Math.max(0, Math.min(1, Number(themeData?.bgOverlay || 0) / 100));
+  veil.style.background = `rgba(0,0,0,${dim})`;
+  if (!themeData) { bg.style.background = '#000'; return; }
+  if (themeData.bgType === 'video' && themeData.bgVideo) {
+    bg.style.background = '#000';
+    let vid = display.querySelector('.live-theme-video');
+    if (!vid) {
+      vid = document.createElement('video');
+      vid.className = 'live-theme-video';
+      vid.muted = true; vid.defaultMuted = true; vid.loop = true; vid.autoplay = true; vid.playsInline = true; vid.preload = 'auto';
+      vid.setAttribute('muted','');
+      vid.style.cssText = 'position:absolute;inset:0;width:100%;height:100%;object-fit:cover;display:block;background:#000';
+      bg.appendChild(vid);
+    } else { bg.appendChild(vid); }
+    const url = _normalizeThemeMediaUrl(themeData.bgVideo);
+    if (vid.dataset.src !== url) { vid.pause?.(); vid.src = url; vid.dataset.src = url; vid.dataset.mediaUrl = url; vid.load(); }
+    vid.style.display = 'block';
+    vid.play().catch(()=>{});
+    return;
+  }
+  const oldVid = display.querySelector('.live-theme-video'); if (oldVid) { try{ oldVid.pause(); }catch(_){} oldVid.remove(); }
+  if (themeData.bgType === 'image' && themeData.bgImage) {
+    bg.style.background = `url('${_normalizeThemeMediaUrl(themeData.bgImage)}') center/cover no-repeat`;
+    bg.style.backgroundRepeat = 'no-repeat';
+  } else if (themeData.bgType === 'solid') {
+    bg.style.background = themeData.bgColor1 || '#0a0a1e';
+  } else if (themeData.bgType === 'linear') {
+    bg.style.background = `linear-gradient(135deg,${themeData.bgColor1||'#0a0a1e'},${themeData.bgColor2||'#000'})`;
+  } else {
+    bg.style.background = `radial-gradient(ellipse at 35% 45%,${themeData?.bgColor1||'#0a0a1e'} 0%,${themeData?.bgColor2||'#000'} 70%,#000 100%)`;
+  }
+}
+
+function renderSongLiveDisplay(song, sec, lines, themeData, mode = 'present') {
+  const liveDisplay = document.getElementById('liveDisplay');
+  const liveEmpty   = document.getElementById('liveEmpty');
+  if (!liveDisplay) return;
+  const liveSurface = mode === 'present' ? getLiveTextTarget('song') : { host: liveDisplay, overlay: false };
+  const textTarget = liveSurface.host || liveDisplay;
+  liveDisplay.style.textTransform = 'none';
+  textTarget.style.textTransform = 'none';
+  if (themeData?.boxes?.length) {
+    const boxHost = liveSurface.overlay ? textTarget : (() => {
+      liveDisplay.style.cssText = 'display:flex;align-items:center;justify-content:center;padding:0;position:relative;overflow:hidden;background:#000';
+      _applyLiveThemeBackground(liveDisplay, themeData);
+      return getLiveThemeTextHost(liveDisplay);
+    })();
+    renderBoxThemeToElement(boxHost, themeData, {
+      title: song.title,
+      name: song.title,
+      sectionLabel: sec.label || '',
+      subtitle: sec.label || '',
+      lines,
+      text: lines.join('\n'),
+      songTextTransform: _getSongTransform(themeData, sec),
+      overlayOptions: getOverlayTextPrefs('song'),
+    });
+    if (liveEmpty) liveEmpty.style.display = 'none';
+    return;
+  }
+
+  if (mode === 'preview') {
+    const songTransform = _getSongTransform(themeData, sec);
+    const richHtml = sec?.richHtml ? _sanitizeSongHtml(sec.richHtml) : '';
+    textTarget.innerHTML = richHtml
+      ? `<div class="verse-body-text song-lyric-block" style="font-size:clamp(14px,1.8vw,26px);line-height:1.75;text-align:center;text-transform:${songTransform}">${richHtml}</div>`
+      : `<div class="verse-body-text song-lyric-block" style="font-size:clamp(14px,1.8vw,26px);line-height:1.75;text-align:center;text-transform:${songTransform}">${lines.map(l => _escapeHtmlBasic(l)).join('<br>')}</div>`;
+    textTarget.querySelectorAll('.song-lyric-block, .song-lyric-block *, div[style], span[style], p[style], br').forEach(el => { try { el.style.textTransform = songTransform; } catch(_) {} });
+    liveDisplay.style.display = 'flex';
+    if (liveEmpty) liveEmpty.style.display = 'none';
+    return;
+  }
+
+  // FIX: Cinzel is all-caps only — override to Crimson Pro for song lyrics
+  const rawFf = themeData.fontFamily || 'Crimson Pro';
+  const ff  = (rawFf === 'Cinzel') ? 'Crimson Pro' : rawFf;
+  const fs  = themeData.fontSize   || 52;
+  const ls  = themeData.lineSpacing || 1.4;
+  const col = themeData.textColor  || '#fff';
+  const sh  = themeData.shadowOn ? '0 2px 10px rgba(0,0,0,.9)' : 'none';
+  const tr  = _getSongTransform(themeData, sec);
+  const pad = themeData.padding || 80;
+  const bg  = _getBgCss(themeData);
+  const showMeta = State.settings?.showSongMetadata === true;
+
+  // FIX: Scale font to the Live Display panel size, NOT the viewport.
+  // The projection handles its own sizing; the Live Display is a ~450px preview panel.
+  // Using vw-relative units here made text enormous (e.g. 3.25vw at 1512px = 49px).
+  // Scale fs proportionally: Live Display width / 1920 projection width.
+  const ldW = liveDisplay.clientWidth || 450;
+  const scale = Math.min(1, ldW / 1920);
+  const scaledFs = Math.round(fs * scale);
+  const scaledPad = Math.round(Math.min(pad, pad * scale * 3));  // reduced padding in preview
+  const displayFs = `clamp(11px, ${scaledFs}px, ${scaledFs}px)`;
+  const displayMetaFs = `clamp(8px, ${Math.max(8, Math.round(11 * scale))}px, 13px)`;
+
+  if (!liveSurface.overlay) {
+    liveDisplay.style.cssText = `display:flex;align-items:center;justify-content:center;
+      padding:${scaledPad}px;text-align:center;position:relative;overflow:hidden;${bg}`;
+    _applyLiveThemeBackground(liveDisplay, themeData);
+  } else {
+    textTarget.style.cssText = `position:absolute;inset:0;display:flex;align-items:center;justify-content:center;
+      padding:${scaledPad}px;text-align:center;overflow:hidden;background:transparent`;
+  }
+
+  textTarget.innerHTML = `
+    <div style="position:relative;z-index:1;width:100%;text-transform:none">
+      ${showMeta ? `<div style="font-size:${displayMetaFs};color:${themeData.accentColor||'#c9a84c'};
+        letter-spacing:.18em;text-transform:uppercase;margin-bottom:clamp(4px,1vh,10px);
+        font-family:'${ff}',serif;opacity:.75">${_escapeHtmlBasic(song.title)}${sec.label ? ' · ' + _escapeHtmlBasic(sec.label) : ''}</div>` : ''}
+      ${sec?.richHtml ? `<div class="song-lyric-block" style="font-size:${displayFs};color:${col};font-family:'${ff}',serif;font-style:${themeData.fontStyle||'normal'};line-height:${ls};text-shadow:${sh};text-transform:${tr}">${_sanitizeSongHtml(sec.richHtml)}</div>` : lines.map(l=>`<div class="song-lyric-block" style="font-size:${displayFs};
+        color:${col};font-family:'${ff}',serif;font-style:${themeData.fontStyle||'normal'};
+        line-height:${ls};text-shadow:${sh};text-transform:${tr}">${_escapeHtmlBasic(l)}</div>`).join('')}
+    </div>`;
+  textTarget.querySelectorAll('.song-lyric-block, .song-lyric-block *, div[style], span[style], p[style], br').forEach(el => { try { el.style.textTransform = tr; } catch(_) {} });
+  if (liveEmpty) liveEmpty.style.display = 'none';
+}
+
+// Split verse text into parts that fit the active theme's main text box
+function _estimateVerseCapacity(theme) {
+  let charsPerSlide = 220;
+  if (theme?.boxes?.length) {
+    const mainBox = theme.boxes.find(b => b.role === 'main') || theme.boxes[theme.boxes.length - 1];
+    if (mainBox) {
+      const fitted = _fitBoxFontSize(mainBox, 'W'.repeat(140));
+      const approxCharWidth = Math.max(5, fitted * 0.48);
+      const usableW = Math.max(120, (mainBox.w || 1680) - 32);
+      const usableH = Math.max(80, (mainBox.h || 680) - 32);
+      const charsPerLine = Math.max(8, Math.floor(usableW / approxCharWidth));
+      const lineH = fitted * (mainBox.lineSpacing || 1.4);
+      const maxLines = Math.max(2, Math.floor(usableH / lineH));
+      charsPerSlide = Math.floor(charsPerLine * maxLines * 0.82);
+    }
+  } else if (theme?.fontSize) {
+    const approxCharWidth = Math.max(5, theme.fontSize * 0.48);
+    const boxW = 1920 - 2 * (theme.padding || 80);
+    const boxH = 1080 - 2 * (theme.padding || 80);
+    const charsPerLine = Math.max(8, Math.floor(boxW / approxCharWidth));
+    const lineH = theme.fontSize * 1.55;
+    const maxLines = Math.max(2, Math.floor(boxH / lineH));
+    charsPerSlide = Math.floor(charsPerLine * maxLines * 0.82);
+  }
+  return Math.max(90, charsPerSlide);
+}
+
+function _chunkLongSentence(sentence, maxChars) {
+  const words = String(sentence || '').trim().split(/\s+/).filter(Boolean);
+  if (!words.length) return [];
+  const out = [];
+  let current = '';
+  for (const word of words) {
+    const candidate = current ? `${current} ${word}` : word;
+    if (candidate.length > maxChars && current) {
+      out.push(current.trim());
+      current = word;
+    } else {
+      current = candidate;
+    }
+  }
+  if (current.trim()) out.push(current.trim());
+  return out;
+}
+
+function _splitVerseForTheme(book, chapter, verse, ref) {
+  const fullText = getVerseText(book, chapter, verse);
+  if (!fullText) return [];  // FIX: empty array not [null]
+
+  const theme = getActiveThemeData();
+  if (!theme) return [fullText];
+  const charsPerSlide = _estimateVerseCapacity(theme);
+  if (fullText.length <= charsPerSlide) return [fullText];
+
+  const parts = [];
+  const sentences = fullText.match(/[^.!?;]+[.!?;]*/g) || [fullText];
+  let current = '';
+  for (const sentence of sentences) {
+    const sent = sentence.trim();
+    if (!sent) continue;
+    if (sent.length > charsPerSlide) {
+      const chunks = _chunkLongSentence(sent, charsPerSlide);
+      for (const chunk of chunks) {
+        if ((current + ' ' + chunk).trim().length > charsPerSlide && current.trim()) {
+          parts.push(current.trim());
+          current = chunk;
+        } else {
+          current = (current ? current + ' ' : '') + chunk;
+        }
+        if (current.length >= charsPerSlide) {
+          parts.push(current.trim());
+          current = '';
+        }
+      }
+      continue;
+    }
+    const candidate = (current ? current + ' ' : '') + sent;
+    if (candidate.length > charsPerSlide && current.trim()) {
+      parts.push(current.trim());
+      current = sent;
+    } else {
+      current = candidate;
+    }
+  }
+  if (current.trim()) parts.push(current.trim());
+  return parts.length ? parts : [fullText];
+}
+
+function updateLiveDisplay(book, chapter, verse, ref) {
+  if (!book) return;
+  State.liveVerse = { book, chapter, verse, ref };
+  State.liveContentType = 'scripture';
+
+  const display = document.getElementById('liveDisplay');
+  const empty   = document.getElementById('liveEmpty');
+  if (!display) return;
+
+  const liveSurface = getLiveTextTarget('scripture');
+  const textTarget = liveSurface.host || display;
+  if (!liveSurface.overlay) {
+    display.style.padding  = '';
+    display.style.position = '';
+  }
+
+  const parts   = State.verseParts;
+  const partIdx = State.versePartIdx || 0;
+  const fullText = getVerseText(book, chapter, verse);
+  const partText = (parts && parts.length > 1) ? parts[partIdx] : fullText;
+
+  const t = getActiveThemeData();
+  if (!liveSurface.overlay && t && !t?.boxes?.length) _applyLiveThemeBackground(display, t);
+  const transform = document.documentElement.style.getPropertyValue('--theme-text-transform') || State.settings?.scriptureTextTransform || 'none';
+  const refPos = State.settings?.scriptureRefPosition || 'top';
+
+  if (t?.boxes?.length) {
+    const boxHost = liveSurface.overlay ? textTarget : (() => {
+      display.style.cssText = 'display:flex;align-items:center;justify-content:center;padding:0;position:relative;overflow:hidden;background:#000';
+      _applyLiveThemeBackground(display, t);
+      return getLiveThemeTextHost(display);
+    })();
+    renderBoxThemeToElement(boxHost, t, {
+      ref,
+      translation: State.currentTranslation,
+      text: partText || '',
+      scriptureTextTransform: transform,
+    });
+    if (empty) empty.style.display = 'none';
+    return;
+  }
+
+  const verseNum = t?.showVerseNum !== false
+    ? `<span class="verse-sup">${verse}</span>` : '';
+  const partLabel = (parts && parts.length > 1)
+    ? `<span style="font-size:10px;opacity:.5;margin-left:6px">${partIdx+1}/${parts.length}</span>` : '';
+  const refHtml   = `<div class="verse-ref-label">${ref} &nbsp;·&nbsp; ${State.currentTranslation}${partLabel}</div>`;
+  const textHtml  = `<div class="verse-body-text" style="text-transform:${transform}">${verseNum}${partText || ''}</div>`;
+  if (refPos === 'hidden') {
+    textTarget.innerHTML = textHtml;
+  } else if (refPos === 'bottom') {
+    textTarget.innerHTML = textHtml + refHtml;
+  } else {
+    // top (default)
+    textTarget.innerHTML = refHtml + textHtml;
+  }
+
+  display.style.display = 'flex';
+  if (empty) empty.style.display = 'none';
+}
+
+function sendPreviewToLive() {
+  // BUG-2 FIX: Song path must not require currentSongSlideIdx != null.
+  // After clearLive(), currentSongSlideIdx stays null (we preserve song identity).
+  // Without this fix: sendPreviewToLive falls through to the verse check and
+  // shows "Select a verse" when Go Live is pressed after Clear on a song.
+  // Default to slide 0 when slideIdx is null — the first slide of the song.
+  if (State.currentTab === 'song' && State.currentSongId != null) {
+    if (!State.isLive) _setLiveOn();
+    const slideIdx = State.currentSongSlideIdx ?? 0;
+    State.currentSongSlideIdx = slideIdx; // lock it in so subsequent calls anchor correctly
+    presentSongSlide(slideIdx);
+    return;
+  }
+  if (State.currentTab === 'media' && State.currentMediaId != null) {
+    if (!State.isLive) _setLiveOn();
+    presentCurrentMedia();
+    return;
+  }
+  if (State.currentTab === 'pres' && State.currentPresSlides?.length) {
+    if (!State.isLive) _setLiveOn();
+    presentCurrentPresSlide();
+    return;
+  }
+  if (!State.previewVerse) { toast('⚠ Select a verse in Preview first'); return; }
+  if (!State.isLive) _setLiveOn();
+  const { book, chapter, verse, ref } = State.previewVerse;
+  updateLiveDisplay(book, chapter, verse, ref);
+  syncProjection();
+  toast(`📺 Live: ${ref}`);
+}
+
+// Helper: turn live on and update UI — idempotent, single source of truth.
+// BUG-11 FIX: guard against overwriting toggleGoLive()'s "On Air" label.
+// If isLive is already true the UI is already correct — do nothing.
+function _setLiveOn() {
+  if (State.isLive) return;
+  State.isLive = true;
+  const btn = document.getElementById('goLiveBtn');
+  const txt = document.getElementById('goLiveTxt');
+  const tag = document.getElementById('liveTag');
+  if (btn) btn.classList.add('active');
+  if (txt) txt.textContent = 'On Air';
+  if (tag) tag.style.display = 'flex';
+}
+
+function clearLive() {
+  // Guard: nothing to clear
+  const hasLiveContent = !!(State.liveContentType || State.liveVerse || State.currentMediaId);
+  if (!hasLiveContent) {
+    // Also check if the live display panel has DOM content even without state
+    // (can happen when state gets out of sync)
+    const ld = document.getElementById('liveDisplay');
+    if (!ld || !ld.innerHTML.trim()) { toast('ℹ Nothing is live'); return; }
+  }
+
+  // Reset ALL live state — fully symmetrical with toggleGoLive going offline
+  State.liveVerse       = null;
+  State.liveContentType = null;
+  State.currentMediaId  = null;
+  // BUG-2/3 FIX: reset isLive so Go Live must be pressed again to re-establish
+  // the live session. This forces syncProjection/presentSongSlide to run fresh.
+  State.isLive = false;
+  const goBtn = document.getElementById('goLiveBtn');
+  const goTxt = document.getElementById('goLiveTxt');
+  const goTag = document.getElementById('liveTag');
+  if (goBtn) goBtn.classList.remove('active');
+  if (goTxt) goTxt.textContent = 'Project Live';
+  if (goTag) goTag.style.display = 'none';
+
+  // Preserve song identity (currentSongId, currentSongSlideIdx) so the
+  // operator can re-present the same song immediately after clearing.
+
+  _renderVersePaginationControls();
+
+  // BUG-3 FIX: fully wipe the live display DOM — including any song/media
+  // content that may still be rendered there even when liveContentType was
+  // already null. Without this wipe, the song lyrics stay visible on the
+  // operator's live display panel while the projection is blank, and switching
+  // to scripture then causes the two to get out of sync.
+  const ld2 = document.getElementById('liveDisplay');
+  if (ld2) {
+    ld2.querySelectorAll('video,audio').forEach(m => { m.pause(); m.src = ''; });
+    ld2.style.padding  = '';
+    ld2.style.position = '';
+    ld2.innerHTML = '';
+    ld2.style.display = 'none';
+  }
+  const liveEmpty = document.getElementById('liveEmpty');
+  if (liveEmpty) liveEmpty.style.display = 'flex';
+
+  if (window.electronAPI) window.electronAPI.clearProjection();
+  toast('✕ Live display cleared');
+}
+
+function syncProjection() {
+  if (State.liveContentType !== 'scripture' || !State.liveVerse || !window.electronAPI) return;
+  const { book, chapter, verse, ref } = State.liveVerse;
+
+  // Use the split part if available, else full text
+  let text = getVerseText(book, chapter, verse);
+  const parts = State.verseParts;
+  if (parts && parts.length > 1) {
+    const idx = Math.max(0, Math.min(State.versePartIdx || 0, parts.length - 1));
+    text = parts[idx];
+  }
+
+  const themeData = getActiveThemeData();
+  // Inject the per-part text into the main box if box-based theme
+  let projThemeData = themeData;
+  if (themeData?.boxes?.length && parts && parts.length > 1) {
+    projThemeData = JSON.parse(JSON.stringify(themeData));
+    const mainBox = projThemeData.boxes.find(b => b.role === 'main') ||
+                    projThemeData.boxes[projThemeData.boxes.length - 1];
+    if (mainBox) mainBox.text = text;
+  }
+
+  window.electronAPI.projectVerse({
+    book, chapter, verse, ref, text,
+    translation: State.currentTranslation,
+    theme: State.currentTheme,
+    themeData: projThemeData,
+    partIdx:  (State.versePartIdx || 0),
+    partTotal: parts?.length || 1,
+    scriptureRefPosition: State.settings?.scriptureRefPosition || 'top',
+    scriptureTextTransform: _getScriptureTransform(),
+    overlayOptions: getOverlayTextPrefs('scripture'),
+  });
+}
+
+// ── remoteStepScripture ───────────────────────────────────────────────────────
+// Steps the currently live or previewed scripture verse by ±1, without touching
+// State.currentTab or forcing any desktop UI changes.
+// Called by the remote's Scripture mode PREV/NEXT buttons.
+// Safe to call from any desktop tab context.
+function remoteStepScripture(dir) {
+  // BUG-1 FIX: If something other than scripture is currently live (song, media,
+  // presentation), do NOT navigate bible verses — the remote scripture mode
+  // PREV/NEXT should be silent in that case. liveVerse is only set for scripture
+  // content so we cannot use it as the sole check; check liveContentType first.
+  if (State.liveContentType && State.liveContentType !== 'scripture') {
+    toast('\u26A0 ' + State.liveContentType.charAt(0).toUpperCase() + State.liveContentType.slice(1) + ' is live \u2014 clear it first');
+    return;
+  }
+
+  // Use liveVerse first (what's projected), fall back to previewVerse — but
+  // only use previewVerse when it's a genuine bible verse (not a stale value
+  // left over from a previous session with a different content type live).
+  const anchor = State.liveVerse || (State.liveContentType === null && State.previewVerse ? State.previewVerse : null);
+  if (!anchor) { toast('\u26A0 No scripture loaded \u2014 send a verse first'); return; }
+
+  const { book, chapter, verse } = anchor;
+  if (!window.BibleDB) return;
+
+  // Get all verse numbers for this chapter
+  const chapterVerses = BibleDB.getChapter(book, chapter, State.currentTranslation) || [];
+  if (!chapterVerses.length) return;
+  const verseNums = chapterVerses.map(v => v.verse || v.v || v);
+
+  const curIdx = verseNums.indexOf(verse);
+  let nextIdx  = curIdx + dir;
+
+  // At chapter boundary — step to adjacent chapter
+  if (nextIdx < 0 || nextIdx >= verseNums.length) {
+    const chapters = BibleDB.getChapters(book);
+    const chIdx    = chapters.indexOf(chapter);
+    if (dir > 0 && chIdx < chapters.length - 1) {
+      const nextCh     = chapters[chIdx + 1];
+      const nextVObjs  = BibleDB.getChapter(book, nextCh, State.currentTranslation) || [];
+      const nextV      = nextVObjs[0];
+      if (!nextV) return;
+      const v = nextV.verse || nextV.v || nextV;
+      const ref = `${book} ${nextCh}:${v}`;
+      _remotePresentVerse(book, nextCh, v, ref);
+    } else if (dir < 0 && chIdx > 0) {
+      const prevCh    = chapters[chIdx - 1];
+      const prevVObjs = BibleDB.getChapter(book, prevCh, State.currentTranslation) || [];
+      const prevV     = prevVObjs[prevVObjs.length - 1];
+      if (!prevV) return;
+      const v = prevV.verse || prevV.v || prevV;
+      const ref = `${book} ${prevCh}:${v}`;
+      _remotePresentVerse(book, prevCh, v, ref);
+    } else {
+      toast(dir > 0 ? '📖 Last verse of the Bible book' : '📖 First verse');
+    }
+    return;
+  }
+
+  const nextVerse = verseNums[nextIdx];
+  const ref = `${book} ${chapter}:${nextVerse}`;
+  _remotePresentVerse(book, chapter, nextVerse, ref);
+}
+
+// Present a verse and send to live — used by remote navigation
+function _remotePresentVerse(book, chapter, verse, ref) {
+  State.previewVerse  = { book, chapter, verse, ref };
+  State.currentBook   = book;
+  State.currentChapter = chapter;
+  updateLiveDisplay(book, chapter, verse, ref);
+  if (State.isLive) syncProjection();
+  toast(`📖 ${ref}`);
+}
+// ─────────────────────────────────────────────────────────────────────────────
+
+function refreshCanvases() {
+  if (State.previewVerse && State.currentTab !== 'song' && State.currentTab !== 'media' && State.currentTab !== 'pres' && State.currentTab !== 'theme') {
+    const { book, chapter, verse, ref } = State.previewVerse;
+    presentVerse(book, chapter, verse, ref, { parts: State.verseParts || undefined, partIdx: State.versePartIdx || 0, silent: true });
+  }
+
+  if (!State.isLive || !State.liveContentType) return;  // FIX: null liveContentType = nothing to refresh
+
+  if (State.liveContentType === 'song' && State.currentSongId != null && State.currentSongSlideIdx != null) {
+    const song = (State.songs || []).find(s => String(s.id) === String(State.currentSongId));
+    if (song?.sections?.[State.currentSongSlideIdx]) {
+      const sec = song.sections[State.currentSongSlideIdx];
+      const lines = (sec.lines || []).filter(l => l.trim());
+      const themeData = getActiveSongThemeData();
+      renderSongLiveDisplay(song, sec, lines, themeData, 'present');
+      sendSongToProjection(song, State.currentSongSlideIdx);
+    }
+    return;
+  }
+
+  if (State.liveContentType === 'scripture' && State.liveVerse) {
+    const { book, chapter, verse, ref } = State.liveVerse;
+    updateLiveDisplay(book, chapter, verse, ref);
+    syncProjection();
+    return;
+  }
+
+  if (State.liveContentType === 'media' && State.currentMediaId) {
+    const item = (State.media || []).find(m => m.id === State.currentMediaId);
+    if (item) {
+      previewMedia(item);   // FIX: pass item object not item.id (string)
+      presentMedia(item);
+    }
+  }
+}
+
+// ─── GO LIVE ──────────────────────────────────────────────────────────────────
+function toggleGoLive() {
+  State.isLive = !State.isLive;
+  const btn = document.getElementById('goLiveBtn');
+  const txt = document.getElementById('goLiveTxt');
+  const tag = document.getElementById('liveTag');
+
+  btn.classList.toggle('active', State.isLive);
+  txt.textContent = State.isLive ? 'On Air' : 'Project Live';
+  tag.style.display = State.isLive ? 'flex' : 'none';
+
+  if (State.isLive) {
+    if (State.currentTab === 'song' && State.currentSongId != null) sendPreviewToLive();
+    else if (State.currentTab === 'media' && State.currentMediaId != null) sendPreviewToLive();
+    else if (State.currentTab === 'pres' && State.currentPresSlides?.length) sendPreviewToLive();
+    else if (State.previewVerse) sendPreviewToLive();
+    toast('🔴 Now broadcasting LIVE');
+  } else {
+    // Going offline: blank the projection screen and Live Display
+    State.liveVerse       = null;
+    State.liveContentType = null;  // FIX: reset so refreshCanvases won't re-project
+    document.getElementById('liveDisplay').style.display = 'none';
+    document.getElementById('liveEmpty').style.display = 'flex';
+    if (window.electronAPI) window.electronAPI.clearProjection();
+    toast('⬛ Broadcast ended — screen cleared');
+  }
+}
+
+// ─── QUEUE ────────────────────────────────────────────────────────────────────
+function addToQueue(book, chapter, verse, ref) {
+  if (!book || !chapter || !verse) return;  // guard missing params
+  const safeRef = ref || `${book} ${chapter}:${verse}`;
+  // BUG-4 FIX: compare ONLY against other verse items — the old check used
+  // `type !== 'song'` which matched song-slide/media/presentation items too,
+  // giving false negatives when mixed content was in the queue.
+  if (State.queue.find(q => q.type === 'verse' && q.ref === safeRef)) {
+    toast(`Already in schedule: ${safeRef}`); return;
+  }
+  State.queue.push({ type: 'verse', book, chapter, verse, ref: safeRef });
+  renderQueue();
+  toast(`📋 Added: ${safeRef}`);
+}
+
+function addSongToQueue(songId, sectionIdx) {
+  const song = (State.songs || []).find(s => String(s.id) === String(songId));
+  if (!song) return;
+
+  if (sectionIdx === undefined) {
+    // Add whole song as ONE item — shows as single row in schedule
+    if (State.queue.find(q => q.type === 'song' && String(q.songId) === String(songId))) {
+      toast(`"${song.title}" already in schedule`); return;
+    }
+    State.queue.push({ type: 'song', songId: song.id, songTitle: song.title, author: song.author || '' });
+    toast(`🎵 Added: ${song.title}`);
+  } else {
+    // Add a single slide — also one item
+    const sec = song.sections?.[sectionIdx];
+    if (!sec) return;
+    State.queue.push({ type: 'song-slide', songId: song.id, sectionIdx, songTitle: song.title, sectionLabel: sec.label });
+    toast(`🎵 Added: ${song.title} — ${sec.label}`);
+  }
+  renderQueue();
+}
+
+function addPresentationToQueue(presId) {
+  const pres = (State.presentations || []).find(p => String(p.id) === String(presId));
+  if (!pres) { toast('⚠ Presentation not found'); return; }
+  if (State.queue.find(q => q.type === 'presentation' && String(q.presId) === String(presId))) {
+    toast(`Already in schedule: ${pres.name}`); return;
+  }
+  State.queue.push({ type: 'presentation', presId: pres.id, name: pres.name, slideCount: pres.slideCount || (State.currentPresSlides?.length || 0) });
+  renderQueue();
+  toast(`📋 Added: ${pres.name}`);
+}
+
+function renderQueue() {
+  const body      = document.getElementById('queueBody');
+  const emptyEl   = document.getElementById('queueEmpty');
+  const countEl   = document.getElementById('queueCount');
+  const posBar    = document.getElementById('schedPosBar');
+  const posText   = document.getElementById('schedPosText');
+
+  // Count only non-section items
+  const realItems = State.queue.filter(q => q.type !== 'section');
+  countEl.textContent = realItems.length;
+  emptyEl.style.display = realItems.length === 0 ? 'block' : 'none';
+
+  // Update position bar with inline nav
+  const activeIdx = State.currentQueueIdx ?? -1;
+  if (activeIdx >= 0 && realItems.length > 0) {
+    const pos = realItems.findIndex(item => State.queue.indexOf(item) === activeIdx) + 1;
+    if (posText) posText.textContent = `Item ${pos} of ${realItems.length}`;
+    if (posBar)  posBar.style.display = 'flex';
+    // Update nav button states
+    const prevBtn = document.getElementById('schedPrevBtn');
+    const nextBtn = document.getElementById('schedNextBtn');
+    if (prevBtn) prevBtn.classList.toggle('active-nav', pos > 1);
+    if (nextBtn) nextBtn.classList.toggle('active-nav', pos < realItems.length);
+  } else {
+    if (posBar) posBar.style.display = 'none';
+  }
+
+  // Remove all rendered items (keep emptyEl)
+  body.querySelectorAll('.queue-item, .queue-section').forEach(e => e.remove());
+
+  State.queue.forEach((item, i) => {
+    // ── Section header ─────────────────────────────────────────────────────
+    if (item.type === 'section') {
+      const sec = document.createElement('div');
+      sec.className = 'queue-section';
+      sec.dataset.idx = i;
+      sec.innerHTML = `
+        <input type="text" value="${escapeHtml(item.label || 'Section')}"
+          style="font-size:9px;font-weight:700;letter-spacing:.12em;text-transform:uppercase;
+          color:var(--gold);font-family:'Cinzel',serif;flex:1;background:transparent;border:none;outline:none;"
+          onclick="event.stopPropagation()"
+          onchange="updateSectionLabel(${i}, this.value)">
+        <button class="queue-section-remove" onclick="removeFromQueue(${i})" title="Remove section">✕</button>`;
+      // Drag support for sections too
+      _makeQueueItemDraggable(sec, i);
+      body.insertBefore(sec, emptyEl.nextSibling);
+      return;
+    }
+
+    // ── Regular item ───────────────────────────────────────────────────────
+    const isActive = i === State.currentQueueIdx;
+    let iconHtml, refText, previewText, typeLabel, typeClass;
+
+    if (item.type === 'song') {
+      iconHtml   = '🎵'; typeLabel = 'Song'; typeClass = 'song';
+      refText    = item.songTitle || 'Song';
+      previewText = item.author || '';
+    } else if (item.type === 'song-slide') {
+      iconHtml   = '🎵'; typeLabel = 'Slide'; typeClass = 'song';
+      refText    = item.songTitle || 'Song';
+      previewText = item.sectionLabel || `Slide ${(item.sectionIdx||0)+1}`;
+    } else if (item.type === 'media') {
+      iconHtml   = item.mediaType === 'video' ? '🎬' : (item.mediaType === 'audio' ? '🎵' : '🖼');
+      typeLabel  = item.mediaType === 'video' ? 'Video' : (item.mediaType === 'audio' ? 'Audio' : 'Image');
+      typeClass  = 'media';
+      refText    = item.name || 'Media';
+      previewText = '';
+    } else if (item.type === 'presentation') {
+      iconHtml   = '📑'; typeLabel = 'Presentation'; typeClass = 'media';
+      refText    = item.name || 'Presentation';
+      previewText = `${item.slideCount || 0} slides`;
+    } else {
+      // Bible verse
+      iconHtml   = '📖'; typeLabel = 'Verse'; typeClass = 'verse';
+      refText    = item.ref || '';
+      const text = getVerseText(item.book, item.chapter, item.verse);
+      previewText = (text || '').slice(0, 50) + (text?.length > 50 ? '…' : '');
+    }
+
+    const div = document.createElement('div');
+    div.className = 'queue-item' + (isActive ? ' active' : '');
+    div.dataset.idx = i;
+    div.innerHTML = `
+      <div class="q-handle" title="Drag to reorder">⠿</div>
+      <div class="q-thumb">${iconHtml}</div>
+      <div class="queue-item-info">
+        <div class="queue-ref">${escapeHtml(refText)}</div>
+        <div class="queue-preview">${escapeHtml(previewText)}</div>
+        <span class="q-type-badge ${typeClass}">${typeLabel}</span>
+      </div>
+      <div class="queue-actions">
+        <button class="icon-btn play" style="width:20px;height:20px;font-size:9px" title="Present">▶</button>
+        <button class="icon-btn remove" style="width:20px;height:20px;font-size:9px" title="Remove">✕</button>
+      </div>`;
+
+    div.querySelector('.icon-btn.play').addEventListener('click', (e) => {
+      e.stopPropagation();
+      presentQueueItem(item, i);
+    });
+    div.querySelector('.icon-btn.remove').addEventListener('click', (e) => {
+      e.stopPropagation();
+      removeFromQueue(i);
+    });
+    div.addEventListener('click', (e) => {
+      if (e.target.closest('.queue-actions') || e.target.closest('.q-handle')) return;
+      presentQueueItem(item, i);
+    });
+
+    _makeQueueItemDraggable(div, i);
+    body.insertBefore(div, emptyEl.nextSibling);
+  });
+
+  // Scroll active item into view
+  const activeEl = body.querySelector('.queue-item.active');
+  if (activeEl) activeEl.scrollIntoView({ block: 'nearest', behavior: 'smooth' });
+}
+
+// ── Drag-and-drop reorder ─────────────────────────────────────────────────────
+let _dragSrcIdx = null;
+
+function _makeQueueItemDraggable(el, idx) {
+  el.draggable = true;
+  el.addEventListener('dragstart', e => {
+    _dragSrcIdx = idx;
+    el.classList.add('dragging');
+    e.dataTransfer.effectAllowed = 'move';
+  });
+  el.addEventListener('dragend', () => {
+    el.classList.remove('dragging');
+    document.querySelectorAll('.queue-item, .queue-section').forEach(e => e.classList.remove('drag-over'));
+  });
+  el.addEventListener('dragover', e => {
+    e.preventDefault();
+    e.dataTransfer.dropEffect = 'move';
+    document.querySelectorAll('.queue-item, .queue-section').forEach(e => e.classList.remove('drag-over'));
+    el.classList.add('drag-over');
+  });
+  el.addEventListener('drop', e => {
+    e.preventDefault();
+    el.classList.remove('drag-over');
+    const targetIdx = parseInt(el.dataset.idx);
+    if (_dragSrcIdx === null || _dragSrcIdx === targetIdx) return;
+    // Reorder
+    const item = State.queue.splice(_dragSrcIdx, 1)[0];
+    const insertAt = targetIdx > _dragSrcIdx ? targetIdx - 1 : targetIdx;
+    State.queue.splice(insertAt, 0, item);
+    // Update currentQueueIdx to follow the moved item
+    if (State.currentQueueIdx === _dragSrcIdx) {
+      State.currentQueueIdx = insertAt;
+    } else if (State.currentQueueIdx !== null) {
+      if (_dragSrcIdx < State.currentQueueIdx && insertAt >= State.currentQueueIdx)
+        State.currentQueueIdx--;
+      else if (_dragSrcIdx > State.currentQueueIdx && insertAt <= State.currentQueueIdx)
+        State.currentQueueIdx++;
+    }
+    _dragSrcIdx = null;
+    renderQueue();
+  });
+}
+
+// ── Section headers ───────────────────────────────────────────────────────────
+function addSectionHeader() {
+  State.queue.push({ type: 'section', label: 'Section' });
+  renderQueue();
+  // Auto-focus the label input for immediate editing
+  setTimeout(() => {
+    const inputs = document.querySelectorAll('#queueBody .queue-section input');
+    if (inputs.length) inputs[inputs.length - 1].focus();
+  }, 50);
+}
+
+function updateSectionLabel(idx, val) {
+  if (State.queue[idx]) State.queue[idx].label = val;
+}
+
+// ── presentQueueItem — handles ALL types including songs and media ─────────────
+function presentQueueItem(item, idx) {
+  // Track position for arrow navigation (skip section headers)
+  if (item.type !== 'section') State.currentQueueIdx = idx;
+  renderQueue();
+
+  if (item.type === 'song') {
+    if (State.currentTab !== 'song') switchTab('song');
+    selectSong(item.songId);
+  } else if (item.type === 'song-slide') {
+    if (State.currentTab !== 'song') switchTab('song');
+    if (String(State.currentSongId) !== String(item.songId)) selectSong(item.songId);
+    if (State.isLive) presentSongSlide(item.sectionIdx);
+    else              previewSongSlide(item.sectionIdx);
+  } else if (item.type === 'media') {
+    const mediaItem = (State.media || []).find(m => String(m.id) === String(item.mediaId));
+    if (mediaItem) {
+      if (State.currentTab !== 'media') switchTab('media');
+      presentMedia(mediaItem);
+    }
+  } else if (item.type === 'presentation') {
+    const pres = (State.presentations || []).find(p => String(p.id) === String(item.presId));
+    if (pres) {
+      if (State.currentTab !== 'pres') switchTab('pres');
+      openPresentation(pres.id);
+      setTimeout(() => presentCurrentPresSlide(), 60);
+    }
+  } else if (item.type !== 'section') {
+    // Bible verse
+    presentVerse(item.book, item.chapter, item.verse, item.ref);
+    navigateBibleSearch(item.book, item.chapter, item.verse);
+    // FIX-3: navigateBibleSearch() calls highlightVerseRow() at setTimeout(60).
+    // We call it again at 120ms to guarantee .active is applied on the rendered
+    // row before the user can press NEXT/PREV — this is what lets Fix-1 anchor
+    // correctly without needing to fall back to the previewVerse scan.
+    setTimeout(() => {
+      try { highlightVerseRow(item.verse); } catch (_) {}
+    }, 120);
+  }
+}
+
+function removeFromQueue(i) {
+  if (State.currentQueueIdx === i) State.currentQueueIdx = null;
+  else if (State.currentQueueIdx > i) State.currentQueueIdx--;
+  State.queue.splice(i, 1);
+  renderQueue();
+}
+
+function clearQueue() {
+  State.queue = [];
+  State.currentQueueIdx = null;
+  renderQueue();
+  State.scheduleName = null;
+  updateScheduleNameBar();
+  toast('🗑 Schedule cleared');
+}
+
+
+function moveMediaSelection(direction) {
+  const items = State.media || [];
+  if (!items.length) return false;
+  let idx = items.findIndex(m => String(m.id) === String(State.currentMediaId));
+  if (idx < 0) idx = direction > 0 ? -1 : items.length;
+  const next = idx + direction;
+  if (next < 0 || next >= items.length) return false;
+  const item = items[next];
+  if (!item) return false;
+  previewMedia(item);
+  if (State.isLive) presentMedia(item);
+  const row = document.querySelector('#mediaList .media-row[data-mediaid="' + item.id + '"]');
+  if (row) row.scrollIntoView({ block: 'nearest', behavior: 'smooth' });
+  return true;
+}
+
+// ── previewPrevSlide / previewNextSlide ───────────────────────────────────────
+// These are called by the ‹ › overlay arrows on the Program Preview canvas.
+// They walk the SLIDE CARDS visible in the Program Preview grid (#bibleSlideGrid
+// in slides mode, or the verse rows in #searchResults in list mode).
+// They have NOTHING to do with the Schedule queue.
+function previewPrevSlide() { _stepPreviewSlide(-1); }
+function previewNextSlide() { _stepPreviewSlide(1); }
+
+function _stepPreviewSlide(dir) {
+  // --- SONG TAB: step through song sections ---
+  if (State.currentTab === 'song' && State.currentSongId != null) {
+    const song = (State.songs || []).find(s => String(s.id) === String(State.currentSongId));
+    if (!song?.sections?.length) { toast('ℹ No song slides loaded'); return; }
+    const current = State.currentSongSlideIdx ?? 0;
+    const next = current + dir;
+    if (next < 0)                    { toast('🎵 First slide'); return; }
+    if (next >= song.sections.length){ toast('🎵 Last slide');  return; }
+    navigateSongSlide(dir);
+    return;
+  }
+  // --- PRES TAB: step through presentation slides ---
+  if (State.currentTab === 'pres' && State.currentPresSlides?.length) {
+    const current = State.currentPresSlideIdx ?? 0;
+    const next = current + dir;
+    if (next < 0)                            { toast('📑 First slide'); return; }
+    if (next >= State.currentPresSlides.length){ toast('📑 Last slide');  return; }
+    navigatePresSlide(dir);
+    return;
+  }
+  // --- BIBLE TAB: step through verse cards / rows in Program Preview ---
+  if (State.currentTab === 'book') {
+    // 1. Try to step within a multi-part verse first
+    if (stepVersePart(dir, { syncLive: !!State.liveVerse })) return;
+
+    // 2. Walk the visible slide cards (slides mode) or verse rows (list mode)
+    const cards = _bibleSelectableElements();
+    if (!cards.length) return;
+
+    // Find current position by .active, then fall back to State.previewVerse
+    let idx = cards.findIndex(el => el.classList.contains('active'));
+    if (idx < 0 && State.previewVerse) {
+      idx = cards.findIndex(el =>
+        String(el.dataset.verse) === String(State.previewVerse.verse) &&
+        String(el.dataset.partIdx || '0') === String(State.versePartIdx || 0)
+      );
+    }
+
+    const next = idx + dir;
+    if (next < 0) { toast('📖 First slide'); return; }
+    if (next >= cards.length) { toast('📖 Last slide'); return; }
+
+    const target = cards[next];
+    if (!target) return;
+
+    // Highlight
+    cards.forEach(c => c.classList.remove('active'));
+    target.classList.add('active');
+    const container = target.closest('#searchResults, #bibleSlideGrid');
+    if (container) scrollElementIntoContainer(target, container, 'nearest');
+
+    // Read verse info from data attributes
+    const verse   = parseInt(target.dataset.verse);
+    const partIdx = parseInt(target.dataset.partIdx || '0');
+    const ref     = `${State.currentBook} ${State.currentChapter}:${verse}`;
+    const parts   = _splitVerseForTheme(State.currentBook, State.currentChapter, verse, ref);
+
+    State.previewVerse  = { book: State.currentBook, chapter: State.currentChapter, verse, ref };
+    State.verseParts    = parts;
+    State.versePartIdx  = partIdx;
+    _updateVersePartIndicator(partIdx + 1, parts.length);
+    _updatePreviewNavArrows();
+
+    presentVerse(State.currentBook, State.currentChapter, verse, ref, { parts, partIdx, silent: true });
+    if (State.isLive) sendPreviewToLive();
+    toast(`📖 ${ref}${parts.length > 1 ? ` · ${partIdx + 1}/${parts.length}` : ''}`);
+    return;
+  }
+  // --- MEDIA TAB: step to adjacent media item ---
+  if (State.currentTab === 'media') {
+    if (!moveMediaSelection(dir)) {
+      toast(dir > 0 ? '🎬 Last item' : '🎬 First item');
+    }
+  }
+}
+
+// Update the ‹ › arrow visibility / disabled state based on position in grid
+function _updatePreviewNavArrows() {
+  const prevBtn = document.getElementById('previewPrevBtn');
+  const nextBtn = document.getElementById('previewNextBtn');
+  const vpa     = document.getElementById('versePreviewArea');
+  if (!prevBtn || !nextBtn) return;
+
+  if (!State.previewVerse) {
+    prevBtn.style.display = 'none';
+    nextBtn.style.display = 'none';
+    vpa?.classList.remove('has-verse');
+    return;
+  }
+
+  prevBtn.style.display = '';
+  nextBtn.style.display = '';
+  vpa?.classList.add('has-verse');
+
+  const cards = _bibleSelectableElements();
+  let idx = cards.findIndex(el => el.classList.contains('active'));
+  if (idx < 0 && State.previewVerse) {
+    idx = cards.findIndex(el => String(el.dataset.verse) === String(State.previewVerse.verse));
+  }
+
+  prevBtn.style.opacity = idx <= 0 ? '0.2' : '';
+  nextBtn.style.opacity = (idx < 0 || idx >= cards.length - 1) ? '0.2' : '';
+  prevBtn.disabled = idx <= 0;
+  nextBtn.disabled = (idx < 0 || idx >= cards.length - 1);
+}
+
+function nextActiveItem() {
+  // Keyboard shortcut-next → same as clicking ›  on Program Preview
+  _stepPreviewSlide(1);
+}
+
+function prevActiveItem() {
+  // Keyboard shortcut-prev → same as clicking ‹  on Program Preview
+  _stepPreviewSlide(-1);
+}
+
+// ── Arrow through entire service ──────────────────────────────────────────────
+// Skips section headers, handles all item types
+function nextQueueItem() {
+  const realIdxs = State.queue
+    .map((q, i) => q.type !== 'section' ? i : -1)
+    .filter(i => i >= 0);
+  if (!realIdxs.length) return;
+
+  const curPos  = realIdxs.indexOf(State.currentQueueIdx ?? -1);
+  const nextPos = curPos + 1;
+  if (nextPos >= realIdxs.length) { toast('⚠ End of schedule'); return; }
+
+  const nextIdx = realIdxs[nextPos];
+  presentQueueItem(State.queue[nextIdx], nextIdx);
+
+  // Update nav button styles
+}
+
+function prevQueueItem() {
+  const realIdxs = State.queue
+    .map((q, i) => q.type !== 'section' ? i : -1)
+    .filter(i => i >= 0);
+  if (!realIdxs.length) return;
+
+  const curPos  = realIdxs.indexOf(State.currentQueueIdx ?? -1);
+  const prevPos = curPos <= 0 ? 0 : curPos - 1;
+  if (curPos <= 0 && State.currentQueueIdx !== null) { toast('⚠ Already at start'); return; }
+
+  // If nothing is active yet, start at first item
+  const targetPos = curPos === -1 ? 0 : prevPos;
+  const prevIdx = realIdxs[targetPos];
+  presentQueueItem(State.queue[prevIdx], prevIdx);
+}
+
+// nav btn state handled in renderQueue
+
+// ─── SCHEDULE SAVE / LOAD ─────────────────────────────────────────────────────
+function updateScheduleNameBar() {
+  const bar = document.getElementById('scheduleNameBar');
+  if (!bar) return;
+  if (State.scheduleName) {
+    bar.textContent = `📋 ${State.scheduleName}`;
+    bar.style.display = '';
+  } else {
+    bar.style.display = 'none';
+  }
+}
+
+
+
+// ── Save (Ctrl+S) — save to existing name, or prompt Save As if new ───────────
+async function saveSchedule() {
+  if (!State.queue.filter(q => q.type !== 'section').length) {
+    toast('⚠ Schedule is empty'); return;
+  }
+  if (State.scheduleName) {
+    // Already has a name — overwrite silently
+    const result = await window.electronAPI?.saveSchedule({
+      name: State.scheduleName, items: State.queue
+    });
+    if (result?.success) {
+      toast(`💾 Saved: "${State.scheduleName}"`);
+      updateScheduleNameBar();
+      console.log('[Schedule] Saved to', result.path || State.scheduleName);
+    } else {
+      toast('⚠ Save failed — try Save As');
+    }
+  } else {
+    saveScheduleAs();
+  }
+}
+
+// ── Save As — native Save dialog ──────────────────────────────────────────────
+async function saveScheduleAs() {
+  if (!State.queue.filter(q => q.type !== 'section').length) {
+    toast('⚠ Schedule is empty'); return;
+  }
+  if (!window.electronAPI?.saveScheduleAs) {
+    // Browser fallback
+    const name = `Service ${new Date().toLocaleDateString()}`;
+    const json = JSON.stringify({ name, items: State.queue }, null, 2);
+    const a = Object.assign(document.createElement('a'), {
+      href: URL.createObjectURL(new Blob([json], { type:'application/json' })),
+      download: `${name}.json`
+    });
+    a.click();
+    toast(`💾 Exported: "${name}.json"`);
+    return;
+  }
+  const result = await window.electronAPI.saveScheduleAs({
+    items: State.queue,
+    currentName: State.scheduleName || `Service ${new Date().toLocaleDateString()}`
+  });
+  if (result?.canceled) return;
+  if (result?.success) {
+    State.scheduleName = result.name;
+    updateScheduleNameBar();
+    toast(`💾 Saved: "${result.name}"`);
+    console.log('[Schedule] Saved to', result.path || result.name);
+  } else {
+    toast('⚠ Save failed: ' + (result?.error || 'unknown error'));
+  }
+}
+
+// ── New Schedule ───────────────────────────────────────────────────────────────
+function newSchedule() {
+  // BUG-8 FIX: Electron blocks native confirm() in some builds (contextIsolation=true).
+  // Use a lightweight custom confirmation modal instead.
+  if (State.queue.length) {
+    _confirmModal(
+      'Start a new empty schedule? Unsaved changes will be lost.',
+      () => _doNewSchedule()
+    );
+  } else {
+    _doNewSchedule();
+  }
+}
+function _doNewSchedule() {
+  State.queue = [];
+  State.scheduleName = null;
+  State.currentQueueIdx = null;
+  renderQueue();
+  updateScheduleNameBar();
+  toast('📋 New schedule');
+}
+
+// Reusable lightweight confirm modal (avoids native confirm() which is blocked in Electron)
+function _confirmModal(message, onConfirm, onCancel) {
+  document.getElementById('_acConfirmModal')?.remove();
+  const overlay = document.createElement('div');
+  overlay.id = '_acConfirmModal';
+  overlay.style.cssText = 'position:fixed;inset:0;background:rgba(0,0,0,.6);z-index:1000;display:flex;align-items:center;justify-content:center';
+  const box = document.createElement('div');
+  box.style.cssText = 'background:var(--panel);border:1px solid var(--border-lit);border-radius:8px;padding:24px 22px;width:360px;box-shadow:0 8px 32px rgba(0,0,0,.7)';
+  const msg = document.createElement('div');
+  msg.style.cssText = 'font-size:13px;color:var(--text);line-height:1.55;margin-bottom:20px';
+  msg.textContent = message;
+  const btns = document.createElement('div');
+  btns.style.cssText = 'display:flex;gap:8px;justify-content:flex-end';
+  const cancelBtn = document.createElement('button');
+  cancelBtn.textContent = 'Cancel';
+  cancelBtn.style.cssText = 'padding:7px 18px;background:var(--card);border:1px solid var(--border-lit);border-radius:5px;color:var(--text);font-size:12px;cursor:pointer;font-family:inherit';
+  cancelBtn.onclick = () => { overlay.remove(); if (onCancel) onCancel(); };
+  const okBtn = document.createElement('button');
+  okBtn.textContent = 'Continue';
+  okBtn.style.cssText = 'padding:7px 18px;background:var(--live);border:none;border-radius:5px;color:#fff;font-size:12px;font-weight:700;cursor:pointer;font-family:inherit';
+  okBtn.onclick = () => { overlay.remove(); onConfirm(); };
+  btns.appendChild(cancelBtn);
+  btns.appendChild(okBtn);
+  box.appendChild(msg);
+  box.appendChild(btns);
+  overlay.appendChild(box);
+  document.body.appendChild(overlay);
+  overlay.addEventListener('click', e => { if (e.target === overlay) { overlay.remove(); if (onCancel) onCancel(); } });
+  okBtn.focus();
+}
+
+// ── Open Schedule — native Open dialog ────────────────────────────────────────
+async function openSchedule() {
+  if (!window.electronAPI?.openScheduleDialog) {
+    openLoadScheduleModal(); return; // fallback to in-app picker
+  }
+  const result = await window.electronAPI.openScheduleDialog();
+  if (result?.canceled) return;
+  if (result?.success) {
+    _applyLoadedSchedule(result.schedule);
+  } else {
+    toast('⚠ Could not open file: ' + (result?.error || 'unknown'));
+  }
+}
+
+// ── Open Schedule (in-app modal picker) ───────────────────────────────────────
+async function openLoadScheduleModal() {
+  if (!window.electronAPI) { toast('ℹ Schedule loading requires the desktop app'); return; }
+  const schedules = await window.electronAPI.loadSchedules();
+
+  document.getElementById('scheduleModal')?.remove();
+
+  const modal = document.createElement('div');
+  modal.id = 'scheduleModal';
+  modal.style.cssText = 'position:fixed;inset:0;background:rgba(0,0,0,.65);z-index:900;display:flex;align-items:center;justify-content:center';
+
+  const noSaved = !schedules.length;
+  const inner = document.createElement('div');
+  inner.style.cssText = 'background:var(--panel);border:1px solid var(--border-lit);border-radius:8px;width:420px;max-height:520px;display:flex;flex-direction:column;box-shadow:0 8px 32px rgba(0,0,0,.6)';
+
+  // Header
+  const header = document.createElement('div');
+  header.style.cssText = 'padding:14px 16px;border-bottom:1px solid var(--border);display:flex;align-items:center;justify-content:space-between;flex-shrink:0';
+  header.innerHTML = '<div style="font-size:13px;font-weight:600;color:var(--text)">📂 Open Schedule</div>';
+  const closeX = document.createElement('button');
+  closeX.textContent = '✕';
+  closeX.style.cssText = 'background:none;border:none;color:var(--text-dim);font-size:16px;cursor:pointer;padding:2px 6px';
+  closeX.onclick = () => modal.remove();
+  header.appendChild(closeX);
+  inner.appendChild(header);
+
+  // Body — BUG-7 FIX: use data-idx instead of inline JSON to avoid parse-break
+  // on schedule names that contain quotes, apostrophes or backslashes.
+  const body = document.createElement('div');
+  body.style.cssText = 'flex:1;overflow-y:auto;padding:8px';
+
+  if (noSaved) {
+    body.innerHTML = '<div style="padding:32px;text-align:center;color:var(--text-dim);font-size:12px">No saved schedules yet.<br>Build a schedule and press <strong>Ctrl+S</strong> to save.</div>';
+  } else {
+    schedules.forEach((s, idx) => {
+      const row = document.createElement('div');
+      row.className = '_sched-row';
+      row.dataset.idx = idx;
+      row.style.cssText = 'padding:10px 12px;border-radius:6px;margin-bottom:4px;cursor:pointer;border:1px solid var(--border);transition:background .12s;display:flex;align-items:center;gap:10px';
+
+      const info = document.createElement('div');
+      info.style.cssText = 'flex:1;min-width:0';
+      const itemCount = (s.items || []).filter(i => i.type !== 'section').length;
+      const dateStr   = s.savedAt ? new Date(s.savedAt).toLocaleDateString('en-US', { month:'short', day:'numeric', year:'numeric' }) : '';
+      info.innerHTML  = `<div style="font-size:12px;font-weight:600;color:var(--text);overflow:hidden;text-overflow:ellipsis;white-space:nowrap">${escapeHtml(s.name)}</div>
+        <div style="font-size:10px;color:var(--text-dim);margin-top:2px">${itemCount} items${dateStr ? ' · ' + dateStr : ''}</div>`;
+
+      const del = document.createElement('button');
+      del.textContent = '🗑';
+      del.title = 'Delete this schedule';
+      del.style.cssText = 'background:none;border:none;color:var(--text-dim);cursor:pointer;font-size:13px;padding:4px 6px;border-radius:4px;flex-shrink:0';
+      del.onmouseenter = () => { del.style.color = 'var(--live)'; };
+      del.onmouseleave = () => { del.style.color = 'var(--text-dim)'; };
+      del.onclick = (e) => { e.stopPropagation(); deleteScheduleFile(s.file); };
+
+      row.onmouseenter = () => { row.style.background = 'var(--card)'; };
+      row.onmouseleave = () => { row.style.background = ''; };
+      row.onclick = () => { _scheduleModalSelectIdx(schedules, idx); };
+
+      row.appendChild(info);
+      row.appendChild(del);
+      body.appendChild(row);
+    });
+  }
+  inner.appendChild(body);
+
+  // Footer
+  const foot = document.createElement('div');
+  foot.style.cssText = 'padding:10px 14px;border-top:1px solid var(--border);display:flex;gap:8px;justify-content:flex-end;flex-shrink:0';
+  const browseBtn = document.createElement('button');
+  browseBtn.textContent = '📂 Browse Files…';
+  browseBtn.style.cssText = 'padding:6px 14px;background:rgba(201,168,76,.15);border:1px solid var(--gold-dim);border-radius:5px;color:var(--gold);font-size:11px;cursor:pointer;font-family:inherit';
+  browseBtn.onclick = () => { openSchedule(); modal.remove(); };
+  const cancelBtn = document.createElement('button');
+  cancelBtn.textContent = 'Close';
+  cancelBtn.style.cssText = 'padding:6px 14px;background:var(--card);border:1px solid var(--border-lit);border-radius:5px;color:var(--text);font-size:11px;cursor:pointer;font-family:inherit';
+  cancelBtn.onclick = () => modal.remove();
+  foot.appendChild(browseBtn);
+  foot.appendChild(cancelBtn);
+  inner.appendChild(foot);
+
+  modal.appendChild(inner);
+  document.body.appendChild(modal);
+  modal.addEventListener('click', e => { if (e.target === modal) modal.remove(); });
+}
+
+function _scheduleModalSelectIdx(schedules, idx) {
+  document.getElementById('scheduleModal')?.remove();
+  const s = schedules[idx];
+  if (!s) return;
+  loadScheduleObj(s);
+}
+
+function loadScheduleObj(scheduleObj) {
+  document.getElementById('scheduleModal')?.remove();
+  if (!scheduleObj?.items?.length) { toast('⚠ Empty schedule'); return; }
+  if (State.queue.length > 0) {
+    _confirmModal(
+      `Replace current schedule with "${scheduleObj.name}"?`,
+      () => _applyLoadedSchedule(scheduleObj)
+    );
+    return;
+  }
+  _applyLoadedSchedule(scheduleObj);
+}
+
+// Keep old name for backward compat
+function loadSchedule(s) { loadScheduleObj(s); }
+
+function _applyLoadedSchedule(scheduleObj) {
+  State.queue = scheduleObj.items || [];
+  State.scheduleName = scheduleObj.name || null;
+  State.currentQueueIdx = null;
+  renderQueue();
+  updateScheduleNameBar();
+  const count = State.queue.filter(q=>q.type!=='section').length;
+  toast(`📂 Loaded: "${scheduleObj.name}" — ${count} items`);
+}
+
+async function deleteScheduleFile(filename) {
+  // BUG-10 FIX: use _confirmModal (native confirm() blocked in Electron).
+  // Also await the delete before reopening the modal so deleted files don't
+  // still appear in the refreshed list.
+  _confirmModal('Delete this saved schedule? This cannot be undone.', async () => {
+    if (window.electronAPI) await window.electronAPI.deleteSchedule(filename);
+    openLoadScheduleModal();
+  });
+}
+
+// ── Export / Import (file system via dialog) ──────────────────────────────────
+async function exportSchedule() { saveScheduleAs(); }  // same action
+
+async function importSchedule() {
+  if (!window.electronAPI?.openScheduleDialog) return;
+  const result = await window.electronAPI.openScheduleDialog();
+  if (result?.canceled) return;
+  if (result?.success) _applyLoadedSchedule(result.schedule);
+}
+
+// ── Wire File menu events from main process ───────────────────────────────────
+function _wireMenuEvents() {
+  if (!window.electronAPI) return;
+  window.electronAPI.on('menu-schedule-new',       () => newSchedule());
+  window.electronAPI.on('menu-schedule-save',      () => saveSchedule());
+  window.electronAPI.on('menu-schedule-save-as',   () => saveScheduleAs());
+  window.electronAPI.on('menu-schedule-open',      () => openLoadScheduleModal());
+  window.electronAPI.on('menu-schedule-export',    () => exportSchedule());
+  window.electronAPI.on('menu-schedule-import',    () => importSchedule());
+  window.electronAPI.on('menu-schedule-load-file', async (file) => {
+    const result = await window.electronAPI.loadScheduleFile(file);
+    if (result?.success) _applyLoadedSchedule(result.schedule);
+    else toast('⚠ Could not load: ' + (result?.error || file));
+  });
+}
+
+
+async function _checkPendingScheduleLaunch(retries = 8) {
+  if (!window.electronAPI?.consumePendingScheduleOpen || !window.electronAPI?.loadScheduleFile) return;
+  // BUG-6 FIX: if the operator already manually loaded a schedule while we
+  // were retrying, abort — never clobber a manually opened schedule.
+  if (State.scheduleName || State.queue.length > 0) return;
+  try {
+    const file = await window.electronAPI.consumePendingScheduleOpen();
+    if (!file) {
+      if (retries > 0) setTimeout(() => _checkPendingScheduleLaunch(retries - 1), 250);
+      return;
+    }
+    const result = await window.electronAPI.loadScheduleFile(file);
+    if (result?.success) {
+      _applyLoadedSchedule(result.schedule);
+      toast(`📂 Loaded schedule: ${result.schedule?.name || ''}`.trim());
+    } else {
+      toast('⚠ Could not load startup schedule: ' + (result?.error || file));
+    }
+  } catch (_) {
+    if (retries > 0) setTimeout(() => _checkPendingScheduleLaunch(retries - 1), 250);
+  }
+}
+
+function moveQueueItemUp(i) {
+  if (i === 0) return;
+  [State.queue[i-1], State.queue[i]] = [State.queue[i], State.queue[i-1]];
+  renderQueue();
+}
+
+// nextQueueItem/prevQueueItem defined above
+
+// ─── SEARCH ───────────────────────────────────────────────────────────────────
+
+// Navigate Bible Search panel to a specific book/chapter/verse.
+// Called when presenting from AI Detections so operator sees the full chapter context.
+function navigateBibleSearch(book, chapter, verse) {
+  if (!book || !chapter) return;
+
+  // Switch to Book Search tab if not already there
+  if (State.currentTab !== 'book') switchTab('book');
+
+  // Update state
+  State.currentBook    = book;
+  State.currentChapter = chapter;
+
+  // Update the chapter nav title and search input
+  const navTitle = document.getElementById('chapterNavTitle');
+  const searchInput = document.getElementById('searchInput');
+  if (navTitle) navTitle.textContent = `${book} ${chapter}`;
+  if (searchInput) searchInput.value = `${book} ${chapter}`;
+
+  // Render the chapter
+  renderSearchResults();
+
+  // Highlight and scroll to the specific verse after render
+  if (verse) {
+    setTimeout(() => highlightVerseRow(verse), 60);
+  }
+}
+function handleSearchInput(val) {
+  if (State.currentTab !== 'book') return;
+  val = val.trim();
+  const chapterNav = document.getElementById('chapterNav');
+  if (chapterNav) chapterNav.style.display = '';
+  if (!val) return;
+
+  // ── Try full reference  e.g. "John 3:16" or "John 3 16" ──────────────────
+  const fullRef = BibleDB.parseReference(val);
+  if (fullRef) {
+    State.currentBook    = fullRef.book;
+    State.currentChapter = fullRef.chapter;
+    document.getElementById('chapterNavTitle').textContent =
+      `${State.currentBook} ${State.currentChapter}`;
+    renderSearchResults();
+    // Highlight and scroll to specific verse after render
+    setTimeout(() => highlightVerseRow(fullRef.verse), 80);
+    return;
+  }
+
+  // ── Try "Book Chapter"  e.g. "John 3" or "Romans 8" ──────────────────────
+  const bookChapter = val.match(/^((?:\d\s)?[a-zA-Z]+(?:\s[a-zA-Z]+)?)\s+(\d+)$/i);
+  if (bookChapter) {
+    const book = BibleDB.normalizeBook(bookChapter[1]);
+    if (book) {
+      State.currentBook    = book;
+      State.currentChapter = parseInt(bookChapter[2]);
+      document.getElementById('chapterNavTitle').textContent =
+        `${State.currentBook} ${State.currentChapter}`;
+      renderSearchResults();
+      return;
+    }
+  }
+
+  // ── Try book name only  e.g. "John" or "Romans" ───────────────────────────
+  const book = BibleDB.normalizeBook(val);
+  if (book && BibleDB.getChapters(book).length > 0) {
+    State.currentBook    = book;
+    State.currentChapter = BibleDB.getChapters(book)[0];
+    document.getElementById('chapterNavTitle').textContent =
+      `${State.currentBook} ${State.currentChapter}`;
+    renderSearchResults();
+  }
+}
+
+function handleSearchEnter(val) {
+  const trimmed = val.trim();
+  if (!trimmed) return;
+  // Auto-detect: if it looks like a Bible reference, do direct lookup; otherwise AI context search
+  const looksLikeRef = /^[1-3]?\s*[a-z]/i.test(trimmed) &&
+    window.BibleDB?.parseReference?.(trimmed)?.book;
+  if (looksLikeRef || State.currentTab !== 'context') {
+    handleSearchInput(trimmed);
+  } else {
+    runContextSearch(trimmed);
+  }
+}
+
+// Auto-routing search: reference → Bible lookup, free text → AI context search
+function smartSearch(val, options = {}) {
+  const trimmed = String(val || '').trim();
+  if (!trimmed) return false;
+  const sendLive = !!options.sendLive;
+  const ref = window.BibleDB?.parseReference?.(trimmed);
+
+  if (ref?.book) {
+    State.currentTab = 'book';
+    State.currentBook = ref.book;
+    State.currentChapter = ref.chapter;
+    State.previewViewMode = 'list';
+    State.searchQuery = trimmed;
+    try { renderSearchResults(); } catch (_) {}
+    const verse = ref.verse || 1;
+    const fullRef = `${ref.book} ${ref.chapter}:${verse}`;
+    presentVerse(ref.book, ref.chapter, verse, fullRef);
+    try { highlightVerseRow(verse); } catch (_) {}
+    if (sendLive) {
+      State.isLive = true;
+      State.liveContentType = 'scripture';
+      sendPreviewToLive();
+    } else if (State.isLive) {
+      sendPreviewToLive();
+    }
+    return true;
+  }
+
+  // Topic/context search path
+  const chapterNav = document.getElementById('chapterNav');
+  if (chapterNav) chapterNav.style.display = 'none';
+  runContextSearch(trimmed);
+  return true;
+}
+
+function switchTab(tab) {
+  State.currentTab = tab;
+  const isSong  = tab === 'song';
+  const isMedia = tab === 'media';
+  const isPres  = tab === 'pres';
+  const isTheme = tab === 'theme';
+
+  document.getElementById('bookTab').classList.toggle('active', tab === 'book' || tab === 'context');
+  document.getElementById('songLibTab')?.classList.toggle('active', isSong);
+  document.getElementById('mediaLibTab')?.classList.toggle('active', isMedia);
+  document.getElementById('presLibTab')?.classList.toggle('active', isPres);
+  document.getElementById('themeLibTab')?.classList.toggle('active', isTheme);
+
+  const bibleContent = document.getElementById('bibleSearchContent');
+  const songContent  = document.getElementById('songLibContent');
+  const mediaContent = document.getElementById('mediaLibContent');
+  const presContent  = document.getElementById('presLibContent');
+  const themeContent = document.getElementById('themeLibContent');
+  const isBible = !isSong && !isMedia && !isPres && !isTheme;
+  if (bibleContent) bibleContent.style.display = isBible  ? '' : 'none';
+  if (songContent)  songContent.style.display  = isSong   ? 'flex' : 'none';
+  if (mediaContent) mediaContent.style.display = isMedia  ? 'flex' : 'none';
+  if (presContent)  presContent.style.display  = isPres   ? 'flex' : 'none';
+  if (themeContent) themeContent.style.display = isTheme  ? 'flex' : 'none';
+
+  // Always hide media preview + controls when leaving media tab
+  if (!isMedia) {
+    const mediaPreviewArea    = document.getElementById('mediaPreviewArea');
+    const mediaPreviewControls = document.getElementById('mediaPreviewControls');
+    if (mediaPreviewArea)     mediaPreviewArea.style.display    = 'none';
+    if (mediaPreviewControls) mediaPreviewControls.style.display = 'none';
+    const previewVideo = document.querySelector('#mediaPreviewCanvas video');
+    if (previewVideo) { previewVideo.pause(); previewVideo.src = ''; }
+  }
+  // Restore default panel proportions when leaving pres tab
+  if (!isPres) {
+    const previewPanel = document.getElementById('previewPanel');
+    const searchPanel  = document.getElementById('searchPanel');
+    if (previewPanel) previewPanel.style.flex = '';
+    if (searchPanel)  searchPanel.style.flex  = '';
+  }
+
+  // ── Clear Program Preview on every tab switch ───────────────────────────────
+  _clearPreviewPanel(tab);
+
+  if (isBible) {
+    document.getElementById('chapterNav').style.display = tab === 'book' ? 'flex' : 'none';
+    const input = document.getElementById('searchInput');
+    input.placeholder = tab === 'book'
+      ? 'e.g. Ge 1 · Gen 1:1 · Genesis 1:1'
+      : 'Search by topic, phrase, or theme…';
+    input.value = '';
+    if (tab === 'book') renderSearchResults();
+    else document.getElementById('searchResults').innerHTML =
+      `<div class="empty-state"><span class="empty-icon">🔍</span>Type a topic or phrase and press Enter.<br>e.g. "God's love", "strength", "salvation"</div>`;
+    refreshThemeSwatches();
+  } else if (isSong) {
+    loadSongs();
+    refreshThemeSwatches();
+  } else if (isMedia) {
+    loadMedia();
+  } else if (isPres) {
+    loadPresentations();
+    const previewPanel = document.getElementById('previewPanel');
+    const searchPanel  = document.getElementById('searchPanel');
+    if (previewPanel) previewPanel.style.flex = '3';
+    if (searchPanel)  searchPanel.style.flex  = '1';
+    if (State.currentPresId && State.currentPresSlides.length) {
+      const pres = State.presentations.find(p => String(p.id) === String(State.currentPresId));
+      if (pres) _showPresPreviewArea(pres);
+    }
+  } else if (isTheme) {
+    loadThemeGrid();
+  }
+}
+
+// Clear all Program Preview areas and reset state
+function _clearPreviewPanel(tab) {
+  // Stop any playing media
+  const canvas = document.getElementById('mediaPreviewCanvas');
+  if (canvas) {
+    canvas.querySelectorAll('video,audio').forEach(m => { m.pause(); m.src = ''; });
+  }
+  // Hide all areas
+  document.getElementById('versePreviewArea').style.display  = 'none';
+  document.getElementById('bibleSlideArea').style.display    = 'none';
+  document.getElementById('songPreviewArea').style.display   = 'none';
+  document.getElementById('mediaPreviewArea').style.display  = 'none';
+  document.getElementById('mediaPreviewControls').style.display = 'none';
+  const presPA = document.getElementById('presPreviewArea');
+  if (presPA) presPA.style.display = 'none';
+  // Reset verse canvas flex
+  const vpa = document.getElementById('versePreviewArea');
+  if (vpa) { vpa.style.flex = '1'; vpa.style.minHeight = '0'; }
+  // For Bible tab in list mode — show empty verse canvas ready for selection
+  if (tab === 'book' && State.previewViewMode === 'list') {
+    if (vpa) vpa.style.display = 'flex';
+  }
+  // For theme tab — show a theme preview panel
+  if (tab === 'theme') {
+    if (vpa) vpa.style.display = 'flex';
+    const previewEmpty   = document.getElementById('previewEmpty');
+    const previewDisplay = document.getElementById('previewDisplay');
+    const previewCanvas  = document.getElementById('previewCanvas');
+    // FIX: Reset verse canvas state so it's a clean slate for the theme preview
+    if (previewCanvas) {
+      previewCanvas.removeAttribute('data-theme');
+      previewCanvas.style.background = '';
+      previewCanvas.style.backgroundImage = '';
+    }
+    if (previewEmpty)   previewEmpty.style.display = 'none';
+    if (previewDisplay) {
+      previewDisplay.innerHTML = '';  // clear old verse HTML before rendering theme
+      previewDisplay.style.display = 'flex';
+      _renderThemePreview(previewDisplay);
+    }
+  }
+  // Update panel title
+  const pt = document.getElementById('previewPanelTitle');
+  if (pt) pt.textContent = tab === 'theme' ? '🎨 Theme Preview' : '👁 Program Preview';
+}
+
+// ─── SONGS ENGINE ─────────────────────────────────────────────────────────────
+// Bottom panel = song titles list only
+// Program Preview = song slides when song selected
+// Click slide = preview on Live Display + projection
+
+async function loadSongs() {
+  try {
+    const s = window.electronAPI ? await window.electronAPI.getSongs() : [];
+    State.songs = s || [];
+  } catch(e) { State.songs = []; }
+  renderSongList();
+}
+
+// ── Song list (bottom panel) ──────────────────────────────────────────────────
+function renderSongList(filter = '') {
+  const body  = document.getElementById('songListBody');
+  if (!body) return;
+  const empty = document.getElementById('songListEmpty');
+
+  const list = (State.songs || []).filter(s =>
+    !filter ||
+    (s.title || '').toLowerCase().includes(filter.toLowerCase()) ||
+    (s.author || '').toLowerCase().includes(filter.toLowerCase())
+  );
+
+  if (!list.length) {
+    body.innerHTML = '';
+    if (empty) {
+      empty.style.display = '';
+      empty.innerHTML = filter
+        ? `<span class="empty-icon">🔍</span>No songs match "<strong>${escapeHtml(filter)}</strong>"`
+        : `<span class="empty-icon">🎵</span>No songs yet.<br>Click <strong>+ New</strong> or open<br><strong>🎵 Songs</strong> in the toolbar.`;
+    }
+    return;
+  }
+  if (empty) empty.style.display = 'none';
+
+  body.innerHTML = list.map(s => {
+    const isActive = String(s.id) === String(State.currentSongId);
+    const slides   = s.sections?.length || 0;
+    return `<div class="song-list-item${isActive ? ' active' : ''}" data-songid="${s.id}">
+      <div class="song-item-main">
+        <div class="song-item-title">${escapeHtml(s.title || 'Untitled')}</div>
+        <div class="song-item-meta">${escapeHtml(s.author || '')}${s.author ? ' · ' : ''}${slides} slide${slides !== 1 ? 's' : ''}</div>
+      </div>
+      <div class="song-item-actions">
+        <button class="song-item-btn" data-action="schedule" title="Add all slides to Schedule">+📋</button>
+        <button class="song-item-btn" data-action="edit" title="Edit song">✏</button>
+      </div>
+    </div>`;
+  }).join('');
+}
+
+// Single delegated click handler on songListBody — defined once, handles all items
+function _songListClickHandler(e) {
+  const item = e.target.closest('.song-list-item');
+  if (!item) return;
+  const rawId = item.dataset.songid;
+  const song  = (State.songs || []).find(s => String(s.id) === rawId);
+  if (!song) return;
+  const action = e.target.closest('[data-action]')?.dataset.action;
+  if (action === 'schedule') { addSongToQueue(song.id); return; }
+  if (action === 'edit')     { if (window.electronAPI) window.electronAPI.openSongManager({ songId: song.id }); return; }
+  selectSong(song.id);
+}
+
+// ── Song selection — loads slides into Program Preview ────────────────────────
+function selectSong(id) {
+  State.currentSongId = id;
+  State.currentSongSlideIdx = null;
+
+  // Find song — string compare to handle large timestamp IDs safely
+  const song = (State.songs || []).find(s => String(s.id) === String(id));
+  if (!song) { console.warn('[Songs] selectSong: not found', id); return; }
+
+  // Update active highlight in list without full re-render
+  document.querySelectorAll('#songListBody .song-list-item').forEach(el => {
+    el.classList.toggle('active', el.dataset.songid === String(id));
+  });
+
+  // Update Program Preview song info bar
+  document.getElementById('songPreviewTitle').textContent = song.title || 'Untitled';
+  document.getElementById('songPreviewMeta').textContent  =
+    (song.author ? song.author + ' · ' : '') + (song.sections?.length || 0) + ' slides';
+
+  // Switch Program Preview: hide verse canvas, show song slides
+  document.getElementById('versePreviewArea').style.display = 'none';
+  document.getElementById('songPreviewArea').style.display  = 'flex';
+
+  // Update panel title
+  const pt = document.getElementById('previewPanelTitle');
+  if (pt) pt.textContent = '🎵 Song Slides';
+
+  renderSongSlides();
+}
+
+function backToVersePreview() {
+  State.currentSongId = null;
+  State.currentSongSlideIdx = null;
+  State.currentMediaId = null;
+  document.getElementById('songPreviewArea').style.display  = 'none';
+  document.getElementById('mediaPreviewArea').style.display = 'none';
+  document.getElementById('bibleSlideArea').style.display   = 'none';
+  // Restore verse canvas to full height (may have been shrunk by Bible slide mode)
+  const vpa = document.getElementById('versePreviewArea');
+  if (vpa) { vpa.style.display = 'flex'; vpa.style.flex = '1'; vpa.style.minHeight = '0'; }
+  const pt = document.getElementById('previewPanelTitle');
+  if (pt) pt.textContent = '👁 Program Preview';
+  renderSongList(document.getElementById('songSearchInput')?.value || '');
+}
+
+// Keep backward compat alias
+function backToSongList() { backToVersePreview(); }
+
+function openSongManager() {
+  if (window.electronAPI) window.electronAPI.openSongManager();
+  else toast('ℹ Song Manager requires the desktop app');
+}
+
+// ── Song slides (Program Preview area) ───────────────────────────────────────
+function renderSongSlides() {
+  const body = document.getElementById('songSlidesList');
+  if (!body) return;
+
+  const song = (State.songs || []).find(s => String(s.id) === String(State.currentSongId));
+  if (!song || !song.sections?.length) {
+    body.innerHTML = `<div class="empty-state" style="font-size:11px">
+      No slides yet.<br>Click <strong>✏ Edit</strong> to add lyrics.
+    </div>`;
+    return;
+  }
+
+  // ── Slide card view (ProPresenter style) ─────────────────────────────────
+  if (State.previewViewMode === 'slides') {
+    renderSongSlideCards(song, body);
+    return;
+  }
+
+  // ── List view (default) ───────────────────────────────────────────────────
+  body.innerHTML = song.sections.map((sec, i) => {
+    const isActive   = i === State.currentSongSlideIdx;
+    const lines      = (sec.lines || []).filter(l => l.trim());
+    const lyricsHtml = lines.map(l => escapeHtml(l)).join('<br>');
+    return `<div class="song-slide-row${isActive ? ' active' : ''}" data-idx="${i}"
+        title="Click → Live Display · Double-click → Projection">
+      <div class="song-slide-num">${i + 1}</div>
+      <div class="song-slide-content">
+        <div class="song-slide-tag">${escapeHtml(sec.label || `Slide ${i + 1}`)}</div>
+        <div class="song-slide-lyrics">${lyricsHtml || '<em style="color:var(--text-dim);font-size:10px">(empty)</em>'}</div>
+      </div>
+      <div class="song-slide-actions">
+        <button class="slide-action-btn live" data-action="live" title="Send Live">▶</button>
+        <button class="slide-action-btn sched" data-action="sched" title="Add to Schedule">+📋</button>
+      </div>
+    </div>`;
+  }).join('');
+}
+
+// Delegated handler for song slides — wired once in init()
+function _songSlideClickHandler(e) {
+  const row = e.target.closest('.song-slide-row');
+  if (!row) return;
+  const idx    = parseInt(row.dataset.idx, 10);
+  const action = e.target.closest('[data-action]')?.dataset.action;
+  if (action === 'live')  { presentSongSlide(idx); return; }
+  if (action === 'sched') {
+    const song = (State.songs || []).find(s => String(s.id) === String(State.currentSongId));
+    if (song) addSongToQueue(song.id, idx);
+    return;
+  }
+  // Plain row click
+  if (e.type === 'dblclick') presentSongSlide(idx);
+  else previewSongSlide(idx);
+}
+
+// ── Preview slide (shows in Live Display canvas + projection if Go Live) ──────
+async function previewSongSlide(idx) {
+  State.currentSongSlideIdx = idx;
+  // Update active class on list rows (list mode)
+  document.querySelectorAll('#songSlidesList .song-slide-row').forEach(el => {
+    el.classList.toggle('active', parseInt(el.dataset.idx, 10) === idx);
+  });
+  // Update active class on slide cards (card mode)
+  document.querySelectorAll('#songSlidesList .slide-card').forEach((el, i) => {
+    el.classList.toggle('active', i === idx);
+  });
+
+  const song = (State.songs || []).find(s => String(s.id) === String(State.currentSongId));
+  if (!song?.sections?.[idx]) return;
+  const lines = (song.sections[idx].lines || []).filter(l => l.trim());
+
+  renderSongLiveDisplay(song, song.sections[idx], lines, getActiveSongThemeData(), 'preview');
+
+  if (State.isLive) await sendSongToProjection(song, idx);
+  else if (window.electronAPI?.clearProjection) window.electronAPI.clearProjection();
+}
+
+async function presentSongSlide(idx) {
+  State.currentSongSlideIdx = idx;
+  State.liveVerse = null;
+  // Update list rows
+  document.querySelectorAll('#songSlidesList .song-slide-row').forEach(el => {
+    el.classList.toggle('active', parseInt(el.dataset.idx, 10) === idx);
+  });
+  // Update slide cards
+  document.querySelectorAll('#songSlidesList .slide-card').forEach((el, i) => {
+    el.classList.toggle('active', i === idx);
+  });
+
+  const song = (State.songs || []).find(s => String(s.id) === String(State.currentSongId));
+  if (!song?.sections?.[idx]) return;
+  const lines = (song.sections[idx].lines || []).filter(l => l.trim());
+  const sec   = song.sections[idx];
+  const themeData = getActiveSongThemeData();
+
+  renderSongLiveDisplay(song, sec, lines, themeData, 'present');
+  State.liveContentType = 'song';
+
+  if (State.isLive) {
+    await sendSongToProjection(song, idx);
+    toast(`🎵 ${song.title} — ${sec.label || 'Slide ' + (idx + 1)}`);
+  } else {
+    if (window.electronAPI?.clearProjection) window.electronAPI.clearProjection();
+    toast(`🎵 Preview only — ${song.title} — ${sec.label || 'Slide ' + (idx + 1)}`);
+  }
+}
+
+async function sendSongToProjection(song, idx) {
+  const sec   = song.sections[idx];
+  const lines = (sec.lines || []).filter(l => l.trim());
+  const themeData = getActiveSongThemeData();
+  if (window.electronAPI) {
+    await window.electronAPI.projectSong({
+      title:             song.title,
+      author:            song.author || '',
+      sectionLabel:      sec.label || '',
+      lines,
+      themeData,
+      theme:             State.currentSongTheme || 'song_sanctuary',
+      songVerticalAlign: State.settings?.songVerticalAlign || 'center',
+      showSongMetadata: State.settings?.showSongMetadata === true,
+      songTextTransform: _getSongTransform(themeData, sec),
+      overlayOptions: getOverlayTextPrefs('song'),
+    });
+  }
+}
+
+// Reload after Song Manager saves — small delay ensures file write completes
+async function reloadSongs() {
+  await new Promise(r => setTimeout(r, 150)); // wait for fs.writeFileSync to complete
+  try {
+    const s = window.electronAPI ? await window.electronAPI.getSongs() : [];
+    State.songs = s || [];
+  } catch(e) { State.songs = []; }
+  renderSongList(document.getElementById('songSearchInput')?.value || '');
+  if (State.currentSongId) {
+    const song = State.songs.find(s => String(s.id) === String(State.currentSongId));
+    if (song) {
+      document.getElementById('songPreviewTitle').textContent = song.title || 'Untitled';
+      document.getElementById('songPreviewMeta').textContent  =
+        (song.author ? song.author + ' · ' : '') + (song.sections?.length || 0) + ' slides';
+      renderSongSlides();
+    } else {
+      backToVersePreview();
+    }
+  }
+}
+
+// ─── TIMER & CAPTION CONTROLS ─────────────────────────────────────────────────
+function toggleTimerPopup() {
+  const p = document.getElementById('timerPopup');
+  if (p) p.style.display = p.style.display === 'none' ? 'flex' : 'none';
+}
+
+function toggleCaptionPopup() {
+  const p = document.getElementById('captionPopup');
+  if (p) p.style.display = p.style.display === 'none' ? 'flex' : 'none';
+}
+
+async function startProjectionTimer() {
+  const mode    = document.getElementById('timerMode')?.value || 'countdown';
+  const minutes = parseInt(document.getElementById('timerMinutes')?.value || '5');
+  const label   = document.getElementById('timerLabelInput')?.value || '';
+  if (window.electronAPI) {
+    await window.electronAPI.showTimer({ mode, seconds: minutes * 60, label });
+  }
+  toast(`⏱ Timer started: ${minutes}min ${mode}`);
+}
+
+async function stopProjectionTimer() {
+  if (window.electronAPI) await window.electronAPI.stopTimer();
+  toast('⏱ Timer stopped');
+}
+
+async function sendCaption() {
+  const text = document.getElementById('captionInput')?.value?.trim() || '';
+  if (window.electronAPI) await window.electronAPI.showCaption({ text });
+  toast(text ? `💬 Caption: "${text.slice(0,30)}"` : '💬 Caption cleared');
+}
+
+async function clearCaption() {
+  if (document.getElementById('captionInput')) document.getElementById('captionInput').value = '';
+  if (window.electronAPI) await window.electronAPI.showCaption({ text: '' });
+  toast('💬 Caption cleared');
+}
+
+// ─── MEDIA ENGINE ─────────────────────────────────────────────────────────────
+// Media items: { id, name, path, type:'image'|'video', ext, size, duration, loop, mute }
+
+// Convert absolute file path → media:// URL (works from localhost renderer)
+function toMediaUrl(filePath) {
+  if (!filePath) return '';
+  // Normalize backslashes on Windows
+  const normalized = filePath.replace(/\\/g, '/');
+  return `media:///${normalized.startsWith('/') ? normalized.slice(1) : normalized}`;
+}
+// List layout with sidebar categories — inspired by EasyWorship
+
+let mediaCategory = 'all'; // 'all' | 'video' | 'audio' | 'image'
+
+// Formats supported — WMV/AVI via Electron's Chromium
+const VIDEO_EXTS  = new Set(['mp4','webm','mov','mkv','avi','wmv','m4v','mpg','mpeg','3gp','flv']);
+const AUDIO_EXTS  = new Set(['mp3','wav','ogg','flac','aac','m4a','wma','opus','aiff']);
+const IMAGE_EXTS  = new Set(['jpg','jpeg','png','gif','webp','bmp','svg','tiff','tif']);
+
+function getMediaType(filename) {
+  const ext = (filename.split('.').pop() || '').toLowerCase();
+  if (VIDEO_EXTS.has(ext)) return 'video';
+  if (AUDIO_EXTS.has(ext)) return 'audio';
+  if (IMAGE_EXTS.has(ext)) return 'image';
+  return null;
+}
+
+function formatSize(bytes) {
+  if (!bytes) return '';
+  if (bytes < 1024*1024) return (bytes/1024).toFixed(0) + ' KB';
+  return (bytes/(1024*1024)).toFixed(1) + ' MB';
+}
+
+function setMediaCategory(cat) {
+  mediaCategory = cat;
+  document.querySelectorAll('.media-cat').forEach(el => {
+    el.classList.toggle('active', el.dataset.cat === cat);
+  });
+  renderMediaList(document.getElementById('mediaSearchInput')?.value || '');
+}
+
+async function loadMedia() {
+  try {
+    const items = window.electronAPI ? await window.electronAPI.getMedia() : [];
+    // Ensure mute defaults to true for any legacy items
+    State.media = (items || []).map(m => ({
+      ...m,
+      mute: m.mute === undefined ? false : m.mute,
+      volume: Number.isFinite(Number(m.volume)) ? (Number(m.volume) > 2 ? Number(m.volume) / 100 : Number(m.volume)) : 1,
+    }));
+  } catch(e) { State.media = []; }
+  renderMediaList();
+}
+
+function renderMediaList(filter = '') {
+  const list  = document.getElementById('mediaList');
+  const empty = document.getElementById('mediaEmpty');
+  if (!list) return;
+
+  let items = (State.media || []).filter(m => {
+    const matchCat = mediaCategory === 'all' || m.type === mediaCategory;
+    const matchQ   = !filter || m.name?.toLowerCase().includes(filter.toLowerCase()) || m.title?.toLowerCase().includes(filter.toLowerCase());
+    return matchCat && matchQ;
+  });
+
+  list.querySelectorAll('.media-row').forEach(e => e.remove());
+
+  if (!items.length) {
+    if (empty) {
+      empty.style.display = '';
+      empty.innerHTML = filter
+        ? `<span class="empty-icon">🔍</span>No results for "<strong>${escapeHtml(filter)}</strong>"`
+        : `<span class="empty-icon">🖼</span>No ${mediaCategory === 'all' ? '' : mediaCategory + ' '}media yet.<br>Click <strong>+ Import</strong> to add files.`;
+    }
+    return;
+  }
+  if (empty) empty.style.display = 'none';
+
+  const chunkSize = mediaCategory === 'all' ? 40 : 120;
+  let idx = 0;
+
+  const buildRow = (item) => {
+    const isVideo  = item.type === 'video';
+    const isActive = String(item.id) === String(State.currentMediaId);
+    const row      = document.createElement('div');
+    row.className  = 'media-row' + (isActive ? ' active' : '');
+    row.dataset.mediaid = String(item.id);
+
+    const useStaticVideoThumb = isVideo && mediaCategory === 'all';
+    const thumbHtml = isVideo
+      ? (useStaticVideoThumb
+          ? `<div style="width:100%;height:100%;display:flex;align-items:center;justify-content:center;background:linear-gradient(135deg,#101522,#05070d);color:#d6c08a;font-size:18px">🎬</div>
+             <div class="media-row-thumb-play"></div>
+             ${item.duration ? `<span class="media-dur">${item.duration}</span>` : ''}`
+          : `<video src="${toMediaUrl(item.path)}" preload="metadata" muted style="pointer-events:none"
+               onerror="this.style.display='none';this.nextElementSibling.style.display='flex'"></video>
+             <div class="media-row-thumb-play"></div>
+             ${item.duration ? `<span class="media-dur">${item.duration}</span>` : ''}`)
+      : `<img src="${toMediaUrl(item.path)}" loading="lazy" draggable="false"
+           onerror="this.style.display='none'">`;
+
+    row.innerHTML = `
+      <div class="media-row-thumb">${thumbHtml}</div>
+      <div class="media-row-info">
+        <div class="media-row-title">${escapeHtml(item.title || item.name)}</div>
+        <div class="media-row-meta">${escapeHtml(item.ext?.toUpperCase() || '')}${item.size ? ' · ' + formatSize(item.size) : ''}</div>
+      </div>
+      <div class="media-row-type">${item.type === 'video' ? '🎬 Video' : item.type === 'audio' ? '🎵 Audio' : '🖼 Image'}</div>
+      <div class="media-row-actions">
+        <button class="media-row-btn live" data-action="live" title="Send to projection">▶</button>
+        <button class="media-row-btn" data-action="sched" title="Add to schedule">+</button>
+        <button class="media-row-btn" data-action="open" title="Open file location">📂</button>
+        <button class="media-row-btn" data-action="del" title="Remove from library">✕</button>
+      </div>`;
+
+    row.addEventListener('click', e => {
+      const action = e.target.closest('[data-action]')?.dataset.action;
+      if (action === 'live')  { presentMedia(item); return; }
+      if (action === 'sched') { addMediaToQueue(item); return; }
+      if (action === 'open')  { openMediaFileLocation(item); return; }
+      if (action === 'del')   { removeMedia(item.id); return; }
+      document.querySelectorAll('#mediaList .media-row').forEach(el => el.classList.remove('active'));
+      row.classList.add('active');
+      State.currentMediaId = item.id;
+    });
+    row.addEventListener('dblclick', e => {
+      if (!e.target.closest('[data-action]')) previewMedia(item);
+    });
+    row.addEventListener('contextmenu', e => {
+      e.preventDefault();
+      e.stopPropagation();
+      State.currentMediaId = item.id;
+      showMediaContextMenu(e, item);
+    });
+    return row;
+  };
+
+  const appendChunk = () => {
+    const frag = document.createDocumentFragment();
+    for (let count = 0; idx < items.length && count < chunkSize; idx += 1, count += 1) {
+      frag.appendChild(buildRow(items[idx]));
+    }
+    list.appendChild(frag);
+    if (idx < items.length) requestAnimationFrame(appendChunk);
+  };
+  requestAnimationFrame(appendChunk);
+}
+
+// ── Show media in Program Preview (click) ────────────────────────────────────
+function previewMedia(item) {
+  State.currentMediaId = item.id;
+
+  // Highlight row in list without full re-render
+  document.querySelectorAll('#mediaList .media-row').forEach(el => {
+    el.classList.toggle('active', el.dataset.mediaid === String(item.id));
+  });
+
+  // Update Program Preview info bar
+  const titleEl = document.getElementById('mediaPreviewTitle');
+  const metaEl  = document.getElementById('mediaPreviewMeta');
+  if (titleEl) titleEl.textContent = (item.title || item.name);
+  if (metaEl)  metaEl.textContent  = [
+    item.ext?.toUpperCase(),
+    formatSize(item.size),
+    item.type === 'video' ? 'Video' : item.type === 'audio' ? 'Audio' : 'Image',
+  ].filter(Boolean).join(' · ');
+
+  // Show/hide video controls (loop/mute only relevant for video/audio)
+  const controls = document.getElementById('mediaPreviewControls');
+  if (controls) controls.style.display = (item.type === 'video' || item.type === 'audio') ? 'flex' : 'none';
+
+  // Sync checkboxes
+  const loopChk = document.getElementById('mediaLoopChk');
+  const muteChk = document.getElementById('mediaMuteChk');
+  if (loopChk) loopChk.checked = item.loop !== false;
+  if (muteChk) muteChk.checked = !!item.mute;
+
+  // Build media element using DOM API
+  const canvas = document.getElementById('mediaPreviewCanvas');
+  if (canvas) {
+    // Stop and remove any existing media
+    const oldMedia = canvas.querySelector('video,audio');
+    if (oldMedia) { oldMedia.pause(); oldMedia.src = ''; }
+    canvas.innerHTML = '';
+
+    const ext = (item.ext || '').toLowerCase();
+
+    if (item.type === 'audio') {
+      // Audio file — show waveform placeholder + HTML5 audio controls
+      const wrapper = document.createElement('div');
+      wrapper.style.cssText = 'display:flex;flex-direction:column;align-items:center;justify-content:center;height:100%;gap:14px;padding:20px';
+      wrapper.innerHTML = `
+        <div style="font-size:40px">🎵</div>
+        <div style="font-size:13px;font-weight:600;color:#ddd;text-align:center">${escapeHtml(item.title || item.name)}</div>
+        <div style="font-size:10px;color:#888">${ext.toUpperCase()}</div>`;
+      const aud = document.createElement('audio');
+      aud.controls = true;
+      aud.loop  = item.loop !== false;
+      aud.style.cssText = 'width:100%;max-width:280px;margin-top:4px';
+      aud.src = toMediaUrl(item.path);
+      aud.load();
+      wrapper.appendChild(aud);
+      canvas.appendChild(wrapper);
+
+    } else if (item.type === 'video') {
+      {
+        const vid = document.createElement('video');
+        vid.style.cssText = 'width:100%;height:100%;object-fit:contain;display:block';
+        vid.loop     = item.loop !== false;
+        vid.muted    = true;
+        vid.autoplay = true;
+        vid.controls = true; // show native controls for scrubbing
+        vid.setAttribute('playsinline', '');
+        vid.src = toMediaUrl(item.path);
+        vid.onerror = () => {
+          canvas.innerHTML = `
+            <div style="display:flex;flex-direction:column;align-items:center;justify-content:center;
+              height:100%;color:#888;text-align:center;padding:20px;gap:8px">
+              <div style="font-size:20px">⚠</div>
+              <div style="font-size:11px">Cannot preview this format</div>
+              <div style="font-size:10px;color:#666">File will still play on projection</div>
+            </div>`;
+        };
+        canvas.appendChild(vid);
+        vid.load();
+        vid.play().catch(() => {
+          const overlay = document.createElement('div');
+          overlay.style.cssText = 'position:absolute;inset:0;display:flex;align-items:center;justify-content:center;cursor:pointer;background:rgba(0,0,0,.3)';
+          overlay.innerHTML = '<div style="font-size:36px;color:rgba(255,255,255,.8)">▶</div>';
+          overlay.onclick = () => { vid.play(); overlay.remove(); };
+          canvas.style.position = 'relative';
+          canvas.appendChild(overlay);
+        });
+      }
+    } else {
+      // Image
+      const img = document.createElement('img');
+      img.style.cssText = 'width:100%;height:100%;object-fit:contain;display:block';
+      img.src = toMediaUrl(item.path);
+      img.onerror = () => {
+        canvas.innerHTML = `<div style="color:#888;font-size:11px;text-align:center;padding:20px">⚠ Cannot load image</div>`;
+      };
+      canvas.appendChild(img);
+    }
+  }
+
+  // Switch Program Preview to media area
+  document.getElementById('versePreviewArea').style.display = 'none';
+  document.getElementById('songPreviewArea').style.display  = 'none';
+  document.getElementById('mediaPreviewArea').style.display = 'flex';
+
+  const icons = { video: '🎬', audio: '🎵', image: '🖼' };
+  const pt = document.getElementById('previewPanelTitle');
+  if (pt) pt.textContent = `${icons[item.type] || '🖼'} ${item.type === 'video' ? 'Video' : item.type === 'audio' ? 'Audio' : 'Image'} Preview`;
+}
+
+// ── Send to projection (double-click or Go Live button) ───────────────────────
+async function presentMedia(item) {
+  State.liveContentType = 'media';
+  State.liveVerse = null;
+  State.currentMediaId = item.id;
+  // First preview it in Program Preview
+  previewMedia(item);
+
+  // Then update Live Display canvas
+  const liveDisplay = document.getElementById('liveDisplay');
+  const liveEmpty   = document.getElementById('liveEmpty');
+  if (liveDisplay) {
+    // Stop any existing media
+    const oldMedia = liveDisplay.querySelector('video,audio');
+    if (oldMedia) { oldMedia.pause(); oldMedia.src = ''; }
+    liveDisplay.innerHTML = '';
+
+    if (item.type === 'audio') {
+      // Reset any media-mode styles
+      liveDisplay.style.padding = '';
+      liveDisplay.style.position = 'relative';
+      liveDisplay.innerHTML = `
+        <div style="display:flex;flex-direction:column;align-items:center;justify-content:center;
+          height:100%;gap:10px;padding:16px;text-align:center">
+          <div style="font-size:32px">🎵</div>
+          <div style="font-size:11px;font-weight:600;color:#ddd">${escapeHtml(item.title || item.name)}</div>
+        </div>`;
+      const aud = document.createElement('audio');
+      aud.style.cssText = 'position:absolute;bottom:12px;left:10px;right:10px;width:calc(100% - 20px)';
+      aud.controls = true;
+      aud.loop = item.loop !== false;
+      aud.src  = toMediaUrl(item.path);
+      aud.load(); aud.play().catch(()=>{});
+      liveDisplay.appendChild(aud);
+    } else if (item.type === 'video') {
+      // Remove verse-display padding so video fills fully
+      liveDisplay.style.padding  = '0';
+      liveDisplay.style.position = 'relative';
+      const vid = document.createElement('video');
+      vid.style.cssText = 'position:absolute;inset:0;width:100%;height:100%;object-fit:cover;display:block';
+      vid.loop     = item.loop !== false;
+      vid.muted    = true; // keep local preview/live panel muted to avoid echo
+      vid.autoplay = true;
+      vid.setAttribute('playsinline', '');
+      vid.src = toMediaUrl(item.path);
+      liveDisplay.appendChild(vid);
+      vid.load();
+      vid.play().catch(() => {
+        // autoplay blocked — show a clickable overlay
+        const ov = document.createElement('div');
+        ov.style.cssText = 'position:absolute;inset:0;display:flex;align-items:center;justify-content:center;cursor:pointer;background:rgba(0,0,0,.5)';
+        ov.innerHTML = '<span style="font-size:32px;color:#fff">▶</span>';
+        ov.onclick = () => { vid.play(); ov.remove(); };
+        liveDisplay.appendChild(ov);
+      });
+    } else {
+      // Image
+      liveDisplay.style.padding  = '0';
+      liveDisplay.style.position = 'relative';
+      const img = document.createElement('img');
+      img.style.cssText = 'position:absolute;inset:0;width:100%;height:100%;object-fit:cover;display:block';
+      img.src = toMediaUrl(item.path);
+      liveDisplay.appendChild(img);
+    }
+
+    liveDisplay.style.display = 'flex';
+    if (liveEmpty) liveEmpty.style.display = 'none';
+  }
+
+  if (window.electronAPI && State.isLive) {
+    await window.electronAPI.projectMedia({
+      id: item.id, name: item.title || item.name, path: item.path,
+      type: item.type, loop: item.loop !== false, mute: item.mute === true,
+      volume: Number.isFinite(Number(item.volume)) ? (Number(item.volume) > 2 ? Number(item.volume) / 100 : Number(item.volume)) : 1, aspectRatio: item.aspectRatio || 'contain'
+    });
+  }
+  const icons = { video:'🎬', audio:'🎵', image:'🖼' };
+  toast(`${icons[item.type] || '🖼'} ${item.name}`);
+}
+
+// ── Helper: present currently previewed media ─────────────────────────────────
+function presentCurrentMedia() {
+  const item = (State.media || []).find(m => String(m.id) === String(State.currentMediaId));
+  if (item) presentMedia(item);
+}
+
+// ── Helper: add currently previewed media to schedule ────────────────────────
+function addMediaToQueueCurrent() {
+  const item = (State.media || []).find(m => String(m.id) === String(State.currentMediaId));
+  if (item) addMediaToQueue(item);
+}
+
+// ── Update loop/mute option live ──────────────────────────────────────────────
+function updateMediaOption(key, val) {
+  const item = (State.media || []).find(m => String(m.id) === String(State.currentMediaId));
+  if (!item) return;
+  item[key] = val;
+  // Re-render the preview video with new settings
+  if (item.type === 'video') {
+    const v = document.querySelector('#mediaPreviewCanvas video');
+    if (v) { v.loop = item.loop !== false; v.muted = true; }
+  }
+  // Save updated settings
+  if (window.electronAPI) window.electronAPI.saveMedia(State.media);
+}
+
+// ── Import files ──────────────────────────────────────────────────────────────
+// Formats that Chromium/Electron CANNOT play — must be rejected at import
+const UNSUPPORTED_FORMATS = new Set(['asf']);
+
+// Human-readable format suggestions shown in the rejection dialog
+const FORMAT_SUGGESTIONS = {
+  asf: 'MP3, AAC, or MP4',
+};
+
+async function addMediaFiles(files) {
+  if (State._mediaImporting) return;
+  State._mediaImporting = true;
+  const acceptedPaths = [];
+  const rejected  = [];
+  try {
+
+  for (const file of files) {
+    const ext  = (file.name.split('.').pop() || '').toLowerCase();
+    const type = getMediaType(file.name);
+
+    if (UNSUPPORTED_FORMATS.has(ext)) {
+      rejected.push({ name: file.name, ext });
+      continue;
+    }
+    if (!type) continue;
+    if (!file.path) {
+      rejected.push({ name: file.name, ext, noPath: true });
+      continue;
+    }
+    acceptedPaths.push(file.path);
+  }
+
+  if (rejected.length > 0) {
+    const lines = rejected.map(r => {
+      if (r.noPath) return `• ${r.name}\n  ↳ AnchorCast could not read the source file path for this item.`;
+      const suggest = FORMAT_SUGGESTIONS[r.ext] || 'MP4 or MP3';
+      return `• ${r.name}\n  ↳ ${r.ext.toUpperCase()} is not supported. Please convert to ${suggest} first.`;
+    }).join('\n\n');
+
+    if (window.electronAPI?.showUnsupportedDialog) {
+      await window.electronAPI.showUnsupportedDialog({
+        title:   'Unsupported Format',
+        message: `${rejected.length} file${rejected.length > 1 ? 's were' : ' was'} not imported`,
+        detail:  lines + '\n\nTip: Use a free converter like HandBrake, VLC, or Cloudconvert.com to convert your files.',
+      });
+    } else {
+      rejected.forEach(r => {
+        const suggest = FORMAT_SUGGESTIONS[r.ext] || 'MP4 or MP3';
+        toast(`❌ ${r.name} — ${r.ext ? r.ext.toUpperCase() : 'UNKNOWN'} not supported. Convert to ${suggest} first.`);
+      });
+    }
+  }
+
+  if (acceptedPaths.length === 0) return;
+
+  const result = window.electronAPI?.importMediaFiles
+    ? await window.electronAPI.importMediaFiles({ files: acceptedPaths })
+    : { success: false, error: 'Desktop import API unavailable', items: [] };
+
+  if (!result?.success) {
+    toast('⚠ Media import failed: ' + (result?.error || 'unknown error'));
+    return;
+  }
+
+  const imported = (result.items || []).map(m => ({
+    ...m,
+    mute: m.mute === undefined ? false : m.mute,
+    volume: Number.isFinite(Number(m.volume)) ? (Number(m.volume) > 2 ? Number(m.volume) / 100 : Number(m.volume)) : 1,
+  }));
+  if (!imported.length) {
+    toast('⚠ No media files were imported');
+    return;
+  }
+
+  State.media = [...(State.media || []), ...imported];
+  if (window.electronAPI) await window.electronAPI.saveMedia(State.media);
+  await new Promise(r => setTimeout(r, 0));
+  renderMediaList(document.getElementById('mediaSearchInput')?.value || '');
+  toast(`🖼 Imported ${imported.length} item${imported.length !== 1 ? 's' : ''}`);
+} finally {
+  State._mediaImporting = false;
+}
+}
+
+async function openMediaFileLocation(item) {
+  if (!item?.path || !window.electronAPI?.openFileLocation) {
+    toast('⚠ File location is not available');
+    return;
+  }
+  const result = await window.electronAPI.openFileLocation({ filePath: item.path });
+  if (!result?.success) {
+    toast('⚠ Could not open file location: ' + (result?.error || 'unknown error'));
+  }
+}
+
+async function importReplacementMediaForType(type) {
+  const input = document.getElementById('mediaQuickImportInput');
+  if (!input) return;
+  const acceptMap = {
+    video: '.mp4,.mov,.m4v,.webm,.avi,.mkv,.wmv',
+    audio: '.mp3,.wav,.ogg,.flac,.aac,.m4a,.wma,.opus,.aiff',
+    image: '.jpg,.jpeg,.png,.gif,.webp,.bmp,.svg,.tiff,.tif'
+  };
+  input.value = '';
+  input.accept = acceptMap[type] || '*/*';
+  input.onchange = async () => {
+    const files = Array.from(input.files || []);
+    if (files.length) await addMediaFiles(files);
+  };
+  input.click();
+}
+
+async function editCurrentMediaProperties() {
+  const item = (State.media || []).find(m => String(m.id) === String(document.getElementById('mediaContextMenu')?.dataset.mediaid || State.currentMediaId));
+  hideMediaContextMenu();
+  if (!item) return;
+  State._editingMediaId = item.id;
+
+  const overlay = document.getElementById('mediaPropsOverlay');
+  const titleEl = document.getElementById('mediaPropsTitle');
+  const subEl = document.getElementById('mediaPropsSubtitle');
+  const nameEl = document.getElementById('mediaPropName');
+  const aspectEl = document.getElementById('mediaPropAspect');
+  const repeatEl = document.getElementById('mediaPropRepeat');
+  const muteEl = document.getElementById('mediaPropMute');
+  const gainEl = document.getElementById('mediaPropGain');
+  const gainLabel = document.getElementById('mediaPropGainLabel');
+  const pathEl = document.getElementById('mediaPropsPath');
+  const typeChip = document.getElementById('mediaPropsTypeChip');
+  const previewInner = document.getElementById('mediaPropsPreviewInner');
+  const audioSection = document.getElementById('mediaAudioSection');
+  const logoBgEl = document.getElementById('mediaPropLogoBg');
+  const stretchEl = document.getElementById('mediaPropStretch');
+
+  if (!overlay || !nameEl) {
+    toast('⚠ Media properties dialog is unavailable');
+    return;
+  }
+
+  titleEl.textContent = `${(item.type || 'media').charAt(0).toUpperCase() + (item.type || 'media').slice(1)} Properties`;
+  subEl.textContent = item.name || item.title || 'Configure playback, layout, and audio output';
+  nameEl.value = item.title || item.name || '';
+  aspectEl.value = item.aspectRatio || 'auto';
+  repeatEl.value = item.loop === false ? 'once' : (item.loop ? 'loop' : 'auto');
+  muteEl.checked = item.mute === true;
+  gainEl.value = Number.isFinite(Number(item.volume)) ? Math.max(0, Math.min(200, Math.round((Number(item.volume) > 2 ? Number(item.volume) / 100 : Number(item.volume)) * 100))) : 100;
+  gainLabel.textContent = `${gainEl.value}%`;
+  pathEl.textContent = item.path || 'No stored path';
+  typeChip.textContent = (item.type || 'media').toUpperCase();
+  logoBgEl.checked = !!item.useAsLogoBackground;
+  stretchEl.checked = !!item.stretchToOutput;
+
+  const safePath = String(item.path || '').split('\\').join('/');
+  if (item.type === 'image') {
+    previewInner.innerHTML = item.path ? `<img src="file://${safePath}" alt="preview">` : '<div><span class="media-icon">🖼</span>No preview</div>';
+  } else if (item.type === 'video') {
+    previewInner.innerHTML = item.path ? `<video src="file://${safePath}" muted playsinline></video>` : '<div><span class="media-icon">🎬</span>No preview</div>';
+    const v = previewInner.querySelector('video');
+    if (v) { v.currentTime = 0; v.play().catch(()=>{}); }
+  } else if (item.type === 'audio') {
+    previewInner.innerHTML = `<div style="padding:18px;width:100%;text-align:center"><span class="media-icon">🎵</span><div style="margin-bottom:10px">${escapeHtml(item.name || item.title || 'Audio file')}</div>${item.path ? `<audio controls src="file://${safePath}"></audio>` : ''}</div>`;
+  } else {
+    previewInner.innerHTML = `<div><span class="media-icon">📄</span>${escapeHtml(item.name || 'Media item')}</div>`;
+  }
+
+  const hasAudio = item.type === 'video' || item.type === 'audio';
+  audioSection.style.display = hasAudio ? '' : 'none';
+
+  gainEl.oninput = () => {
+    gainLabel.textContent = `${gainEl.value}%`;
+  };
+
+  overlay.classList.add('show');
+}
+
+function closeMediaPropertiesDialog() {
+  document.getElementById('mediaPropsOverlay')?.classList.remove('show');
+}
+
+async function saveMediaPropertiesDialog() {
+  const item = (State.media || []).find(m => String(m.id) === String(State._editingMediaId));
+  if (!item) return closeMediaPropertiesDialog();
+  item.title = document.getElementById('mediaPropName')?.value?.trim() || item.title || item.name;
+  item.name = item.title;
+  item.aspectRatio = document.getElementById('mediaPropAspect')?.value || 'auto';
+  const repeat = document.getElementById('mediaPropRepeat')?.value || 'auto';
+  item.loop = repeat === 'loop' ? true : (repeat === 'once' ? false : item.loop ?? true);
+  item.useAsLogoBackground = !!document.getElementById('mediaPropLogoBg')?.checked;
+  item.stretchToOutput = !!document.getElementById('mediaPropStretch')?.checked;
+  if (item.type === 'video' || item.type === 'audio') {
+    item.mute = !!document.getElementById('mediaPropMute')?.checked;
+    item.volume = Math.max(0, Math.min(2, Number(document.getElementById('mediaPropGain')?.value || 100) / 100));
+  }
+  if (window.electronAPI) await window.electronAPI.saveMedia(State.media);
+  renderMediaList(document.getElementById('mediaSearchInput')?.value || '');
+  closeMediaPropertiesDialog();
+  if (String(State.currentMediaId) === String(item.id)) previewMedia(item);
+  toast('✓ Media properties saved');
+}
+
+function previewCurrentMediaFromDialog() {
+  const item = (State.media || []).find(m => String(m.id) === String(State._editingMediaId));
+  if (!item) return;
+  State.currentMediaId = item.id;
+  previewMedia(item);
+}
+
+function importReplacementForCurrentMedia() {
+  const item = (State.media || []).find(m => String(m.id) === String(State._editingMediaId));
+  if (!item) return;
+  importReplacementMediaForType(item.type || 'image');
+}
+
+function copyCurrentMediaToTheme() {
+  const item = (State.media || []).find(m => String(m.id) === String(State._editingMediaId));
+  if (!item) return;
+  const category = item.type === 'image' || item.type === 'video' ? 'song' : 'presentation';
+  if (window.electronAPI?.openThemeDesigner) {
+    window.electronAPI.openThemeDesigner({ category, backgroundMedia: item.path || item.name || '' });
+    toast('🎨 Opened Theme Designer with media reference');
+  } else {
+    toast('ℹ Theme Designer requires the desktop app');
+  }
+}
+
+function escapeHtml(s) {
+  return String(s || '').replace(/[&<>"']/g, ch => ({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;',"'":'&#39;'}[ch]));
+}
+
+function setCurrentMediaLoop(value) {
+  const id = document.getElementById('mediaContextMenu')?.dataset.mediaid || State.currentMediaId;
+  const item = (State.media || []).find(m => String(m.id) === String(id));
+  hideMediaContextMenu();
+  if (!item) return;
+  item.loop = !!value;
+  window.electronAPI?.saveMedia(State.media);
+  if (String(State.currentMediaId) === String(item.id)) previewMedia(item);
+}
+
+function setCurrentMediaMute(value) {
+  const id = document.getElementById('mediaContextMenu')?.dataset.mediaid || State.currentMediaId;
+  const item = (State.media || []).find(m => String(m.id) === String(id));
+  hideMediaContextMenu();
+  if (!item) return;
+  item.mute = !!value;
+  window.electronAPI?.saveMedia(State.media);
+  if (String(State.currentMediaId) === String(item.id)) previewMedia(item);
+}
+
+async function removeCurrentMedia() {
+  const id = document.getElementById('mediaContextMenu')?.dataset.mediaid || State.currentMediaId;
+  hideMediaContextMenu();
+  if (!id) return;
+  await removeMedia(id);
+  toast('🗑 Media removed from library');
+}
+
+function showMediaContextMenu(e, item) {
+  const menu = document.getElementById('mediaContextMenu');
+  if (!menu) return;
+  if (item?.id != null) menu.dataset.mediaid = String(item.id);
+  menu.style.display = 'block';
+  const x = Math.min(e.clientX, window.innerWidth - 220);
+  const y = Math.min(e.clientY, window.innerHeight - 160);
+  menu.style.left = x + 'px';
+  menu.style.top = y + 'px';
+  setTimeout(() => document.addEventListener('click', hideMediaContextMenu, { once: true }), 10);
+}
+
+function hideMediaContextMenu() {
+  const menu = document.getElementById('mediaContextMenu');
+  if (menu) menu.style.display = 'none';
+}
+
+async function openCurrentMediaFileLocation() {
+  const id = document.getElementById('mediaContextMenu')?.dataset.mediaid || State.currentMediaId;
+  const item = (State.media || []).find(m => String(m.id) === String(id));
+  hideMediaContextMenu();
+  if (item) await openMediaFileLocation(item);
+}
+
+
+async function removeMedia(id) {
+  State.media = (State.media || []).filter(m => String(m.id) !== String(id));
+  if (String(State.currentMediaId) === String(id)) State.currentMediaId = null;
+  if (window.electronAPI) await window.electronAPI.saveMedia(State.media);
+  renderMediaList();
+}
+
+function addMediaToQueue(item) {
+  if (State.queue.find(q => q.type === 'media' && String(q.mediaId) === String(item.id))) {
+    toast(`"${item.name}" already in schedule`); return;
+  }
+  State.queue.push({ type:'media', mediaId:item.id, name:item.name, mediaType:item.type });
+  renderQueue();
+  toast(`📋 Added: ${item.name}`);
+}
+
+// ─── PRESENTATIONS ENGINE ──────────────────────────────────────────────────────
+// Two types of presentations:
+//   1. IMPORTED  — PPTX/PDF converted to PNG images (read-only)
+//   2. CREATED   — Built in the editor, stored as slide objects in presentations.json
+//
+// State.presentations = [{ id, name, type:'imported'|'created', slideCount, slides?, outDir? }]
+
+// ── Load & render library strip ───────────────────────────────────────────────
+async function loadPresentations() {
+  // Reset cache so we always get fresh data from disk on load
+  _createdPresCache = null;
+  try {
+    const list = window.electronAPI ? await window.electronAPI.getPresentations() : [];
+    State.presentations = list || [];
+  } catch(e) { State.presentations = []; }
+  // Merge in locally-created presentations from assets/Data/
+  const local = await _getLocalPresentations();
+  local.forEach(lp => {
+    if (!State.presentations.find(p => p.id === lp.id)) State.presentations.push(lp);
+  });
+  renderPresLibStrip();
+}
+
+function renderPresLibStrip(filter = '') {
+  const panel = document.getElementById('presListPanel');
+  const empty  = document.getElementById('presLibEmpty');
+  if (!panel) return;
+
+  panel.querySelectorAll('.pres-row').forEach(e => e.remove());
+
+  const list = State.presentations.filter(p =>
+    !filter || p.name?.toLowerCase().includes(filter.toLowerCase())
+  );
+
+  if (!list.length) {
+    if (empty) empty.style.display = '';
+    return;
+  }
+  if (empty) empty.style.display = 'none';
+
+  list.forEach(pres => {
+    const isActive = String(pres.id) === String(State.currentPresId);
+
+    // Thumbnail — first slide image for imported, gradient for created
+    const imgUrl = pres.type === 'imported' && pres.outDir
+      ? toMediaUrl(pres.outDir.replace(/\\/g, '/') + '/slide-1.png')
+      : '';
+    const bgColor = pres.slides?.[0]?.bg || '#0a0a1e';
+
+    const row = document.createElement('div');
+    row.className = 'pres-row';
+    row.dataset.presid = String(pres.id);
+    row.style.cssText = `
+      display:flex;align-items:center;gap:8px;padding:7px 8px;
+      border-bottom:1px solid var(--border);cursor:pointer;
+      border-left:3px solid ${isActive ? 'var(--gold)' : 'transparent'};
+      background:${isActive ? 'rgba(201,168,76,.06)' : 'transparent'};
+      transition:background .1s;`;
+
+    row.innerHTML = `
+      <div style="width:56px;height:32px;flex-shrink:0;border-radius:3px;overflow:hidden;
+        border:1px solid ${isActive ? 'var(--gold)' : 'var(--border)'};
+        background:${imgUrl ? `url('${imgUrl}') center/cover no-repeat` : bgColor}"></div>
+      <div style="flex:1;min-width:0">
+        <div style="font-size:11px;font-weight:600;
+          color:${isActive ? 'var(--gold)' : 'var(--text)'};
+          white-space:nowrap;overflow:hidden;text-overflow:ellipsis"
+          title="${escapeHtml(pres.name)}">${escapeHtml(pres.name)}</div>
+        <div style="font-size:9px;color:var(--text-dim);margin-top:1px">
+          ${pres.slideCount || 0} slides · ${pres.type === 'imported' ? 'Imported' : 'Custom'}
+        </div>
+      </div>
+      <div style="display:flex;gap:3px;flex-shrink:0">
+        <button class="btn-sm" onclick="event.stopPropagation();newPresentation()"
+          style="font-size:9px;padding:2px 6px;color:var(--gold);border-color:var(--gold-dim)" title="New Presentation">+ New</button>
+        <button class="btn-sm" onclick="event.stopPropagation();_editPres('${pres.id}')"
+          style="font-size:9px;padding:2px 5px" title="Edit">✏</button>
+        <button class="btn-sm" onclick="event.stopPropagation();_deletePres('${pres.id}')"
+          style="font-size:9px;padding:2px 5px;color:var(--live);border-color:rgba(224,82,82,.3)" title="Delete">🗑</button>
+      </div>`;
+
+    row.addEventListener('click', () => selectPresentation(pres.id));
+    row.addEventListener('contextmenu', e => {
+      e.preventDefault();
+      e.stopPropagation();
+      State.currentPresId = pres.id;
+      showPresContextMenu(e);
+    });
+    row.addEventListener('mouseover', () => {
+      if (!isActive) row.style.background = 'var(--card)';
+    });
+    row.addEventListener('mouseout', () => {
+      if (!isActive) row.style.background = 'transparent';
+    });
+
+    panel.appendChild(row);
+  });
+}
+
+function _editPres(id) {
+  State.currentPresId = id;
+  editCurrentPresentation();
+}
+
+function _deletePres(id) {
+  State.currentPresId = id;
+  deleteCurrentPresentation();
+}
+async function selectPresentation(id) {
+  State.currentPresId = id;
+  State.currentPresSlideIdx = 0;
+
+  // Highlight in list
+  document.querySelectorAll('.pres-row').forEach(el => {
+    const active = el.dataset.presid === String(id);
+    el.style.borderLeft  = active ? '3px solid var(--gold)' : '3px solid transparent';
+    el.style.background  = active ? 'rgba(201,168,76,.06)' : 'transparent';
+  });
+
+  const pres = State.presentations.find(p => String(p.id) === String(id));
+  if (!pres) return;
+
+  let slides = [];
+
+  if (pres.type === 'imported') {
+    const result = window.electronAPI
+      ? await window.electronAPI.getPresentationSlides({ id })
+      : { success: false, slides: [] };
+    if (result.success) slides = result.slides;
+  } else {
+    // Created presentation — slides are stored locally
+    slides = (pres.slides || []).map((s, i) => ({ index: i, slide: s }));
+  }
+
+  State.currentPresSlides = slides;
+  State.currentPresSlideIdx = 0;
+
+  // Show the presentation slides in Program Preview
+  if (slides.length) previewPresSlide(0);
+  _showPresPreviewArea(pres);
+
+  const pt = document.getElementById('previewPanelTitle');
+  if (pt) pt.textContent = `📑 ${pres.name}`;
+}
+
+// ── Preview slide in Program Preview ─────────────────────────────────────────
+function previewPresSlide(idx) {
+  State.currentPresSlideIdx = idx;
+
+  const pres  = State.presentations.find(p => String(p.id) === String(State.currentPresId));
+  const slide = State.currentPresSlides[idx];
+  if (!slide) return;
+
+  // Update the thumbnail grid in presPreviewArea (highlight active, rebuild if needed)
+  const presPA = document.getElementById('presPreviewArea');
+  if (presPA && presPA.style.display !== 'none') {
+    _updatePresPreviewArea(pres, idx);
+  }
+
+  // Update Live Display (right panel) — always sync
+  const ld = document.getElementById('liveDisplay');
+  const le = document.getElementById('liveEmpty');
+  if (ld) {
+    ld.style.padding = '0';
+    ld.style.position = 'relative';
+    if (pres?.type === 'imported') {
+      ld.innerHTML = `<img src="${toMediaUrl(slide.imagePath)}"
+        style="position:absolute;inset:0;width:100%;height:100%;object-fit:contain;background:#000">`;
+    } else {
+      const s = slide.slide || {};
+      _renderCreatedSlideInto(ld, s, false);
+    }
+    ld.style.display = 'flex';
+    if (le) le.style.display = 'none';
+  }
+}
+
+// Render a created slide's objects[] into a container element
+function _renderCreatedSlideInto(container, s, isPreview) {
+  const CW = 1920, CH = 1080;
+  container.style.background = s.bg || '#0a0a1e';
+  container.style.backgroundImage = s.bgImage ? `url('${toMediaUrl(s.bgImage)}')` : 'none';
+  container.style.backgroundSize = 'cover';
+  container.style.backgroundPosition = 'center';
+  container.style.position = 'relative';
+  container.style.overflow = 'hidden';
+
+  // Remove old rendered content
+  container.querySelectorAll('.pres-obj-render').forEach(e => e.remove());
+  if (!container.offsetWidth) return; // not yet in DOM
+
+  const cw = container.offsetWidth;
+  const ch = container.offsetHeight;
+  const sc = Math.min(cw / CW, ch / CH);
+  const ox = (cw - CW * sc) / 2;
+  const oy = (ch - CH * sc) / 2;
+
+  (s.objects || []).forEach(obj => {
+    const el = document.createElement('div');
+    el.className = 'pres-obj-render';
+    el.style.position   = 'absolute';
+    el.style.left       = (ox + obj.x * sc) + 'px';
+    el.style.top        = (oy + obj.y * sc) + 'px';
+    el.style.width      = (obj.w * sc) + 'px';
+    el.style.height     = (obj.h * sc) + 'px';
+    el.style.transform  = `rotate(${obj.rotation || 0}deg)`;
+    el.style.overflow   = 'hidden';
+    el.style.boxSizing  = 'border-box';
+
+    if (obj.type === 'text') {
+      const alpha = (obj.textBgAlpha || 0) / 100;
+      if (alpha > 0) {
+        const r = parseInt((obj.textBg||'#000').slice(1,3),16)||0;
+        const g = parseInt((obj.textBg||'#000').slice(3,5),16)||0;
+        const b = parseInt((obj.textBg||'#000').slice(5,7),16)||0;
+        el.style.background = `rgba(${r},${g},${b},${alpha})`;
+      }
+      el.style.display        = 'flex';
+      el.style.alignItems     = 'center';
+      el.style.justifyContent = obj.textAlign === 'left' ? 'flex-start'
+        : obj.textAlign === 'right' ? 'flex-end' : 'center';
+      const t = document.createElement('div');
+      t.style.fontFamily  = `'${obj.font || 'Cinzel'}', serif`;
+      t.style.fontSize    = ((obj.fontSize || 48) * sc) + 'px';
+      t.style.color       = obj.textColor || '#fff';
+      t.style.fontWeight  = String(Number(obj.fontWeight || (obj.bold ? 700 : 400)));
+      t.style.fontStyle   = obj.italic ? 'italic' : 'normal';
+      t.style.textAlign   = obj.textAlign || 'center';
+      t.style.textShadow  = obj.shadow === false ? 'none' : `${Number(obj.shadowOffsetX || 0) * sc}px ${Number(obj.shadowOffsetY || 2) * sc}px ${Math.max(0, Number(obj.shadowBlur ?? 8)) * sc}px ${obj.shadowColor || '#000000'}`;
+      t.style.whiteSpace  = 'pre-wrap';
+      t.style.lineHeight  = String(obj.lineSpacing || 1.25);
+      t.style.letterSpacing = (Number(obj.letterSpacing || 0) * sc) + 'px';
+      t.style.textTransform = obj.textTransform || 'none';
+      t.style.width       = '100%';
+      t.textContent = obj.text || '';
+      el.appendChild(t);
+
+    } else if (obj.type === 'shape') {
+      el.style.background   = obj.shapeFill || '#3b82f6';
+      el.style.opacity      = String((obj.shapeOpacity ?? 80) / 100);
+      el.style.borderRadius = obj.shape === 'ellipse' ? '50%' : ((obj.shapeRadius || 0) + '%');
+      const bw = (obj.shapeBorderW || 0) * sc;
+      if (bw > 0) el.style.border = `${bw}px solid ${obj.shapeBorder || '#fff'}`;
+
+    } else if (obj.type === 'line') {
+      const bw = Math.max(1, (obj.shapeBorderW || 2) * sc);
+      el.style.borderTop   = `${bw}px solid ${obj.shapeFill || '#fff'}`;
+      el.style.opacity     = String((obj.shapeOpacity ?? 80) / 100);
+      el.style.height      = `${bw}px`;
+      el.style.top         = (oy + (obj.y + obj.h / 2) * sc) + 'px';
+
+    } else if (obj.type === 'svg') {
+      // SVG shapes rendered at actual element pixel size
+      el.style.overflow = 'visible';
+      el.style.opacity  = String((obj.shapeOpacity ?? 90) / 100);
+      const fill   = obj.shapeFill  || '#c9a84c';
+      const stroke = (obj.shapeBorderW||0) > 0 ? obj.shapeBorder||'#fff' : 'none';
+      const sw_px  = parseFloat(el.style.width)  || obj.w * sc;
+      const sh_px  = parseFloat(el.style.height) || obj.h * sc;
+      el.innerHTML = _svgShapePath(obj.shape, sw_px, sh_px, fill, stroke, (obj.shapeBorderW||0)*sc);
+
+    } else if (obj.type === 'image') {
+      const img = document.createElement('img');
+      img.src = toMediaUrl(obj.src || '');
+      img.style.width       = '100%';
+      img.style.height      = '100%';
+      img.style.objectFit   = obj.imgFit || 'contain';
+      img.style.opacity     = String((obj.imgOpacity ?? 100) / 100);
+      img.style.display     = 'block';
+      img.style.pointerEvents = 'none';
+      el.appendChild(img);
+    }
+    container.appendChild(el);
+  });
+}
+
+// Shared SVG path generator used by editor, preview and projection
+function _svgShapePath(shape, w, h, fill, stroke, strokeW) {
+  const cx = w/2, cy = h/2;
+  let pathD = '';
+  if (shape === 'star') {
+    const pts=5, or=Math.min(w,h)/2, ir=or*0.42;
+    let d=''; for(let p=0;p<pts*2;p++){const r=p%2===0?or:ir;const a=(p*Math.PI/pts)-Math.PI/2;d+=(p===0?'M':'L')+(cx+r*Math.cos(a)).toFixed(2)+','+(cy+r*Math.sin(a)).toFixed(2);} pathD=d+'Z';
+  } else if (shape === 'triangle')  { pathD=`M${cx},0 L${w},${h} L0,${h} Z`; }
+  else if (shape === 'diamond')     { pathD=`M${cx},0 L${w},${cy} L${cx},${h} L0,${cy} Z`; }
+  else if (shape === 'cross')       { const t=w*.3,u=h*.3; pathD=`M${(w-t)/2},0 L${(w+t)/2},0 L${(w+t)/2},${(h-u)/2} L${w},${(h-u)/2} L${w},${(h+u)/2} L${(w+t)/2},${(h+u)/2} L${(w+t)/2},${h} L${(w-t)/2},${h} L${(w-t)/2},${(h+u)/2} L0,${(h+u)/2} L0,${(h-u)/2} L${(w-t)/2},${(h-u)/2} Z`; }
+  else if (shape === 'arrow')       { const aw=w*.4,ah=h*.5; pathD=`M0,${(h-ah)/2} L${w-aw},${(h-ah)/2} L${w-aw},0 L${w},${cy} L${w-aw},${h} L${w-aw},${(h+ah)/2} L0,${(h+ah)/2} Z`; }
+  else if (shape === 'hexagon')     { const r=Math.min(w,h)/2; let d=''; for(let i=0;i<6;i++){const a=i*Math.PI/3-Math.PI/6;d+=(i===0?'M':'L')+(cx+r*Math.cos(a)).toFixed(2)+','+(cy+r*Math.sin(a)).toFixed(2);} pathD=d+'Z'; }
+  else if (shape === 'heart')       { pathD=`M${cx},${h*.3} C${cx},${h*.1} 0,${h*.1} 0,${h*.4} C0,${h*.7} ${cx},${h*.9} ${cx},${h} C${cx},${h*.9} ${w},${h*.7} ${w},${h*.4} C${w},${h*.1} ${cx},${h*.1} ${cx},${h*.3}`; }
+  else if (shape === 'octagon')     { const r=Math.min(w,h)/2; let d=''; for(let i=0;i<8;i++){const a=i*Math.PI/4-Math.PI/8;d+=(i===0?'M':'L')+(cx+r*Math.cos(a)).toFixed(2)+','+(cy+r*Math.sin(a)).toFixed(2);} pathD=d+'Z'; }
+  else if (shape === 'rhombus')     { pathD=`M${cx},0 L${w},${cy} L${cx},${h} L0,${cy} Z`; }
+  else if (shape === 'speech')      { pathD=`M0,0 L${w},0 L${w},${h*.7} L${w*.4},${h*.7} L${w*.25},${h} L${w*.2},${h*.7} L0,${h*.7} Z`; }
+  else if (shape === 'cloud')       { pathD=`M${w*.25},${h*.8} Q${w*.05},${h*.8} ${w*.05},${h*.55} Q${w*.05},${h*.3} ${w*.25},${h*.3} Q${w*.3},${h*.05} ${w*.55},${h*.1} Q${w*.75},${h*.05} ${w*.8},${h*.3} Q${w},${h*.3} ${w*.95},${h*.55} Q${w*.95},${h*.8} ${w*.75},${h*.8} Z`; }
+  else if (shape === 'banner')      { pathD=`M0,${h*.2} Q${w*.05},0 ${w*.1},${h*.2} L${w*.9},${h*.2} Q${w*.95},0 ${w},${h*.2} L${w},${h*.8} Q${w*.95},${h} ${w*.9},${h*.8} L${w*.1},${h*.8} Q${w*.05},${h} 0,${h*.8} Z`; }
+  else { pathD=`M0,0 L${w},0 L${w},${h} L0,${h} Z`; } // rect fallback
+
+  return `<svg width="${w}" height="${h}" viewBox="0 0 ${w} ${h}" xmlns="http://www.w3.org/2000/svg" style="position:absolute;inset:0;overflow:visible"><path d="${pathD}" fill="${fill}" stroke="${stroke||'none'}" stroke-width="${strokeW||0}"/></svg>`;
+}
+
+// Populate the Program Preview panel with all slides of the selected presentation
+function _showPresPreviewArea(pres) {
+  ['versePreviewArea','bibleSlideArea','songPreviewArea','mediaPreviewArea'].forEach(id => {
+    const el = document.getElementById(id); if (el) el.style.display = 'none';
+  });
+  const presPA = document.getElementById('presPreviewArea');
+  if (presPA) presPA.style.display = 'flex';
+  const pt = document.getElementById('previewPanelTitle');
+  if (pt) pt.textContent = '\u{1F4D1} ' + (pres?.name || 'Presentation');
+  _updatePresPreviewArea(pres, State.currentPresSlideIdx ?? 0);
+}
+
+function _updatePresPreviewArea(pres, activeIdx) {
+  const titleEl = document.getElementById('presPreviewTitle');
+  const strip   = document.getElementById('presPreviewStrip');
+  const navPos  = document.getElementById('presNavPos');
+  if (!strip) return;
+
+  if (titleEl) titleEl.textContent = pres?.name || '';
+  const total = State.currentPresSlides.length;
+  if (navPos) navPos.textContent = total ? 'Slide '+(activeIdx+1)+' of '+total : '';
+
+  strip.innerHTML = '';
+  if (!total) {
+    const e = document.getElementById('presPreviewEmpty');
+    if (e) { strip.appendChild(e); e.style.display = ''; }
+    return;
+  }
+
+  State.currentPresSlides.forEach((slide, i) => {
+    const isActive = i === activeIdx;
+    const bg = slide.slide?.bg || '#0a0a1e';
+    const box = document.createElement('div');
+    box.style.cssText =
+      'position:relative;border-radius:5px;overflow:hidden;cursor:pointer;aspect-ratio:16/9;background:'+bg+';'+
+      'border:2px solid '+(isActive?'var(--gold)':'var(--border)')+';'+
+      'box-shadow:'+(isActive?'0 0 0 2px rgba(201,168,76,.25)':'none')+';'+
+      'transition:border-color .12s,transform .1s;';
+
+    if (pres?.type === 'imported') {
+      box.style.backgroundImage = "url('"+toMediaUrl(slide.imagePath)+"')";
+      box.style.backgroundSize  = 'cover';
+      box.style.backgroundPosition = 'center';
+    } else {
+      const s = slide.slide || {};
+      if (s.bgImage) { box.style.backgroundImage="url('"+toMediaUrl(s.bgImage)+"')"; box.style.backgroundSize='cover'; }
+
+      // Render ALL objects proportionally as mini preview
+      const CW = 1920, CH = 1080;
+      (s.objects || []).forEach(obj => {
+        const el = document.createElement('div');
+        el.style.position   = 'absolute';
+        el.style.left       = ((obj.x / CW) * 100) + '%';
+        el.style.top        = ((obj.y / CH) * 100) + '%';
+        el.style.width      = ((obj.w / CW) * 100) + '%';
+        el.style.height     = ((obj.h / CH) * 100) + '%';
+        el.style.transform  = 'rotate('+(obj.rotation||0)+'deg)';
+        el.style.overflow   = 'hidden';
+        el.style.boxSizing  = 'border-box';
+
+        if (obj.type === 'text') {
+          el.style.display = 'flex';
+          el.style.alignItems = 'center';
+          el.style.justifyContent = obj.textAlign==='left'?'flex-start':obj.textAlign==='right'?'flex-end':'center';
+          const alpha = (obj.textBgAlpha||0)/100;
+          if (alpha > 0) {
+            const r=parseInt((obj.textBg||'#000').slice(1,3),16)||0;
+            const g=parseInt((obj.textBg||'#000').slice(3,5),16)||0;
+            const b2=parseInt((obj.textBg||'#000').slice(5,7),16)||0;
+            el.style.background = 'rgba('+r+','+g+','+b2+','+alpha+')';
+          }
+          const t = document.createElement('div');
+          t.style.cssText = 'font-size:'+Math.max(5,Math.round((obj.fontSize||48)/22))+'px;'+
+            'color:'+(obj.textColor||'#fff')+';font-family:"'+(obj.font||'Cinzel')+'",serif;'+
+            'font-weight:'+(obj.bold?'700':'400')+';font-style:'+(obj.italic?'italic':'normal')+';'+
+            'text-shadow:'+(obj.shadow?'0 1px 2px rgba(0,0,0,.9)':'none')+';'+
+            'line-height:1.2;overflow:hidden;width:100%;text-align:'+(obj.textAlign||'center')+';';
+          t.textContent = obj.text?.slice(0,60) || '';
+          el.appendChild(t);
+
+        } else if (obj.type === 'shape') {
+          el.style.background   = obj.shapeFill || '#3b82f6';
+          el.style.opacity      = String((obj.shapeOpacity??80)/100);
+          el.style.borderRadius = obj.shape==='ellipse' ? '50%' : ((obj.shapeRadius||0)+'%');
+
+        } else if (obj.type === 'svg') {
+          // Use percentage-based positioning so SVG fills its box correctly
+          const fill   = obj.shapeFill || '#c9a84c';
+          const stroke = (obj.shapeBorderW||0) > 0 ? (obj.shapeBorder||'#fff') : 'none';
+          const strokeW = obj.shapeBorderW || 0;
+          // Compute pixel dimensions based on % of thumbnail (approx 130x73 px)
+          const thumbW = (obj.w / CW) * 130;
+          const thumbH = (obj.h / CH) * 73;
+          el.style.opacity  = String((obj.shapeOpacity??90)/100);
+          el.style.overflow = 'visible';
+          el.innerHTML = _svgShapePath(obj.shape, thumbW, thumbH, fill, stroke, strokeW);
+
+        } else if (obj.type === 'line') {
+          el.style.borderTop = '2px solid '+(obj.shapeFill||'#fff');
+          el.style.height = '2px';
+          el.style.top = (((obj.y + obj.h/2) / CH) * 100) + '%';
+          el.style.opacity = String((obj.shapeOpacity??80)/100);
+        }
+        box.appendChild(el);
+      });
+    }
+
+    const num = document.createElement('div');
+    num.style.cssText = 'position:absolute;bottom:3px;left:4px;font-size:8px;font-weight:700;background:rgba(0,0,0,.75);color:#fff;padding:1px 4px;border-radius:3px;';
+    num.textContent = i + 1;
+    box.appendChild(num);
+
+    if (isActive) {
+      const badge = document.createElement('div');
+      badge.style.cssText = 'position:absolute;top:3px;right:3px;font-size:8px;font-weight:700;background:var(--gold);color:#000;padding:1px 5px;border-radius:3px;';
+      badge.textContent = 'LIVE';
+      box.appendChild(badge);
+    }
+
+    box.addEventListener('mouseenter', () => { box.style.transform='scale(1.04)'; if(!isActive)box.style.borderColor='rgba(201,168,76,.5)'; });
+    box.addEventListener('mouseleave', () => { box.style.transform=''; box.style.borderColor=isActive?'var(--gold)':'var(--border)'; });
+    box.addEventListener('click', () => { State.currentPresSlideIdx=i; presentPresSlide(i); });
+    box.addEventListener('dblclick', () => presentPresSlide(i));
+    strip.appendChild(box);
+  });
+}
+
+async function presentPresSlide(idx, { silent = false } = {}) {
+  previewPresSlide(idx);
+  State.liveContentType = 'presentation';
+  const pres  = State.presentations.find(p => String(p.id) === String(State.currentPresId));
+  const slide = (State.currentPresSlides || [])[idx];
+  if (!slide || !window.electronAPI) return;
+
+  if (pres?.type === 'imported') {
+    await window.electronAPI.projectPresentationSlide({ imagePath: slide.imagePath });
+  } else {
+    await window.electronAPI.projectCreatedSlide({ slide: slide.slide || {} });
+  }
+  if (!silent) toast(`📑 Slide ${idx + 1} of ${(State.currentPresSlides || []).length}`);
+}
+
+function presentCurrentPresSlide() { presentPresSlide(State.currentPresSlideIdx ?? 0); }
+
+function navigatePresSlide(dir) {
+  const total = State.currentPresSlides?.length || 0;
+  if (!total) return;
+  let next = (State.currentPresSlideIdx ?? 0) + dir;
+  if (next < 0) next = 0;
+  if (next >= total) next = total - 1;
+  if (next === State.currentPresSlideIdx) return;
+  // BUG-5 FIX: only project to live output when the operator has enabled live mode.
+  // Previously always called presentPresSlide() which sent to projection unconditionally.
+  if (State.isLive) {
+    presentPresSlide(next);
+  } else {
+    previewPresSlide(next);
+  }
+}
+
+function updatePresSlidePos() {
+  // Nav position is now managed by _updatePresPreviewArea via #presNavPos
+  const navPos = document.getElementById('presNavPos');
+  const total  = State.currentPresSlides.length;
+  if (navPos && total) navPos.textContent = `Slide ${(State.currentPresSlideIdx ?? 0) + 1} of ${total}`;
+}
+
+// ── Context menu ──────────────────────────────────────────────────────────────
+function showPresContextMenu(e) {
+  e.preventDefault();
+  const menu = document.getElementById('presContextMenu');
+  if (!menu) return;
+  menu.style.display = 'block';
+  // Position — keep inside viewport
+  const x = Math.min(e.clientX, window.innerWidth  - 220);
+  const y = Math.min(e.clientY, window.innerHeight - 200);
+  menu.style.left = x + 'px';
+  menu.style.top  = y + 'px';
+  const hide = () => { menu.style.display = 'none'; document.removeEventListener('click', hide); };
+  setTimeout(() => document.addEventListener('click', hide), 10);
+}
+
+// ─── Open the Presentation Editor window ─────────────────────────────────────
+function newPresentation() {
+  window.electronAPI?.openPresEditor({ id: null, name: 'New Presentation', slides: [] });
+}
+
+function editCurrentPresentation() {
+  const pres = State.presentations.find(p => String(p.id) === String(State.currentPresId));
+  if (!pres) { toast('Select a presentation first'); return; }
+  if (pres.type === 'imported') {
+    toast('ℹ Imported presentations are read-only — create a new one to edit.'); return;
+  }
+  window.electronAPI?.openPresEditor({ id: pres.id, name: pres.name, slides: pres.slides || [] });
+}
+
+function openPresEditor() { newPresentation(); } // legacy alias
+
+// Receive saved data back from editor window
+function _wirePresEditorSaved() {
+  window.electronAPI?.on('pres-editor-saved', async (pres) => {
+    if (!pres) return;
+    // Persist to assets/Data/created_presentations.json
+    await _saveLocalPresentation(pres);
+    // Update in-memory state
+    const idx = State.presentations.findIndex(p => p.id === pres.id);
+    if (idx >= 0) State.presentations[idx] = pres;
+    else          State.presentations.unshift(pres);
+
+    State.currentPresId = pres.id;
+    renderPresLibStrip();
+    selectPresentation(pres.id);
+    toast(`💾 Saved: "${pres.name}"`);
+  });
+}
+
+// ── Created presentations — persisted to assets/Data/created_presentations.json ─
+// In-memory cache so we don't hit IPC on every read
+let _createdPresCache = null;
+
+async function _getLocalPresentations() {
+  if (_createdPresCache !== null) return _createdPresCache;
+  try {
+    if (window.electronAPI?.getCreatedPresentations) {
+      _createdPresCache = await window.electronAPI.getCreatedPresentations() || [];
+    } else {
+      // Web fallback
+      _createdPresCache = JSON.parse(localStorage.getItem('anchorcast_presentations') || '[]');
+    }
+  } catch(e) { _createdPresCache = []; }
+  return _createdPresCache;
+}
+
+async function _saveLocalPresentation(pres) {
+  const list = (await _getLocalPresentations()).filter(p => p.id !== pres.id);
+  list.unshift(pres);
+  _createdPresCache = list;
+  if (window.electronAPI?.saveCreatedPresentations) {
+    await window.electronAPI.saveCreatedPresentations(list);
+  } else {
+    localStorage.setItem('anchorcast_presentations', JSON.stringify(list));
+  }
+}
+
+async function _deleteLocalPresentation(id) {
+  const list = (await _getLocalPresentations()).filter(p => p.id !== id);
+  _createdPresCache = list;
+  if (window.electronAPI?.saveCreatedPresentations) {
+    await window.electronAPI.saveCreatedPresentations(list);
+  } else {
+    localStorage.setItem('anchorcast_presentations', JSON.stringify(list));
+  }
+}
+
+// ── Import presentation file (PPTX / PDF) via native dialog ──────────────────
+async function importPresentation(pptxOnly = false) {
+  if (!window.electronAPI) { toast('ℹ Import requires the desktop app'); return; }
+
+  const picked = await window.electronAPI.pickPresFile({ pptxOnly });
+  if (picked?.canceled || !picked?.filePath) return;
+
+  const filePath = picked.filePath;
+  const ext = (filePath.split('.').pop() || '').toLowerCase();
+
+  const overlay = document.getElementById('presImportProgress');
+  if (overlay) {
+    overlay.style.display = 'flex';
+    overlay.innerHTML = `
+      <div style="text-align:center;padding:30px 40px;background:var(--panel);border-radius:10px;
+        border:1px solid var(--border-lit);min-width:280px">
+        <div style="font-size:28px;margin-bottom:12px">📑</div>
+        <div style="font-size:13px;font-weight:600;color:var(--text);margin-bottom:4px">
+          Importing ${escapeHtml(filePath.split(/[/\\]/).pop())}</div>
+        <div style="font-size:11px;color:var(--text-dim);margin-bottom:16px">
+          ${ext === 'pdf' ? 'Rendering pages…' : 'Converting via LibreOffice…'}</div>
+        <div style="background:var(--border);border-radius:2px;overflow:hidden;height:4px">
+          <div class="pres-progress-bar"></div></div>
+        <div style="font-size:10px;color:var(--text-dim);margin-top:10px">
+          Large files may take up to a minute</div>
+      </div>`;
+  }
+
+  try {
+    const result = await window.electronAPI.importPresentation({ filePath });
+    if (overlay) overlay.style.display = 'none';
+    if (!result.success) { toast(`⚠ Import failed: ${result.error}`); return; }
+
+    const pres = { id: result.id, name: result.name, type: 'imported',
+      slideCount: result.slideCount, outDir: result.outDir || '' };
+    State.presentations.unshift(pres);
+    renderPresLibStrip();
+    await selectPresentation(result.id);
+    toast(`📑 Imported "${result.name}" — ${result.slideCount} slides`);
+  } catch(e) {
+    if (overlay) overlay.style.display = 'none';
+    toast(`⚠ Import error: ${e.message}`);
+  }
+}
+
+async function deleteCurrentPresentation() {
+  const pres = State.presentations.find(p => String(p.id) === String(State.currentPresId));
+  if (!pres) { toast('Select a presentation first'); return; }
+  // BUG-12 FIX: native confirm() is blocked in Electron contextIsolation builds.
+  _confirmModal(`Delete "${pres.name}"? This cannot be undone.`, async () => {
+    if (pres.type === 'imported' && window.electronAPI) {
+      window.electronAPI.deletePresentation({ id: pres.id });
+    } else {
+      await _deleteLocalPresentation(pres.id);
+    }
+    State.presentations = State.presentations.filter(p => p.id !== pres.id);
+    State.currentPresId = null;
+    State.currentPresSlides = [];
+    State.currentPresSlideIdx = 0;
+    renderPresLibStrip();
+    const presPA = document.getElementById('presPreviewArea');
+    if (presPA) presPA.style.display = 'none';
+    const vpa = document.getElementById('versePreviewArea');
+    if (vpa) vpa.style.display = 'flex';
+    const pt = document.getElementById('previewPanelTitle');
+    if (pt) pt.textContent = '👁 Program Preview';
+    toast(`🗑 Deleted: "${pres.name}"`);
+  });
+}
+
+function runContextSearch(query) {
+  if (!query.trim()) return;
+  toast('🤖 Searching…');
+
+  // If API key available, use Claude
+  const apiKey = State.settings.apiKey;
+  if (apiKey && State.isOnline) {
+    runClaudeSearch(query);
+  } else {
+    // Fallback: local keyword search
+    if (!query || query.length < 2) return;  // FIX: guard too-short queries
+    const results = BibleDB.searchVerses(query, State.currentTranslation, 10);
+    renderContextResults(results, query);
+  }
+}
+
+async function runClaudeSearch(query) {
+  const body = document.getElementById('searchResults');
+  body.innerHTML = '<div class="empty-state"><span class="empty-icon">⏳</span>Searching with AI…</div>';
+
+  try {
+    const response = await fetch('https://api.anthropic.com/v1/messages', {
+      method: 'POST',
+      headers: { 'Content-Type': 'application/json' },
+      body: JSON.stringify({
+        model: 'claude-sonnet-4-20250514',
+        max_tokens: 500,
+        messages: [{
+          role: 'user',
+          content: `Find Bible verses related to: "${query}"
+          
+Available refs: ${BibleDB.getAllRefs().map(r => r.ref).join(', ')}
+
+Return JSON array of up to 6 matches: [{"ref": "Book Ch:V", "relevance": 0.0-1.0, "reason": "brief why"}]
+JSON only, no markdown.`
+        }]
+      })
+    });
+    const data = await response.json();
+    const text = data.content?.[0]?.text || '[]';
+    const parsed = JSON.parse(text.replace(/```json|```/g, '').trim());
+
+    const results = parsed.map(item => {
+      const r = BibleDB.getAllRefs().find(x => x.ref === item.ref);
+      if (!r) return null;
+      return {
+        ...r,
+        text: BibleDB.getVerse(r.book, r.chapter, r.verse, State.currentTranslation),
+        score: item.relevance,
+        reason: item.reason,
+      };
+    }).filter(Boolean);
+
+    renderContextResults(results, query);
+  } catch (e) {
+    const results = BibleDB.searchVerses(query, State.currentTranslation, 8);
+    renderContextResults(results, query);
+  }
+}
+
+function renderContextResults(results, query) {
+  const body = document.getElementById('searchResults');
+  body.innerHTML = '';
+
+  const header = document.createElement('div');
+  header.style.cssText = 'padding:8px 14px;font-size:10px;color:var(--gold);text-transform:uppercase;letter-spacing:1px;border-bottom:1px solid var(--border)';
+  header.textContent = `AI Results for: "${query}"`;
+  body.appendChild(header);
+
+  if (!results.length) {
+    body.innerHTML += '<div class="empty-state"><span class="empty-icon">🔍</span>No matching verses found.</div>';
+    return;
+  }
+
+  results.forEach(r => {
+    const div = document.createElement('div');
+    div.className = 'verse-row';
+    div.innerHTML = `
+      <div class="vr-num">${r.verse}</div>
+      <div style="flex:1">
+        <div style="font-family:'Cinzel',serif;font-size:10.5px;color:var(--gold);margin-bottom:3px">${r.ref}</div>
+        <div class="vr-text">${r.text || ''}</div>
+      </div>
+      <div class="vr-actions">
+        <button class="icon-btn play" title="Present">▶</button>
+        <button class="icon-btn queue" title="Queue">+</button>
+      </div>
+    `;
+    div.querySelector('.icon-btn.play').addEventListener('click', () => {
+      presentVerse(r.book, r.chapter, r.verse, r.ref);
+      navigateBibleSearch(r.book, r.chapter, r.verse);
+    });
+    div.querySelector('.icon-btn.queue').addEventListener('click', () =>
+      addToQueue(r.book, r.chapter, r.verse, r.ref));
+    body.appendChild(div);
+  });
+}
+
+function renderSearchResults() {
+  const body = document.getElementById('searchResults');
+  body.innerHTML = '';
+  const chapterNav = document.getElementById('chapterNav');
+  if (chapterNav) chapterNav.style.display = '';
+  document.getElementById('chapterNavTitle').textContent =
+    `${State.currentBook} ${State.currentChapter}`;
+
+  const verses = BibleDB.getChapter(
+    State.currentBook, State.currentChapter, State.currentTranslation
+  );
+
+  if (!verses.length) {
+    body.innerHTML =
+      '<div class="empty-state"><span class="empty-icon">📖</span>' +
+      'No verses found for this chapter.<br>Try a different book or chapter.</div>';
+    return;
+  }
+
+  // ── Slide card view ────────────────────────────────────────────────────────
+  if (State.previewViewMode === 'slides') {
+    const verseObjs = verses
+      .filter(({ text }) => !(text?.startsWith('[') && text?.includes('upload kjv.json')))
+      .map(({ verse, text }) => ({
+        book: State.currentBook, chapter: State.currentChapter,
+        verse, text,
+        ref: `${State.currentBook} ${State.currentChapter}:${verse}`,
+      }));
+
+    // Render into col 3 Program Preview (bibleSlideArea) — like song slides
+    const grid     = document.getElementById('bibleSlideGrid');
+    const titleEl  = document.getElementById('bibleSlideTitle');
+    const subtitleEl = document.getElementById('bibleSlideSubtitle');
+    if (titleEl)    titleEl.textContent    = `${State.currentBook} ${State.currentChapter}`;
+    if (subtitleEl) subtitleEl.textContent = `${verseObjs.length} verses · ${State.currentTranslation}`;
+
+    if (grid) {
+      renderVerseCards(verseObjs, grid);
+    }
+
+    // Show ONLY the Bible slide area — hide verse canvas completely
+    document.getElementById('versePreviewArea').style.display  = 'none';
+    document.getElementById('songPreviewArea').style.display   = 'none';
+    document.getElementById('mediaPreviewArea').style.display  = 'none';
+    document.getElementById('bibleSlideArea').style.display    = 'flex';
+    const pt = document.getElementById('previewPanelTitle');
+    if (pt) pt.textContent = `📖 ${State.currentBook} ${State.currentChapter}`;
+    return;
+  }
+
+  // Show a one-time banner if all verses are placeholders (no Bible data loaded)
+  const allPlaceholders = verses.every(v => v.text && v.text.startsWith('[') && v.text.includes('upload kjv.json'));
+  if (allPlaceholders) {
+    const banner = document.createElement('div');
+    banner.style.cssText = 'padding:10px 14px;background:rgba(201,168,76,.07);border-bottom:1px solid rgba(201,168,76,.2);display:flex;align-items:center;gap:10px;flex-shrink:0;';
+    banner.innerHTML = `
+      <span style="font-size:16px">📥</span>
+      <div style="flex:1;font-size:11px;color:var(--gold);line-height:1.5">
+        <strong>Full Bible text not loaded.</strong><br>
+        <span style="color:var(--text-sub)">Go to <strong>⚙ Settings → 📖 Bible Versions</strong> and upload kjv.json to unlock all 31,102 verses.</span>
+      </div>
+      <button onclick="window.electronAPI?.openSettings()" style="padding:5px 10px;background:rgba(201,168,76,.15);border:1px solid var(--gold-dim);border-radius:5px;color:var(--gold);font-size:10px;font-weight:700;cursor:pointer;font-family:inherit;white-space:nowrap;text-transform:uppercase;letter-spacing:.4px">Open Settings</button>
+    `;
+    body.appendChild(banner);
+  }
+
+  if (body) body.style.overflowY = 'auto';
+  verses.forEach(({ verse, text }) => {
+    const isPlaceholder = text && text.startsWith('[') && text.includes('upload kjv.json');
+    const isActive =
+      !isPlaceholder &&
+      State.previewVerse?.book === State.currentBook &&
+      State.previewVerse?.chapter === State.currentChapter &&
+      State.previewVerse?.verse === verse;
+
+    const div = document.createElement('div');
+    div.className = 'verse-row' + (isActive ? ' active' : '') + (isPlaceholder ? ' placeholder' : '');
+    div.dataset.verse = verse;
+    if (!isPlaceholder) div.title = 'Click to preview · Double-click to send Live';
+    div.innerHTML = `
+      <div class="vr-num">${verse}</div>
+      <div class="vr-text">${isPlaceholder ? `<span style="color:var(--text-dim);font-style:italic;font-size:11px">${verse} — Full text not loaded. Go to Settings › Bible Versions to upload kjv.json</span>` : text}</div>
+      ${!isPlaceholder ? `<div class="vr-actions">
+        <button class="icon-btn play" title="Preview (click)">▶</button>
+        <button class="icon-btn queue" title="Add to queue">+</button>
+      </div>` : ''}
+    `;
+
+    const ref = `${State.currentBook} ${State.currentChapter}:${verse}`;
+
+    if (!isPlaceholder) {
+      div.addEventListener('click', (e) => {
+        if (e.target.closest('.vr-actions')) return;
+        presentVerse(State.currentBook, State.currentChapter, verse, ref);
+        if (State.isLive) sendPreviewToLive();
+      });
+      div.addEventListener('dblclick', (e) => {
+        if (e.target.closest('.vr-actions')) return;
+        presentVerse(State.currentBook, State.currentChapter, verse, ref);
+        sendPreviewToLive();
+      });
+      div.querySelector('.icon-btn.play').addEventListener('click', (e) => {
+        e.stopPropagation();
+        presentVerse(State.currentBook, State.currentChapter, verse, ref);
+        if (State.isLive) sendPreviewToLive();
+      });
+      div.querySelector('.icon-btn.queue').addEventListener('click', (e) => {
+        e.stopPropagation();
+        addToQueue(State.currentBook, State.currentChapter, verse, ref);
+      });
+    }
+
+    body.appendChild(div);
+  });
+  const sr = document.getElementById('searchResults');
+  if (sr) sr.style.overflowY = 'auto';
+  try { syncBibleListHighlightAndScroll(); } catch (_) {}
+}
+
+
+function scrollElementIntoContainer(target, container, block = 'center') {
+  if (!target || !container) return;
+  const cRect = container.getBoundingClientRect();
+  const tRect = target.getBoundingClientRect();
+  const topGap = tRect.top - cRect.top;
+  const bottomGap = tRect.bottom - cRect.bottom;
+  if (block === 'center') {
+    container.scrollTop += topGap - (cRect.height / 2 - tRect.height / 2);
+  } else if (topGap < 0) {
+    container.scrollTop += topGap - 8;
+  } else if (bottomGap > 0) {
+    container.scrollTop += bottomGap + 8;
+  }
+}
+
+function highlightVerseRow(verse) {
+  const container = document.getElementById('searchResults');
+  const rows = document.querySelectorAll('#searchResults .verse-row[data-verse]');
+  if (container) container.style.overflowY = 'auto';
+  rows.forEach(r => {
+    const active = parseInt(r.dataset.verse) === verse;
+    r.classList.toggle('active', active);
+    r.classList.toggle('selected', active);
+    r.classList.toggle('current', active);
+  });
+  const target = document.querySelector(`#searchResults .verse-row[data-verse="${verse}"]`);
+  if (target && container) scrollElementIntoContainer(target, container, 'center');
+}
+
+function _bibleSelectableElements() {
+  const slideCards = Array.from(document.querySelectorAll('#bibleSlideGrid .slide-card[data-verse]'));
+  if (slideCards.length) return slideCards;
+  return Array.from(document.querySelectorAll('#searchResults .verse-row[data-verse]'));
+}
+
+function ensureBibleSelection() {
+  if (State.previewVerse) return true;
+  const items = _bibleSelectableElements();
+  if (!items.length) return false;
+  items[0].click();
+  return true;
+}
+
+function navigateBibleSelection(delta) {
+  const items = _bibleSelectableElements();
+  if (!items.length) return false;
+
+  // Primary: find the element already marked .active
+  let idx = items.findIndex(el => el.classList.contains('active'));
+
+  // FIX-1A: If no .active element, anchor to State.previewVerse so that
+  // arrow-key navigation starts from the correct verse rather than index 0.
+  // This covers the case where the verse was loaded via presentQueueItem()
+  // (clicking a schedule row) which calls highlightVerseRow() asynchronously —
+  // the .active class may not be applied yet when the user presses NEXT/PREV.
+  if (idx < 0 && State.previewVerse) {
+    idx = items.findIndex(el =>
+      String(el.dataset.verse) === String(State.previewVerse.verse) &&
+      String(el.dataset.partIdx || '0') === String(State.versePartIdx || 0)
+    );
+  }
+
+  // FIX-1B: If we still have no anchor, return false so the caller can decide
+  // what to do rather than blindly clamping to verse 1.
+  if (idx < 0) return false;
+
+  const next = idx + delta;
+  // Reached boundary — let the caller know rather than repeating the same verse
+  if (next < 0 || next >= items.length) return false;
+
+  const target = items[next];
+  if (!target) return false;
+  target.click();
+  const container = target.closest('#searchResults, #bibleSlideGrid');
+  if (container) scrollElementIntoContainer(target, container, 'nearest');
+  return true;
+}
+
+function prevChapter() {
+  const chapters = BibleDB.getChapters(State.currentBook);
+  const idx = chapters.indexOf(State.currentChapter);
+  if (idx > 0) { State.currentChapter = chapters[idx - 1]; renderSearchResults(); return; }
+  // Go to prev book
+  const books = BibleDB.ALL_BOOKS.filter(b => BibleDB.getChapters(b).length > 0);
+  const bi = books.indexOf(State.currentBook);
+  if (bi > 0) {
+    State.currentBook = books[bi - 1];
+    const chs = BibleDB.getChapters(State.currentBook);
+    State.currentChapter = chs[chs.length - 1];
+    renderSearchResults();
+  }
+}
+
+function nextChapter() {
+  const chapters = BibleDB.getChapters(State.currentBook);
+  const idx = chapters.indexOf(State.currentChapter);
+  if (idx < chapters.length - 1) { State.currentChapter = chapters[idx + 1]; renderSearchResults(); return; }
+  const books = BibleDB.ALL_BOOKS.filter(b => BibleDB.getChapters(b).length > 0);
+  const bi = books.indexOf(State.currentBook);
+  if (bi < books.length - 1) {
+    State.currentBook = books[bi + 1];
+    State.currentChapter = BibleDB.getChapters(State.currentBook)[0];
+    renderSearchResults();
+  }
+}
+
+// ─── THEME ────────────────────────────────────────────────────────────────────
+function getActiveThemeData() {
+  // Search all themes (State.themes + builtins) for current theme ID
+  const all = typeof _getAllThemes === 'function' ? _getAllThemes() : State.themes;
+  if (all.length) {
+    const found = all.find(t => t.id === State.currentTheme);
+    if (found) return found;
+  }
+  // Legacy built-in fallback
+  const BUILTIN = {
+    sanctuary: { bgType:'radial', bgColor1:'#10082a', bgColor2:'#000518', textColor:'#ede6d8', accentColor:'#c9a84c', refColor:'#c9a84c', transColor:'#6a5220', fontFamily:'Crimson Pro', fontSize:52, fontStyle:'normal', textAlign:'center', padding:80 },
+    dawn:      { bgType:'radial', bgColor1:'#1a0a08', bgColor2:'#080010', textColor:'#f0e8d8', accentColor:'#e8904c', refColor:'#e8904c', transColor:'#8a5020', fontFamily:'Crimson Pro', fontSize:52, fontStyle:'normal', textAlign:'center', padding:80 },
+    deep:      { bgType:'radial', bgColor1:'#001028', bgColor2:'#000408', textColor:'#e0ecf8', accentColor:'#4c9ae8', refColor:'#4c9ae8', transColor:'#204870', fontFamily:'Crimson Pro', fontSize:52, fontStyle:'normal', textAlign:'center', padding:80 },
+    minimal:   { bgType:'solid',  bgColor1:'#000000', bgColor2:'#000000', textColor:'#ffffff', accentColor:'#aaaaaa', refColor:'#888888', transColor:'#555555', fontFamily:'DM Sans',     fontSize:56, fontStyle:'normal', textAlign:'center', padding:80 },
+  };
+  return BUILTIN[State.currentTheme] || BUILTIN.sanctuary;
+}
+
+// Generate inline CSS background string from a theme object
+function _getBgCss(t) {
+  if (!t) return 'background:#0a0a1e;';
+  if (t.bgType === 'image' && t.bgImage) {
+    return `background:url('${t.bgImage}') center/cover no-repeat;`;
+  }
+  if (t.bgType === 'solid') return `background:${t.bgColor1 || '#0a0a1e'};`;
+  if (t.bgType === 'linear') return `background:linear-gradient(135deg,${t.bgColor1},${t.bgColor2});`;
+  return `background:radial-gradient(ellipse at 35% 45%,${t.bgColor1} 0%,${t.bgColor2} 70%,#000 100%);`;
+}
+
+function getActiveSongThemeData() {
+  const id = State.currentSongTheme;
+  if (id && State.themes.length) {
+    const found = State.themes.find(t => t.id === id && t.category === 'song');
+    if (found) return found;
+  }
+  const songTheme = State.themes.find(t => t.category === 'song');
+  if (songTheme) return songTheme;
+  return { bgType:'solid', bgColor1:'#0a0a1e', bgColor2:'#000010', textColor:'#fff',
+    accentColor:'#c9a84c', fontFamily:'Crimson Pro', fontSize:56, fontStyle:'normal',
+    textTransform:'none', lineSpacing:1.4, padding:80, shadowOn:true };  // FIX: Crimson Pro has lowercase
+}
+
+function getActivePresThemeData() {
+  const id = State.currentPresTheme;
+  if (id && State.themes.length) {
+    const found = State.themes.find(t => t.id === id && t.category === 'presentation');
+    if (found) return found;
+  }
+  const presTheme = State.themes.find(t => t.category === 'presentation');
+  if (presTheme) return presTheme;
+  return { bgType:'solid', bgColor1:'#0a0a1e', bgColor2:'#000010', titleColor:'#fff',
+    subtitleColor:'#c9a84c', noteColor:'#888', fontFamily:'Cinzel',
+    titleSize:72, subtitleSize:36, textAlign:'center', padding:80, shadowOn:true };
+}
+
+function setTheme(theme) {
+  State.currentTheme = theme;
+  document.getElementById('previewCanvas').dataset.theme = theme;
+  document.getElementById('liveCanvas').dataset.theme = theme;
+  document.querySelectorAll('.theme-swatch').forEach(sw => {
+    sw.classList.toggle('active', sw.dataset.t === theme);
+  });
+  const themeObj = State.themes?.find(t => t.id === theme);
+  const transform = (themeObj?.textTransform && themeObj.textTransform !== 'none') ? themeObj.textTransform : (State.settings?.scriptureTextTransform || 'none');
+  const previewDisplay = document.getElementById('previewDisplay');
+  const liveDisplay = document.getElementById('liveDisplay');
+  previewDisplay?.querySelectorAll('.verse-body-text').forEach(el => {
+    el.style.textTransform = transform;
+  });
+  if (State.liveContentType === 'scripture') {
+    liveDisplay?.querySelectorAll('.verse-body-text').forEach(el => {
+      el.style.textTransform = transform;
+    });
+  }
+  document.documentElement.style.setProperty('--theme-text-transform', transform);
+  if (State.isLive && State.liveContentType === 'scripture' && State.liveVerse) syncProjection();
+
+  // BUG-19 FIX: when the theme changes, the verse card grid (Program Preview
+  // slides mode) must be re-rendered — cards use _splitVerseForTheme() which
+  // is theme-aware, so the old cards show the wrong split/layout.
+  if (State.currentTab === 'book' && State.previewViewMode === 'slides') {
+    const grid = document.getElementById('bibleSlideGrid');
+    if (grid && State.currentBook && State.currentChapter) {
+      try { renderSearchResults(); } catch (_) {}
+    }
+  }
+}
+
+// Rebuild theme swatches to include custom themes
+function refreshThemeSwatches() {
+  const container = document.querySelector('.theme-swatches');
+  if (!container || !State.themes.length) return;
+  container.innerHTML = '';
+
+  // Show scripture themes in Bible/scripture context, song themes in song context
+  const isSongTab = State.currentTab === 'song';
+  const category  = isSongTab ? 'song' : 'scripture';
+  const activeId  = isSongTab ? State.currentSongTheme : State.currentTheme;
+
+  const filtered = State.themes.filter(t => (t.category || 'scripture') === category);
+  const list = filtered.length ? filtered : State.themes.slice(0, 6);
+
+  list.forEach(t => {
+    const sw = document.createElement('div');
+    sw.className = 'theme-swatch' + (t.id === activeId ? ' active' : '');
+    sw.dataset.t = t.id;
+    sw.title = t.name;
+    const bg = t.bgType === 'solid'
+      ? t.bgColor1
+      : `linear-gradient(135deg, ${t.bgColor1 || '#111'}, ${t.bgColor2 || '#000'})`;
+    sw.style.background = bg;
+    sw.addEventListener('click', () => {
+      if (isSongTab) {
+        State.currentSongTheme = t.id;
+        refreshThemeSwatches();
+        toast(`🎵 Song theme: ${t.name}`);
+      } else {
+        setTheme(t.id);
+      }
+    });
+    container.appendChild(sw);
+  });
+}
+
+// ─── WHISPER SOURCE TOGGLE ────────────────────────────────────────────────────
+// ─── TRANSCRIPTION SOURCE ─────────────────────────────────────────────────────
+// Sources: 'deepgram' (real-time WS) | 'local' (Whisper) | 'cloud' (OpenAI)
+// Deepgram streams directly from the renderer — no IPC needed
+// Local/Cloud go through the existing PCM → main process pipeline
+
+let deepgramSocket    = null;
+let deepgramConnected = false;
+
+const SRC_ORDER = ['deepgram', 'local', 'cloud']; // cycle order
+const SRC_CONFIG = {
+  deepgram: { label: 'LIVE',  color: '#2ecc71', title: 'Deepgram real-time streaming (~300ms)' },
+  local:    { label: 'LOCAL', color: '#3498db', title: 'Local Whisper (offline)'               },
+  cloud:    { label: 'CLOUD', color: '#f39c12', title: 'OpenAI Whisper API (cloud)'            },
+};
+
+function cycleTranscriptSource() {
+  const sources = SRC_ORDER; // ['deepgram', 'local', 'cloud']
+
+  // Which sources are currently available
+  const available = {
+    deepgram: !!State.settings?.deepgramKey,
+    local:    !!State.whisperLocalReady,
+    cloud:    !!State.settings?.openAiKey,
+  };
+
+  const curIdx = sources.indexOf(State.whisperSource);
+
+  // Find next available source starting from curIdx+1 (wraps around)
+  let picked = null;
+  for (let i = 1; i <= sources.length; i++) {
+    const candidate = sources[(curIdx + i) % sources.length];
+    if (available[candidate]) { picked = candidate; break; }
+  }
+
+  if (!picked) {
+    // Nothing configured — tell the user what to do
+    toast('⚠ Configure a transcription key in Settings (Deepgram / OpenAI) or install Whisper locally');
+    return;
+  }
+
+  // Show warning if skipped an unavailable source
+  const nextIdx = (curIdx + 1) % sources.length;
+  const next    = sources[nextIdx];
+  if (!available[next] && picked !== next) {
+    const skippedMsgs = {
+      deepgram: '(Deepgram key not set — add in Settings)',
+      local:    '(Local Whisper not running — run setup_whisper.bat)',
+      cloud:    '(OpenAI key not set — add in Settings)',
+    };
+    toast(`⏭ Skipped ${next.toUpperCase()} ${skippedMsgs[next]}`);
+  }
+
+  State.whisperSource = picked;
+
+  // If recording, switch live
+  if (State.isRecording) {
+    stopDeepgramSocket();
+    if (State.whisperSource === 'deepgram') startDeepgramStream();
+  }
+
+  window.electronAPI?.setWhisperSource?.(State.whisperSource);
+  updateSrcToggleUI();
+
+  const msgs = {
+    deepgram: '⚡ Deepgram — real-time streaming active',
+    local:    '💻 Local Whisper — offline active',
+    cloud:    '☁ OpenAI Whisper — cloud active',
+  };
+  toast(msgs[State.whisperSource]);
+}
+
+function updateSrcToggleUI() {
+  const dot   = document.getElementById('srcToggleDot');
+  const label = document.getElementById('srcToggleLabel');
+  const wrap  = document.getElementById('srcToggleWrap');
+  if (!dot || !label) return;
+
+  const src = State.whisperSource;
+  const cfg = SRC_CONFIG[src] || SRC_CONFIG.local;
+
+  const available = {
+    deepgram: !!State.settings?.deepgramKey,
+    local:    !!State.whisperLocalReady,
+    cloud:    !!State.settings?.openAiKey,
+  };
+  const ok = available[src];
+
+  // Dot colour: configured colour if available, grey if not
+  dot.style.background   = ok ? cfg.color : '#555';
+  dot.style.boxShadow    = ok ? `0 0 5px ${cfg.color}88` : 'none';
+  label.textContent      = cfg.label;
+  label.style.color      = ok ? cfg.color : 'var(--text-dim)';
+
+  // Tooltip shows all available sources
+  const avail = SRC_ORDER.filter(s => available[s]).map(s => SRC_CONFIG[s].label).join(' · ');
+  wrap.title = `Source: ${cfg.label} — click to cycle (${avail || 'none configured'})`;
+
+  // Always show the toggle
+  wrap.style.display = 'flex';
+}
+
+// ── Deepgram WebSocket Streaming ──────────────────────────────────────────────
+// Sends raw PCM directly to Deepgram over WebSocket — ~300ms latency
+// No chunking, no IPC, results stream back word-by-word
+
+function startDeepgramStream() {
+  const key = State.settings?.deepgramKey;
+  if (!key) return;
+
+  stopDeepgramSocket(); // close any existing
+
+  // Deepgram streaming URL — Nova-2 model, English, smart formatting
+  const url = `wss://api.deepgram.com/v1/listen?` + new URLSearchParams({
+    model:             'nova-2',
+    language:          'en-US',
+    smart_format:      'true',
+    punctuate:         'true',
+    interim_results:   'true',
+    utterance_end_ms:  '1200',
+    vad_events:        'true',
+    encoding:          'linear16',
+    sample_rate:       '16000',
+    channels:          '1',
+  });
+
+  try {
+    deepgramSocket = new WebSocket(url, ['token', key]);
+  } catch(e) {
+    console.warn('[Deepgram] WebSocket error:', e.message);
+    return;
+  }
+
+  deepgramSocket.onopen = () => {
+    deepgramConnected = true;
+    console.log('[Deepgram] Connected — streaming live');
+    toast('⚡ Deepgram connected — speak now');
+    updateSrcToggleUI();
+  };
+
+  deepgramSocket.onmessage = (evt) => {
+    try {
+      const msg = JSON.parse(evt.data);
+
+      // Real-time interim transcript
+      if (msg.type === 'Results') {
+        const alt = msg.channel?.alternatives?.[0];
+        if (!alt?.transcript) return;
+
+        if (msg.is_final) {
+          const text = alt.transcript.trim();
+          if (text) {
+            removeInterim();
+            pushTranscriptLine(text, true);
+          }
+        } else {
+          // Show interim words as they come in
+          if (alt.transcript.trim()) updateInterim(alt.transcript);
+        }
+      }
+    } catch(e) { /* ignore parse errors */ }
+  };
+
+  deepgramSocket.onerror = (e) => {
+    console.warn('[Deepgram] WebSocket error');
+    deepgramConnected = false;
+  };
+
+  deepgramSocket.onclose = (evt) => {
+    deepgramConnected = false;
+    console.log(`[Deepgram] Closed (${evt.code})`);
+    if (evt.code === 1008) toast('⚠ Deepgram: invalid API key — check Settings');
+    else if (State.isRecording && State.whisperSource === 'deepgram') {
+      // Auto-reconnect after 2s if still recording
+      setTimeout(() => {
+        if (State.isRecording && State.whisperSource === 'deepgram') startDeepgramStream();
+      }, 2000);
+    }
+  };
+}
+
+function stopDeepgramSocket() {
+  if (deepgramSocket) {
+    try {
+      // Send KeepAlive close signal to Deepgram
+      if (deepgramSocket.readyState === WebSocket.OPEN) {
+        deepgramSocket.send(JSON.stringify({ type: 'CloseStream' }));
+      }
+      deepgramSocket.close();
+    } catch(e) {}
+    deepgramSocket    = null;
+    deepgramConnected = false;
+  }
+  removeInterim();
+}
+
+// Send PCM to Deepgram socket (called from AudioWorklet handler when source=deepgram)
+function sendPcmToDeepgram(int16Buffer) {
+  if (!deepgramSocket || deepgramSocket.readyState !== WebSocket.OPEN) return;
+  deepgramSocket.send(int16Buffer);
+}
+
+// ── Old toggle aliases (keep for compat) ──────────────────────────────────────
+function toggleWhisperSource() { cycleTranscriptSource(); }
+function updateWhisperToggleUI() { updateSrcToggleUI(); }
+
+// ─── PREVIEW VIEW MODE (List ↔ Slides) ────────────────────────────────────────
+// Toggles between scrollable list and ProPresenter-style card grid
+// Applies to: Bible chapter verses, Song slides
+
+function setPreviewViewMode(mode) {
+  State.previewViewMode = mode;
+  const listBtn  = document.getElementById('viewListBtn');
+  const slideBtn = document.getElementById('viewSlideBtn');
+  if (listBtn)  { listBtn.style.background  = mode === 'list'   ? 'var(--gold)' : 'transparent';
+                  listBtn.style.color        = mode === 'list'   ? '#000' : 'var(--text-dim)'; }
+  if (slideBtn) { slideBtn.style.background = mode === 'slides' ? 'var(--gold)' : 'transparent';
+                  slideBtn.style.color       = mode === 'slides' ? '#000' : 'var(--text-dim)'; }
+
+  const tab = State.currentTab;
+
+  if (mode === 'list') {
+    // Always hide slide grid
+    document.getElementById('bibleSlideArea').style.display = 'none';
+
+    if (tab === 'song') {
+      // Stay on song view — show song slides if one is selected, else empty
+      if (State.currentSongId) {
+        document.getElementById('versePreviewArea').style.display  = 'none';
+        document.getElementById('mediaPreviewArea').style.display  = 'none';
+        document.getElementById('songPreviewArea').style.display   = 'flex';
+        renderSongSlides();
+      }
+      // else: no song selected — leave preview as-is (empty)
+    } else if (tab === 'media') {
+      // Stay on media view — show media preview if one is selected
+      if (State.currentMediaId) {
+        document.getElementById('versePreviewArea').style.display  = 'none';
+        document.getElementById('songPreviewArea').style.display   = 'none';
+        document.getElementById('mediaPreviewArea').style.display  = 'flex';
+      }
+      // else: leave as-is
+    } else {
+      // Bible / context tab — show verse canvas
+      const vpa = document.getElementById('versePreviewArea');
+      if (vpa) { vpa.style.display = 'flex'; vpa.style.flex = '1'; vpa.style.minHeight = '0'; }
+      document.getElementById('songPreviewArea').style.display  = 'none';
+      document.getElementById('mediaPreviewArea').style.display = 'none';
+      const pt = document.getElementById('previewPanelTitle');
+      if (pt) pt.textContent = '👁 Program Preview';
+      renderSearchResults();
+    }
+  } else {
+    // Slides mode — only acts on book or song tabs
+    if (tab === 'song' && State.currentSongId) {
+      renderSongSlides();
+    } else if (tab === 'book') {
+      renderSearchResults();
+    }
+    // Media tab: slides toggle has no effect
+  }
+}
+
+// Render Bible verses as slide cards (ProPresenter style) into a container
+function renderVerseCards(verses, container) {
+  container.innerHTML = '';
+  const grid = document.createElement('div');
+  grid.className = 'slide-card-grid';
+
+  verses.forEach((v) => {
+    // Calculate parts for this verse based on active theme
+    const parts = _splitVerseForTheme(v.book, v.chapter, v.verse, v.ref);
+    const needsSplit = parts.length > 1;
+
+    parts.forEach((partText, partIdx) => {
+      const card = document.createElement('div');
+      const isActivePart = State.previewVerse?.verse === v.verse &&
+                           State.previewVerse?.chapter === v.chapter &&
+                           State.previewVerse?.book === v.book &&
+                           (State.versePartIdx || 0) === partIdx;
+
+      card.className = 'slide-card verse-card-item' + (isActivePart ? ' active' : '');
+      card.dataset.verse   = v.verse;
+      card.dataset.partIdx = partIdx;
+      card.dataset.partTotal = parts.length;
+
+      // Show full part text in the card (no truncation within parts)
+      const displayText = partText.length > 180 ? partText.slice(0, 180) + '…' : partText;
+
+      // Part badge for multi-part verses
+      const partBadgeHtml = needsSplit
+        ? `<div class="slide-card-label">${partIdx + 1}/${parts.length}</div>`
+        : '';
+
+      // Footer: ref + part indicator
+      const footerText = needsSplit
+        ? `${escapeHtml(v.ref || '')} · Part ${partIdx + 1}`
+        : escapeHtml(v.ref || '');
+
+      card.innerHTML = `
+        <span class="slide-card-num">${v.verse}</span>
+        ${partBadgeHtml}
+        <div class="slide-card-content verse-card">${escapeHtml(displayText)}</div>
+        <div class="slide-card-footer">${footerText}</div>`;
+
+      card.addEventListener('click', () => {
+        // Highlight this card
+        grid.querySelectorAll('.slide-card').forEach(c => c.classList.remove('active'));
+        card.classList.add('active');
+
+        presentVerse(v.book, v.chapter, v.verse, v.ref, { parts, partIdx });
+      });
+
+      card.addEventListener('dblclick', () => {
+        State.verseParts   = parts;
+        State.versePartIdx = partIdx;
+        _updateVersePartIndicator(partIdx + 1, parts.length);
+        presentVerse(v.book, v.chapter, v.verse, v.ref, { parts, partIdx });
+        sendPreviewToLive();
+        if (State.isLive) syncProjection();
+      });
+
+      grid.appendChild(card);
+    });
+  });
+
+  container.appendChild(grid);
+}
+
+// Render a specific verse part text into the previewDisplay with theme styling
+function _renderVersePartInPreview(partText, ref, partLabel) {
+  const t = getActiveThemeData();
+  const display = document.getElementById('previewDisplay');
+  if (!display) return;
+  if (t && !t?.boxes?.length) _applyLiveThemeBackground(display, t);
+
+  if (t?.boxes?.length) {
+    // Box-based theme — render using theme boxes
+    const canvas = document.getElementById('previewCanvas');
+    const cw = canvas?.clientWidth  || 400;
+    const ch = canvas?.clientHeight || 225;
+    const sc2 = Math.min(cw / 1920, ch / 1080);
+
+    let html = '';
+    t.boxes.forEach(box => {
+      const bx = (box.x * sc2) + 'px', by = (box.y * sc2) + 'px';
+      const bw = (box.w * sc2) + 'px', bh = (box.h * sc2) + 'px';
+      const fs = Math.max(7, (box.fontSize || 52) * sc2) + 'px';
+      const textContent = (box.role === 'ref' || box.role === 'title') ? ref : partText;
+      const bgF = box.bgOpacity > 0 && box.bgFill ? `background:rgba(0,0,0,${box.bgOpacity/100});` : '';
+      const bord = box.borderW > 0 ? `border:${Math.max(1, box.borderW*sc2)}px solid ${box.borderColor||'#fff'};` : '';
+      html += `<div style="position:absolute;left:${bx};top:${by};width:${bw};height:${bh};
+        display:flex;align-items:${box.valign==='top'?'flex-start':box.valign==='bottom'?'flex-end':'center'};
+        justify-content:${box.align==='left'?'flex-start':box.align==='right'?'flex-end':'center'};
+        text-align:${box.align||'center'};overflow:hidden;padding:6px;box-sizing:border-box;${bgF}${bord}">
+        <div style="font-size:${fs};color:${box.color||'#fff'};
+          font-family:'${box.fontFamily||'Crimson Pro'}',serif;font-weight:${Number(box.fontWeight || (box.bold?700:400))};
+          font-style:${box.italic?'italic':'normal'};line-height:${box.lineSpacing||1.4};
+          letter-spacing:${(Number(box.letterSpacing||0) * sc2)}px;
+          text-shadow:${box.shadow === false ? 'none' : `${Number(box.shadowOffsetX||0)*sc2}px ${Number(box.shadowOffsetY||2)*sc2}px ${Math.max(0, Number(box.shadowBlur ?? 8))*sc2}px ${box.shadowColor || '#000000'}`};width:100%;text-align:${box.align||'center'};
+          text-transform:${box.textTransform || t.textTransform || State.settings?.scriptureTextTransform || 'none'};
+          white-space:pre-wrap">${_escapeHtmlBasic(textContent)}</div>
+      </div>`;
+    });
+    display.style.cssText = 'display:flex;position:absolute;inset:0;overflow:hidden;background:transparent';
+    display.innerHTML = `<div style="position:absolute;inset:0">${html}</div>`;
+  }
+  // Legacy themes: the existing buildVerseHTML already handles display
+}
+
+// Render song sections as slide cards
+function renderSongSlideCards(song, container) {
+  if (!song?.sections?.length) return;
+  container.innerHTML = '';
+  const grid = document.createElement('div');
+  grid.className = 'slide-card-grid';
+
+  song.sections.forEach((sec, i) => {
+    const card = document.createElement('div');
+    card.className = 'slide-card song-card';
+    if (i === State.currentSongSlideIdx) card.classList.add('active');
+
+    const lines = (sec.lines || []).filter(l => l.trim());
+    const text  = lines.join('\n');
+
+    card.innerHTML = `
+      <span class="slide-card-num">${i + 1}</span>
+      ${sec.label ? `<span class="slide-card-label">${escapeHtml(sec.label)}</span>` : ''}
+      <div class="slide-card-content">${lines.map(l => escapeHtml(l)).join('<br>')}</div>
+      <div class="slide-card-footer">${escapeHtml(song.title || '')}</div>`;
+
+    card.dataset.idx = i; // needed for arrow key navigation
+    card.addEventListener('click',  () => previewSongSlide(i));
+    card.addEventListener('dblclick', () => presentSongSlide(i));
+    grid.appendChild(card);
+  });
+
+  container.appendChild(grid);
+}
+
+// ─── MODE TOGGLES ─────────────────────────────────────────────────────────────
+function toggleMode() {
+  State.isOnline = !State.isOnline;
+  State.settings.onlineMode = State.isOnline;  // FIX: persist across restart
+  const pill  = document.getElementById('modeToggle');
+  const label = document.getElementById('modeLabel');
+  pill.className  = 'status-pill ' + (State.isOnline ? 'online' : 'offline');
+  label.textContent = State.isOnline ? 'Online' : 'Offline';
+  // Save immediately so the mode survives app restart
+  if (window.electronAPI) {
+    window.electronAPI.getSettings().then(s => {
+      window.electronAPI.saveSettings({ ...s, onlineMode: State.isOnline });
+    }).catch(() => {});
+  }
+  // NOTE: offline mode only disables Claude AI — keyword/verbal/direct detection always runs
+  if (window.AIDetection) AIDetection.setEnabled(State.isOnline);
+  toast(State.isOnline
+    ? '🌐 Online — Claude AI + keyword detection active'
+    : '📴 Offline — keyword & verbal detection active');
+}
+
+function setDisplayMode(auto) {
+  State.isAutoMode = auto;
+  const badge = document.getElementById('displayModeBadge');
+  badge.textContent = auto ? 'Auto' : 'Manual';
+  badge.className = 'mode-badge ' + (auto ? 'auto' : 'manual');
+  toast(auto ? '🤖 Auto mode active' : '🖐 Manual mode active');
+}
+
+// ─── PROJECTION ───────────────────────────────────────────────────────────────
+async function openProjection() {
+  if (window.electronAPI) {
+    const displays = await window.electronAPI.getDisplays();
+    const secondDisplay = displays.find(d => !d.isPrimary);
+    await window.electronAPI.openProjection(secondDisplay?.id || displays[0].id);
+    if (State.isLive) syncProjection();
+    else if (window.electronAPI?.clearProjection) await window.electronAPI.clearProjection();
+    toast('⛶ Projection window opened');
+  } else {
+    openFullscreenPreview();
+  }
+}
+
+function openFullscreenPreview() {
+  const overlay = document.getElementById('projOverlay');
+  const inner = document.getElementById('projInner');
+
+  if (State.previewVerse || State.liveVerse) {
+    const v = State.previewVerse || State.liveVerse;
+    const text = getVerseText(v.book, v.chapter, v.verse);
+    if (text) {
+      inner.innerHTML = `
+        <div class="proj-ref">${v.ref} &nbsp;·&nbsp; ${State.currentTranslation}</div>
+        <div class="proj-text"><sup style="font-size:26px;color:var(--gold)">${v.verse}</sup>${text}</div>
+        <div class="proj-trans">${State.currentTranslation}</div>
+      `;
+    }
+  } else {
+    inner.innerHTML = `<div style="font-size:80px;opacity:0.08;font-family:'Cinzel',serif">✝</div><div style="color:#555;font-size:18px;margin-top:20px">No verse selected</div>`;
+  }
+
+  overlay.classList.add('show');
+  overlay.style.display = 'flex';
+}
+
+function closeFullscreenPreview() {
+  const overlay = document.getElementById('projOverlay');
+  overlay.classList.remove('show');
+  overlay.style.display = 'none';
+}
+
+// ─── SERMON NOTES ─────────────────────────────────────────────────────────────
+async function generateSermonNotes() {
+  const output = document.getElementById('notesOutput');
+  if (!State.transcriptLines.length) {
+    output.textContent = '⚠ No transcript available. Start transcription first.';
+    return;
+  }
+  if (!State.settings.apiKey) {
+    output.textContent = '⚠ Claude API key required. Add it in Settings.';
+    return;
+  }
+
+  output.textContent = '⏳ Generating notes with AI…';
+
+  try {
+    const transcript = State.transcriptLines.map(l => l.text).join('\n');
+    const notes = await AIDetection.generateSermonNotes(transcript);
+    State.generatedNotes = notes;
+
+    let formatted = '';
+    if (notes.title) formatted += `TITLE: ${notes.title}\n\n`;
+    if (notes.topic) formatted += `TOPIC: ${notes.topic}\n\n`;
+    if (notes.summary) formatted += `SUMMARY:\n${notes.summary}\n\n`;
+    if (notes.mainPoints?.length) {
+      formatted += 'MAIN POINTS:\n';
+      notes.mainPoints.forEach((p, i) => {
+        formatted += `\n${i+1}. ${p.heading}\n${p.content}`;
+        if (p.scriptures?.length) formatted += `\n   Scripture: ${p.scriptures.join(', ')}`;
+        formatted += '\n';
+      });
+    }
+    if (notes.keyVerses?.length) {
+      formatted += '\nKEY VERSES:\n';
+      notes.keyVerses.forEach(v => { formatted += `• ${v.ref}: ${v.text}\n`; });
+    }
+    if (notes.practicalApplications?.length) {
+      formatted += '\nPRACTICAL APPLICATIONS:\n';
+      notes.practicalApplications.forEach(a => { formatted += `• ${a}\n`; });
+    }
+    if (notes.closingThought) formatted += `\nCLOSING THOUGHT:\n${notes.closingThought}\n`;
+
+    output.textContent = formatted || JSON.stringify(notes, null, 2);
+    toast('✦ Sermon notes generated');
+  } catch (e) {
+    output.textContent = `⚠ Error: ${e.message}`;
+  }
+}
+
+async function exportNotes() {
+  const content = document.getElementById('notesOutput').textContent;
+  if (!content || content.startsWith('Notes will')) { toast('⚠ Generate notes first'); return; }
+  if (window.electronAPI) {
+    await window.electronAPI.exportTranscript({ content, defaultName: 'sermon-notes.txt' });
+    toast('↓ Notes exported');
+  }
+}
+
+// ─── NDI PANEL ────────────────────────────────────────────────────────────────
+async function openNdiPanel() {
+  showModal('ndiOverlay');
+  if (!window.electronAPI) return;
+  const info = await window.electronAPI.ndiStatus().catch(() => ({}));
+  updateNdiPanel(info);
+}
+
+function updateNdiPanel(info) {
+  if (!info) return;
+  const statusLabel = document.getElementById('ndiStatusLabel');
+  const methodLabel = document.getElementById('ndiMethodLabel');
+  const startBtn    = document.getElementById('ndiStartBtn');
+  const stopBtn     = document.getElementById('ndiStopBtn');
+  const activeInfo  = document.getElementById('ndiGrandioseOk');
+  const streamUrls  = document.getElementById('ndiStreamUrls');
+  const offInfo     = document.getElementById('ndiOffInfo');
+  const obsUrlEl    = document.getElementById('ndiObsUrl');
+  const vmixUrlEl   = document.getElementById('ndiVmixUrl');
+
+  if (!statusLabel) return;
+
+  const { status, ndiSdkActive, obsUrl, vmixUrl, clientCount, addonState, addonLabel } = info;
+  const isActive = status === 'running' || status === 'fallback';
+
+  if (isActive) {
+    if (ndiSdkActive) {
+      statusLabel.textContent = '🟢 NDI Output Running — native NDI (official SDK)';
+      methodLabel.textContent = 'In OBS/vMix: look for "AnchorCast" in NDI Sources';
+      if (activeInfo) {
+        activeInfo.querySelector('div').innerHTML =
+          '✓ <strong>Native NDI active</strong> — AnchorCast appears as an NDI source in OBS, vMix, Wirecast etc.';
+      }
+    } else {
+      statusLabel.textContent = `🟡 Live Stream Running — MJPEG (${clientCount || 0} receiver(s))`;
+      methodLabel.textContent = 'Add as Browser Source in OBS, or Web Browser input in vMix';
+      if (activeInfo) {
+        activeInfo.querySelector('div').innerHTML =
+          '✓ <strong>MJPEG stream active</strong> — connect OBS or vMix using the URLs below. ' +
+          '<span style="color:var(--text-dim)">Build ndi-addon for native NDI instead.</span>';
+      }
+    }
+  } else {
+    const addonReady = addonState === 'ready';
+    statusLabel.textContent = 'External Output Off';
+    methodLabel.textContent = addonReady
+      ? 'Click Start — native NDI SDK detected, will appear as NDI source'
+      : 'Click Start — MJPEG stream (build ndi-addon for native NDI)';
+  }
+
+  if (startBtn) startBtn.style.display = isActive ? 'none' : '';
+  if (stopBtn)  stopBtn.style.display  = isActive ? ''     : 'none';
+  if (activeInfo) activeInfo.style.display = isActive ? '' : 'none';
+  if (streamUrls) streamUrls.style.display = (isActive && !ndiSdkActive) ? '' : 'none';
+  if (offInfo)    offInfo.style.display    = isActive ? 'none' : '';
+
+  if (obsUrlEl  && obsUrl)  obsUrlEl.textContent  = obsUrl;
+  if (vmixUrlEl && vmixUrl) vmixUrlEl.textContent = vmixUrl;
+}
+
+// ─── MODAL HELPERS ────────────────────────────────────────────────────────────
+function showModal(id) {
+  const el = document.getElementById(id);
+  el.classList.add('show');
+}
+function closeModal(id) {
+  const el = document.getElementById(id);
+  el.classList.remove('show');
+}
+
+// ─── TOAST ────────────────────────────────────────────────────────────────────
+let toastTimer = null;
+function toast(msg) {
+  const el = document.getElementById('toast');
+  el.textContent = msg;
+  el.classList.add('show');
+  clearTimeout(toastTimer);
+  toastTimer = setTimeout(() => el.classList.remove('show'), 2600);
+}
+
+// ─── THEME LIBRARY TAB ────────────────────────────────────────────────────────
+
+let _themeCategory = 'song'; // active category in Themes tab
+let _themeFilter   = '';
+let _themeCtxId    = null;   // theme id under right-click
+
+// Built-in themes mirrored here so the grid works without opening the full designer
+const THEME_BUILTINS = [
+  // Song — use fonts with proper lowercase glyphs (Cinzel is ALL-CAPS only)
+  { id:'song_sanctuary', category:'song', name:'Sanctuary', builtIn:true, bgType:'solid', bgColor1:'#0a0a1e', textColor:'#fff', accentColor:'#c9a84c', fontFamily:'Crimson Pro', fontSize:56 },
+  { id:'song_dawn', category:'song', name:'Dawn Worship', builtIn:true, bgType:'radial', bgColor1:'#1a0c08', bgColor2:'#080010', textColor:'#f0e8d8', accentColor:'#e8904c', fontFamily:'Crimson Pro', fontSize:56 },
+  { id:'song_minimal', category:'song', name:'Minimal', builtIn:true, bgType:'solid', bgColor1:'#000', textColor:'#fff', accentColor:'#aaa', fontFamily:'DM Sans', fontSize:56 },
+  { id:'song_midnight', category:'song', name:'Midnight Blue', builtIn:true, bgType:'linear', bgColor1:'#001040', bgColor2:'#000820', textColor:'#e0ecff', accentColor:'#4c9ae8', fontFamily:'DM Sans', fontSize:54 },
+  // Scripture
+  { id:'sanctuary', category:'scripture', name:'Sanctuary', builtIn:true, bgType:'radial', bgColor1:'#10082a', bgColor2:'#000518', textColor:'#ede6d8', accentColor:'#c9a84c', fontFamily:'Crimson Pro', fontSize:48 },
+  { id:'dawn', category:'scripture', name:'Dawn', builtIn:true, bgType:'radial', bgColor1:'#1a0c08', bgColor2:'#080010', textColor:'#f0e8d8', accentColor:'#e8904c', fontFamily:'Crimson Pro', fontSize:48 },
+  { id:'deep', category:'scripture', name:'Deep Water', builtIn:true, bgType:'radial', bgColor1:'#001028', bgColor2:'#000408', textColor:'#e0ecf8', accentColor:'#4c9ae8', fontFamily:'Crimson Pro', fontSize:48 },
+  { id:'minimal', category:'scripture', name:'Minimal', builtIn:true, bgType:'solid', bgColor1:'#000', textColor:'#fff', accentColor:'#aaa', fontFamily:'DM Sans', fontSize:52 },
+  // Presentation
+  { id:'pres_classic', category:'presentation', name:'Classic Dark', builtIn:true, bgType:'solid', bgColor1:'#0a0a1e', titleColor:'#fff', subtitleColor:'#c9a84c', fontFamily:'Cinzel', titleSize:72 },
+  { id:'pres_modern', category:'presentation', name:'Modern', builtIn:true, bgType:'linear', bgColor1:'#1a1a2e', bgColor2:'#16213e', titleColor:'#e8e8f0', subtitleColor:'#4c9ae8', fontFamily:'DM Sans', titleSize:64 },
+  { id:'pres_worship', category:'presentation', name:'Worship', builtIn:true, bgType:'radial', bgColor1:'#1a0a08', bgColor2:'#080010', titleColor:'#f0e8d8', subtitleColor:'#e8904c', fontFamily:'Cinzel', titleSize:68 },
+];
+
+function _getAllThemes() {
+  // Prefer State.themes (full data from disk, may have bgImage/bgVideo)
+  // Fall back to THEME_BUILTINS for any that aren't in State.themes
+  const stateMap = new Map((State.themes || []).map(t => [t.id, t]));
+  const result = [];
+  // Add all State.themes first (they have full data)
+  (State.themes || []).forEach(t => result.push(t));
+  // Add any THEME_BUILTINS not already in State.themes
+  THEME_BUILTINS.forEach(bt => {
+    if (!stateMap.has(bt.id)) result.unshift(bt);
+  });
+  return result;
+}
+
+function setThemeCategory(cat) {
+  _themeCategory = cat;
+  ['song','scripture','presentation'].forEach(c => {
+    document.getElementById('tcat-'+c)?.classList.toggle('active', c === cat);
+  });
+  const ctxLabel = document.getElementById('themeCtxLabel');
+  if (ctxLabel) ctxLabel.textContent = cat.charAt(0).toUpperCase() + cat.slice(1);
+  renderThemeGrid();
+  // Refresh Program Preview to show this category's default theme
+  if (State.currentTab === 'theme') {
+    const previewDisplay = document.getElementById('previewDisplay');
+    if (previewDisplay) {
+      previewDisplay.innerHTML = '';  // FIX: clear stale verse content
+      previewDisplay.style.display = 'flex';
+      _renderThemePreview(previewDisplay);
+    }
+  }
+}
+
+function filterThemeGrid(val) {
+  _themeFilter = val;
+  renderThemeGrid();
+}
+
+async function loadThemeGrid() {
+  if (window.electronAPI) {
+    try {
+      const loaded = await window.electronAPI.getThemes() || [];
+      // Merge: loaded themes (may have full bgImage data) + any THEME_BUILTINS not in loaded
+      const loadedIds = new Set(loaded.map(t => t.id));
+      const missingBuiltins = THEME_BUILTINS.filter(b => !loadedIds.has(b.id));
+      State.themes = [...missingBuiltins, ...loaded];
+    } catch(e) {
+      State.themes = [...THEME_BUILTINS];
+    }
+  } else {
+    State.themes = [...THEME_BUILTINS];
+  }
+  renderThemeGrid();
+  // Show preview of current category default theme (only if still on theme tab)
+  if (State.currentTab === 'theme') {
+    const previewDisplay = document.getElementById('previewDisplay');
+    if (previewDisplay) {
+      previewDisplay.innerHTML = '';  // FIX: clear any stale verse content
+      previewDisplay.style.display = 'flex';
+      _renderThemePreview(previewDisplay);
+    }
+  }
+}
+
+function _themeBgStyle(t) {
+  if (!t) return '#111';
+  if (t.bgType === 'image' && t.bgImage) {
+    // bgImage may be base64 or a file path - both work as CSS url()
+    return `url('${t.bgImage}') center/cover no-repeat`;
+  }
+  if (t.bgType === 'video') {
+    // Can't show video frame as CSS, use a teal-tinted dark gradient as hint
+    return 'linear-gradient(135deg,#001a28 0%,#002030 50%,#000a0f 100%)';
+  }
+  if (t.bgType === 'solid')  return t.bgColor1 || '#111';
+  if (t.bgType === 'linear') return `linear-gradient(135deg,${t.bgColor1||'#111'},${t.bgColor2||'#000'})`;
+  return `radial-gradient(ellipse at 35% 45%,${t.bgColor1||'#111'} 0%,${t.bgColor2||'#000'} 70%,#000 100%)`;
+}
+
+function renderThemeGrid() {
+  const grid  = document.getElementById('themeGrid');
+  const empty = document.getElementById('themeGridEmpty');
+  if (!grid) return;
+
+  grid.querySelectorAll('.theme-grid-thumb').forEach(e => e.remove());
+
+  const defaultId = _themeCategory === 'song' ? State.currentSongTheme
+    : _themeCategory === 'presentation' ? State.currentPresTheme
+    : State.currentTheme;
+
+  const all = _getAllThemes().filter(t =>
+    t.category === _themeCategory &&
+    (!_themeFilter || t.name.toLowerCase().includes(_themeFilter.toLowerCase()))
+  );
+
+  if (!all.length) {
+    if (empty) empty.style.display = '';
+    return;
+  }
+  if (empty) empty.style.display = 'none';
+
+  all.forEach(t => {
+    const isDefault = t.id === defaultId;
+    const card = document.createElement('div');
+    card.className = 'theme-grid-thumb' + (isDefault ? ' active' : '');
+    card.dataset.tid = t.id;
+
+    // Canvas preview — 16:9 mini render
+    const canvas = document.createElement('div');
+    canvas.className = 'theme-grid-canvas';
+    canvas.style.background = _themeBgStyle(t);
+    canvas.style.position = 'relative';
+    canvas.style.overflow = 'hidden';
+    if (t.bgType === 'image' && t.bgImage) {
+      const imgUrl = _normalizeThemeMediaUrl(t.bgImage);
+      canvas.style.backgroundImage = `url('${imgUrl}')`;
+      canvas.style.backgroundSize = 'cover';
+      canvas.style.backgroundPosition = 'center';
+      canvas.style.backgroundRepeat = 'no-repeat';
+    }
+    if (t.bgType === 'video' && t.bgVideo) {
+      const v = document.createElement('video');
+      v.muted = true; v.defaultMuted = true; v.loop = true; v.autoplay = true; v.playsInline = true;
+      v.setAttribute('muted','');
+      v.src = _normalizeThemeMediaUrl(t.bgVideo);
+      v.preload = 'metadata';
+      v.style.cssText = 'position:absolute;inset:0;width:100%;height:100%;object-fit:cover;z-index:0;background:#000';
+      canvas.appendChild(v);
+      v.play().catch(()=>{});
+    }
+
+    // Video/image badge
+    if (t.bgType === 'video') {
+      const vb = document.createElement('div');
+      vb.style.cssText = 'position:absolute;top:3px;right:3px;font-size:8px;background:rgba(0,40,60,.8);color:#4cf;padding:1px 5px;border-radius:3px;font-weight:700;z-index:2';
+      vb.textContent = '▶ Video';
+      canvas.appendChild(vb);
+    } else if (t.bgType === 'image' && t.bgImage) {
+      const ib = document.createElement('div');
+      ib.style.cssText = 'position:absolute;top:3px;right:3px;font-size:8px;background:rgba(0,0,0,.7);color:#afc;padding:1px 5px;border-radius:3px;z-index:2';
+      ib.textContent = '🖼 Image';
+      canvas.appendChild(ib);
+    }
+
+    // Sample text inside preview
+    const preview = document.createElement('div');
+    preview.style.cssText = 'position:relative;z-index:1;text-align:center;padding:6px;width:100%;overflow:hidden;background:linear-gradient(180deg,rgba(0,0,0,.08),rgba(0,0,0,.28))';
+
+    if (t.category === 'presentation') {
+      preview.innerHTML = `
+        <div style="font-size:9px;font-weight:700;color:${t.titleColor||'#fff'};font-family:'${t.fontFamily||'Cinzel'}',serif;line-height:1.2;text-shadow:0 1px 3px rgba(0,0,0,.8)">LOVE OF GOD</div>
+        <div style="font-size:6px;color:${t.subtitleColor||'#c9a84c'};font-family:'${t.fontFamily||'Cinzel'}',serif;margin-top:3px;font-style:italic">Sunday Service</div>`;
+    } else if (t.category === 'song') {
+      preview.innerHTML = `
+        <div style="font-size:6px;color:${t.accentColor||'#c9a84c'};letter-spacing:.1em;text-transform:uppercase;margin-bottom:3px;font-family:'${t.fontFamily||'Cinzel'}',serif">Amazing Grace · Verse 1</div>
+        <div style="font-size:8px;color:${t.textColor||'#fff'};font-family:'${t.fontFamily||'Cinzel'}',serif;line-height:1.3;text-shadow:0 1px 3px rgba(0,0,0,.8)">Amazing grace<br>how sweet the sound</div>`;
+    } else {
+      preview.innerHTML = `
+        <div style="font-size:6px;color:${t.accentColor||'#c9a84c'};letter-spacing:.1em;text-transform:uppercase;margin-bottom:3px;font-family:'${t.fontFamily||'Crimson Pro'}',serif">John 3:16</div>
+        <div style="font-size:7px;color:${t.textColor||'#ede6d8'};font-family:'${t.fontFamily||'Crimson Pro'}',serif;line-height:1.4;text-shadow:0 1px 3px rgba(0,0,0,.8)">For God so loved<br>the world…</div>`;
+    }
+
+    canvas.appendChild(preview);
+    card.appendChild(canvas);
+
+    // Label
+    const label = document.createElement('div');
+    label.className = 'theme-grid-label';
+    label.textContent = t.name;
+    card.appendChild(label);
+
+    const tag = document.createElement('div');
+    tag.className = 'theme-grid-tag';
+    tag.textContent = t.builtIn ? 'Built-in' : 'Custom';
+    card.appendChild(tag);
+
+    // Click → preview only (does NOT set as default)
+    card.addEventListener('click', () => selectThemeInGrid(t.id));
+    // Right-click → context menu
+    card.addEventListener('contextmenu', e => {
+      e.preventDefault();
+      _themeCtxId = t.id;
+      State.currentThemeCtxId = t.id;
+      showThemeContextMenu(e);
+    });
+
+    grid.appendChild(card);
+  });
+}
+
+// Render a full-quality theme preview into the Program Preview panel
+function _renderThemePreview(container, id) {
+  const themeId = id || (
+    _themeCategory === 'song'         ? State.currentSongTheme :
+    _themeCategory === 'presentation' ? State.currentPresTheme :
+    State.currentTheme
+  );
+  const t = _getAllThemes().find(x => x.id === themeId) ||
+            _getAllThemes().find(x => x.category === _themeCategory);
+  if (!t) return;
+
+  // Apply background to the PARENT canvas (previewCanvas), not just the display div
+  const canvas = document.getElementById('previewCanvas');
+  if (canvas) {
+    // Clear old theme class backgrounds
+    canvas.style.background = '';
+    canvas.removeAttribute('data-theme');
+
+    if (t.bgType === 'image' && t.bgImage) {
+      const imgUrl = _normalizeThemeMediaUrl(t.bgImage);
+      canvas.style.backgroundImage = `url('${imgUrl}')`;
+      canvas.style.backgroundSize = 'cover';
+      canvas.style.backgroundPosition = 'center';
+      canvas.style.backgroundRepeat = 'no-repeat';
+    } else if (t.bgType === 'video' && t.bgVideo) {
+      canvas.style.backgroundImage = 'none';
+      canvas.style.background = '#000';
+      // Create / reuse a video element in the canvas
+      let vid = document.getElementById('themePreviewVideo');
+      if (!vid) {
+        vid = document.createElement('video');
+        vid.id = 'themePreviewVideo';
+        vid.style.cssText = 'position:absolute;inset:0;width:100%;height:100%;object-fit:cover;z-index:0;pointer-events:none';
+        vid.loop = true; vid.muted = true; vid.playsInline = true;
+        canvas.insertBefore(vid, canvas.firstChild);
+      }
+      const videoUrl = _normalizeThemeMediaUrl(t.bgVideo);
+      if (vid.dataset.mediaUrl !== videoUrl) { vid.src = videoUrl; vid.dataset.mediaUrl = videoUrl; }
+      vid.style.display = 'block';
+      vid.play().catch(() => {});
+    } else {
+      // Stop any preview video
+      const vid = document.getElementById('themePreviewVideo');
+      if (vid) { vid.pause(); vid.src = ''; vid.style.display = 'none'; }
+      canvas.style.backgroundImage = 'none';
+      if (t.bgType === 'solid') canvas.style.background = t.bgColor1 || '#0a0a1e';
+      else if (t.bgType === 'linear') canvas.style.background = `linear-gradient(135deg,${t.bgColor1||'#0a0a1e'},${t.bgColor2||'#000'})`;
+      else canvas.style.background = `radial-gradient(ellipse at 35% 45%,${t.bgColor1||'#0a0a1e'} 0%,${t.bgColor2||'#000'} 70%,#000 100%)`;
+    }
+
+    // Overlay
+    const ovAlpha = (t.bgOverlay || 0) / 100;
+    let bgVeil = document.getElementById('themePreviewVeil');
+    if (ovAlpha > 0) {
+      if (!bgVeil) {
+        bgVeil = document.createElement('div');
+        bgVeil.id = 'themePreviewVeil';
+        bgVeil.style.cssText = 'position:absolute;inset:0;pointer-events:none;z-index:1';
+        canvas.insertBefore(bgVeil, canvas.firstChild);
+      }
+      bgVeil.style.background = `rgba(0,0,0,${ovAlpha})`;
+      bgVeil.style.display = 'block';
+    } else if (bgVeil) {
+      bgVeil.style.display = 'none';
+    }
+  }
+
+  // Now set content in the container (previewDisplay)
+  container.style.cssText = 'display:flex;align-items:center;justify-content:center;' +
+    'height:100%;position:relative;z-index:2;overflow:hidden;background:transparent;padding:0;';
+  container.style.pointerEvents = 'none';
+
+  // ── Box-based theme (new format) ──
+  if (t.boxes && t.boxes.length > 0) {
+    const CW = 1920, CH = 1080;
+    const cw = canvas?.clientWidth  || container.clientWidth  || 400;
+    const ch = canvas?.clientHeight || container.clientHeight || 225;
+    const sc = Math.min(cw / CW, ch / CH);
+
+    // Use category-appropriate PLACEHOLDER text — never box.text which may contain
+    // live verse content stored when the theme was last applied.
+    const _placeholderMain = t.category === 'song'
+      ? 'Amazing grace, how sweet the sound\nThat saved a wretch like me'
+      : t.category === 'presentation'
+      ? 'LOVE OF GOD\nSunday Morning Service'
+      : 'For God so loved the world, that He gave His only begotten Son.';
+    const _placeholderRef = t.category === 'song'
+      ? 'Amazing Grace · Verse 1'
+      : t.category === 'presentation'
+      ? 'Introduction'
+      : 'John 3:16 · KJV';
+
+    let boxHtml = '';
+    t.boxes.forEach(box => {
+      const bx = (box.x * sc) + 'px', by = (box.y * sc) + 'px';
+      const bw = (box.w * sc) + 'px', bh = (box.h * sc) + 'px';
+      const fs = Math.max(7, (box.fontSize || 52) * sc) + 'px';
+      const sh = '0 1px 4px rgba(0,0,0,.9)';
+      const bgF = box.bgOpacity > 0 && box.bgFill
+        ? `background:rgba(${parseInt(box.bgFill.slice(1,3)||'0',16)},${parseInt(box.bgFill.slice(3,5)||'0',16)},${parseInt(box.bgFill.slice(5,7)||'0',16)},${box.bgOpacity/100});` : '';
+      const bord = box.borderW > 0 ? `border:${Math.max(1,box.borderW*sc)}px solid ${box.borderColor||'#fff'};` : '';
+      // Use placeholder text based on box role — never live verse text
+      const previewText = box.role === 'ref' ? _placeholderRef : _placeholderMain;
+      boxHtml += `<div style="position:absolute;left:${bx};top:${by};width:${bw};height:${bh};
+        display:flex;align-items:${box.valign==='top'?'flex-start':box.valign==='bottom'?'flex-end':'center'};
+        justify-content:${box.align==='left'?'flex-start':box.align==='right'?'flex-end':'center'};
+        text-align:${box.align||'center'};overflow:hidden;padding:4px;box-sizing:border-box;${bgF}${bord}">
+        <div style="font-size:${fs};color:${box.color||'#fff'};
+          font-family:'${box.fontFamily||'DM Sans'}',sans-serif;font-weight:${box.bold?'700':'400'};
+          font-style:${box.italic?'italic':'normal'};line-height:${box.lineSpacing||1.4};
+          text-shadow:${sh};white-space:pre-wrap;width:100%;text-align:${box.align||'center'}"
+        >${escapeHtml(previewText)}</div>
+      </div>`;
+    });
+    container.innerHTML = `<div style="position:absolute;inset:0">${boxHtml}</div>`;
+    container.style.position = 'absolute';
+    container.style.inset = '0';
+    return;
+  }
+
+  // ── Legacy property-based theme ──
+  const ff  = t.fontFamily || (t.category === 'scripture' ? 'Crimson Pro' : 'Cinzel');
+  const col = t.textColor  || (t.category === 'scripture' ? '#ede6d8' : '#fff');
+  const acc = t.accentColor || t.refColor || '#c9a84c';
+  const fs  = t.fontSize || (t.category === 'presentation' ? (t.titleSize||72) : 48);
+  const ls  = t.lineSpacing || 1.5;
+  const sh  = '0 2px 10px rgba(0,0,0,.9)';
+
+  let inner = '';
+  if (t.category === 'presentation') {
+    inner = `<div style="width:100%;text-align:center">
+      <div style="font-size:clamp(16px,${(t.titleSize||72)/16}vw,${t.titleSize||72}px);color:${t.titleColor||'#fff'};
+        font-family:'${ff}',serif;font-weight:700;text-shadow:${sh};line-height:1.2;margin-bottom:14px">LOVE OF GOD</div>
+      <div style="font-size:clamp(10px,${(t.subtitleSize||36)/16}vw,${t.subtitleSize||36}px);color:${t.subtitleColor||acc};
+        font-family:'${ff}',serif;font-style:italic;text-shadow:${sh}">Sunday Morning Service</div>
+    </div>`;
+  } else if (t.category === 'song') {
+    inner = `<div style="width:100%;text-align:${t.textAlign||'center'}">
+      <div style="font-size:clamp(8px,1.1vw,14px);color:${acc};letter-spacing:.18em;
+        text-transform:uppercase;margin-bottom:12px;font-family:'${ff}',serif;opacity:.8">Amazing Grace · Verse 1</div>
+      <div style="font-size:clamp(13px,${fs/16}vw,${fs}px);color:${col};font-family:'${ff}',serif;
+        font-style:${t.fontStyle||'normal'};line-height:${ls};text-shadow:${sh}">
+        Amazing grace, how sweet the sound<br>That saved a wretch like me</div>
+    </div>`;
+  } else {
+    const numHtml = t.showVerseNum !== false
+      ? `<span style="color:${acc};vertical-align:super;font-size:.55em;margin-right:4px">16</span>` : '';
+    inner = `<div style="width:100%;text-align:${t.textAlign||'center'}">
+      <div style="font-size:clamp(9px,1.2vw,15px);color:${t.refColor||acc};letter-spacing:.22em;
+        text-transform:uppercase;margin-bottom:12px;font-family:'${ff}',serif;font-weight:500">John 3:16</div>
+      <div style="font-size:clamp(12px,${fs/16}vw,${fs}px);color:${col};font-family:'${ff}',serif;
+        font-style:${t.fontStyle||'normal'};line-height:${ls};text-shadow:${sh}">
+        ${numHtml}For God so loved the world that He gave His only begotten Son.</div>
+      <div style="font-size:clamp(7px,.8vw,11px);color:${t.transColor||'#555'};letter-spacing:.25em;
+        text-transform:uppercase;margin-top:10px;opacity:.7;font-family:'${ff}',serif">NKJV</div>
+    </div>`;
+  }
+  container.innerHTML = inner;
+}
+function showThemeContextMenu(e) {
+  const menu = document.getElementById('themeContextMenu');
+  if (!menu) return;
+  menu.style.display = 'block';
+  const x = Math.min(e.clientX, window.innerWidth  - 230);
+  const y = Math.min(e.clientY, window.innerHeight - 240);
+  menu.style.left = x + 'px';
+  menu.style.top  = y + 'px';
+  // Update dynamic label
+  const cat = _themeCategory.charAt(0).toUpperCase() + _themeCategory.slice(1);
+  const ctxLabel = document.getElementById('themeCtxLabel');
+  if (ctxLabel) ctxLabel.textContent = cat;
+  // Show/hide Edit based on whether a theme is selected
+  const editBtn = document.getElementById('themeCtxEdit');
+  if (editBtn) editBtn.style.display = _themeCtxId ? '' : 'none';
+  setTimeout(() => document.addEventListener('click', _hideThemeCtx, { once: true }), 10);
+}
+
+function _hideThemeCtx() {
+  const menu = document.getElementById('themeContextMenu');
+  if (menu) menu.style.display = 'none';
+  _themeCtxId = null;
+}
+
+function openThemeEditorFor(id) {
+  _hideThemeCtx();
+  if (window.electronAPI) {
+    window.electronAPI.openThemeDesigner({
+      themeId:  id || null,
+      category: _themeCategory
+    });
+  }
+}
+
+function selectThemeInGrid(id) {
+  // Highlight + preview AND apply the theme live immediately
+  _themeCtxId = id;
+  State.currentThemeCtxId = id;
+  _applyThemeLive(id);
+  // For song and presentation themes, save immediately on click (single-click = apply + persist)
+  // Scripture themes require explicit "Set As Default" to avoid accidental live changes
+  if (_themeCategory === 'song' || _themeCategory === 'presentation') {
+    applyThemeFromGrid(id);
+    return; // applyThemeFromGrid already calls renderThemeGrid + preview
+  }
+  renderThemeGrid();
+  const previewDisplay = document.getElementById('previewDisplay');
+  if (previewDisplay) {
+    previewDisplay.style.display = 'flex';
+    _renderThemePreview(previewDisplay, id);
+  }
+}
+
+// Apply theme live without saving as default
+function _applyThemeLive(id) {
+  const t = _getAllThemes().find(x => x.id === id);
+  if (!t) return;
+  if (_themeCategory === 'scripture') {
+    State.currentTheme = id;
+    // Update theme swatches UI
+    document.querySelectorAll('.theme-swatch').forEach(sw => {
+      sw.classList.toggle('active', sw.dataset.t === id);
+    });
+    // Update canvas preview
+    const pc = document.getElementById('previewCanvas');
+    const lc = document.getElementById('liveCanvas');
+    if (pc) pc.dataset.theme = id;
+    if (lc) lc.dataset.theme = id;
+    if (State.isLive && State.liveVerse) syncProjection();
+  } else if (_themeCategory === 'song') {
+    State.currentSongTheme = id;
+    // If a song is currently live, re-send with new theme
+    if (State.isLive && State.currentSongId !== null && State.currentSongSlideIdx !== null) {
+      const song = (State.songs || []).find(s => String(s.id) === String(State.currentSongId));
+      if (song) sendSongToProjection(song, State.currentSongSlideIdx);
+    }
+  } else if (_themeCategory === 'presentation') {
+    State.currentPresTheme = id;
+  }
+}
+
+function applyThemeFromGrid(id) {
+  // Set as default (saves to settings disk) AND apply live
+  const t = _getAllThemes().find(x => x.id === id);
+  _applyThemeLive(id);
+
+  if (_themeCategory === 'scripture') {
+    if (window.electronAPI) {
+      window.electronAPI.getSettings().then(s =>
+        window.electronAPI.saveSettings({...s, theme: id}, { themeOnly: true, changedKeys: ['theme'] })
+      );
+    }
+  } else if (_themeCategory === 'song') {
+    if (window.electronAPI) {
+      window.electronAPI.getSettings().then(s =>
+        window.electronAPI.saveSettings({...s, songTheme: id}, { themeOnly: true, changedKeys: ['songTheme'] })
+      );
+    }
+  } else if (_themeCategory === 'presentation') {
+    if (window.electronAPI) {
+      window.electronAPI.getSettings().then(s =>
+        window.electronAPI.saveSettings({...s, presTheme: id}, { themeOnly: true, changedKeys: ['presTheme'] })
+      );
+    }
+  }
+
+  State.currentThemeCtxId = id;
+  renderThemeGrid();
+  const previewDisplay = document.getElementById('previewDisplay');
+  if (previewDisplay) {
+    previewDisplay.style.display = 'flex';
+    _renderThemePreview(previewDisplay, id);
+  }
+  toast(`⭐ "${t?.name || id}" set as default`);
+}
+
+function setThemeAsDefault() {
+  const id = _themeCtxId || State.currentThemeCtxId;
+  if (id) applyThemeFromGrid(id);
+  _hideThemeCtx();
+}
+
+function setThemeAsAltDefault() {
+  const id = _themeCtxId || State.currentThemeCtxId;
+  _hideThemeCtx();
+  if (!id) return;
+  const t = _getAllThemes().find(x => x.id === id);
+  if (!t) return;
+  if (window.electronAPI) {
+    window.electronAPI.getSettings().then(s => {
+      const update = {};
+      if (_themeCategory === 'song')         update.songThemeAlt = id;
+      else if (_themeCategory === 'presentation') update.presThemeAlt = id;
+      else                                   update.themeAlt = id;
+      window.electronAPI.saveSettings({ ...s, ...update });
+    });
+  }
+  toast(`☆ "${t.name}" set as alternate default`);
+}
+
+async function deleteThemeFromGrid() {
+  const id = _themeCtxId || State.currentThemeCtxId;
+  const t = _getAllThemes().find(x => x.id === id);
+  _hideThemeCtx();
+  if (!t) return;
+  if (t.builtIn) { toast('Cannot delete built-in themes'); return; }
+  // BUG-13 FIX: native confirm() is blocked in Electron contextIsolation builds.
+  _confirmModal(`Delete "${t.name}"? This cannot be undone.`, async () => {
+    State.themes = (State.themes || []).filter(x => x.id !== id);
+    if (window.electronAPI) await window.electronAPI.saveThemes(State.themes);
+    renderThemeGrid();
+    toast(`🗑 Deleted: "${t.name}"`);
+  });
+}
+
+// ─── START ────────────────────────────────────────────────────────────────────
+document.addEventListener('DOMContentLoaded', init);
+
+
+async function showMediaIntegrityPanel() {
+  const overlay = document.getElementById('mediaIntegrityOverlay');
+  if (!overlay) return;
+  overlay.style.display = 'flex';
+  await refreshMediaIntegrityPanel();
+}
+function closeMediaIntegrityPanel() {
+  const overlay = document.getElementById('mediaIntegrityOverlay');
+  if (overlay) overlay.style.display = 'none';
+}
+async function refreshMediaIntegrityPanel() {
+  const body = document.getElementById('mediaIntegrityBody');
+  const summary = document.getElementById('mediaIntegritySummary');
+  if (!body || !summary) return;
+  body.innerHTML = '<div class="empty-state"><span class="empty-icon">🧪</span>Checking media library…</div>';
+  if (!window.electronAPI?.getMediaIntegrity) {
+    summary.textContent = 'Media integrity tools are unavailable in this build.';
+    return;
+  }
+  const res = await window.electronAPI.getMediaIntegrity();
+  if (!res?.success) {
+    summary.textContent = 'Could not inspect media library.';
+    body.innerHTML = `<div class="empty-state"><span class="empty-icon">⚠</span>${escapeHtml(res?.error || 'Unknown error')}</div>`;
+    return;
+  }
+  const items = res.items || [];
+  summary.textContent = `${res.summary?.healthy || 0} healthy, ${res.summary?.broken || 0} broken, ${res.summary?.total || items.length} total`;
+  if (!items.length) {
+    body.innerHTML = '<div class="empty-state"><span class="empty-icon">🗂</span>No media items found.</div>';
+    return;
+  }
+  body.innerHTML = `
+    <table style="width:100%;border-collapse:collapse;font-size:12px">
+      <thead>
+        <tr>
+          <th style="text-align:left;padding:8px;border-bottom:1px solid var(--border)">Title</th>
+          <th style="text-align:left;padding:8px;border-bottom:1px solid var(--border)">Type</th>
+          <th style="text-align:left;padding:8px;border-bottom:1px solid var(--border)">Status</th>
+          <th style="text-align:left;padding:8px;border-bottom:1px solid var(--border)">Storage Location</th>
+        </tr>
+      </thead>
+      <tbody>
+        ${items.map(item => `
+          <tr>
+            <td style="padding:8px;border-bottom:1px solid var(--border)">${escapeHtml(item.title || '')}</td>
+            <td style="padding:8px;border-bottom:1px solid var(--border)">${escapeHtml(item.type || '')}</td>
+            <td style="padding:8px;border-bottom:1px solid var(--border);color:${item.broken ? '#ff9d9d' : 'var(--text)'}">${item.broken ? 'Broken / Missing' : 'OK'}</td>
+            <td style="padding:8px;border-bottom:1px solid var(--border);font-family:monospace;font-size:11px;word-break:break-all">${escapeHtml(item.storageLocation || '')}</td>
+          </tr>
+        `).join('')}
+      </tbody>
+    </table>`;
+}
+async function repairMediaIntegrity() {
+  if (!window.electronAPI?.repairMediaLinks) return;
+  const res = await window.electronAPI.repairMediaLinks();
+  if (res?.success) {
+    toast(`✓ Media repair complete: ${res.repaired || 0} repaired, ${res.unresolved || 0} unresolved`);
+    await loadMedia();
+    await refreshMediaIntegrityPanel();
+  } else {
+    toast('⚠ Media repair failed: ' + (res?.error || 'unknown error'));
+  }
+}
+async function clearMediaCacheAction() {
+  if (!window.electronAPI?.clearMediaCache) return;
+  const res = await window.electronAPI.clearMediaCache();
+  if (res?.success) {
+    toast(`✓ Cache cleared: ${res.removedFiles || 0} files removed`);
+  } else {
+    toast('⚠ Could not clear cache: ' + (res?.error || 'unknown error'));
+  }
+}
+window.showMediaIntegrityPanel = showMediaIntegrityPanel;
+window.closeMediaIntegrityPanel = closeMediaIntegrityPanel;
+window.refreshMediaIntegrityPanel = refreshMediaIntegrityPanel;
+window.repairMediaIntegrity = repairMediaIntegrity;
+window.clearMediaCacheAction = clearMediaCacheAction;
+
+// ─── ADAPTIVE TRANSCRIPT MEMORY UI ───────────────────────────────────────────
+
+/** Populate the speaker selector dropdown from TranscriptMemory profiles. */
+function refreshSpeakerSelect() {
+  const sel = document.getElementById('tmSpeakerSelect');
+  if (!sel || !window.TranscriptMemory) return;
+  const profiles = TranscriptMemory.getProfiles();
+  const current  = sel.value;
+  sel.innerHTML  = '<option value="">👤 Speaker…</option>';
+  profiles.forEach(p => {
+    const opt = document.createElement('option');
+    opt.value       = p.id;
+    opt.textContent = p.name;
+    if (p.isDefault && !current) opt.selected = true;
+    if (p.id === current)        opt.selected = true;
+    sel.appendChild(opt);
+  });
+}
+
+/** Toggle adaptive corrections on/off. */
+async function toggleAdaptiveCorrections() {
+  if (!window.TranscriptMemory) return;
+  TranscriptMemory.enabled = !TranscriptMemory.enabled;
+  const btn = document.getElementById('tmToggleBtn');
+  if (btn) {
+    btn.textContent = TranscriptMemory.enabled ? '🧠 ON' : '🧠 OFF';
+    btn.style.color = TranscriptMemory.enabled ? 'var(--gold)' : 'var(--text-dim)';
+    btn.style.borderColor = TranscriptMemory.enabled ? 'var(--gold-d)' : 'var(--border)';
+  }
+  try {
+    const existing = await window.electronAPI?.getSettings?.();
+    if (existing && window.electronAPI?.saveSettings) {
+      await window.electronAPI.saveSettings({ ...existing, adaptiveEnabled: !!TranscriptMemory.enabled });
+    }
+  } catch(_) {}
+  toast(TranscriptMemory.enabled ? '🧠 Adaptive corrections ON' : '🧠 Adaptive corrections OFF');
+}
+
+/** Open the adaptive settings panel in the settings window. */
+function openAdaptiveSettings() {
+  if (window.electronAPI?.openSettings) {
+    window.electronAPI.openSettings({ section: 'audio', tab: 'learning' });
+  }
+}
+
+
+// ─── TRANSCRIPT REVIEW PANEL ────────────────────────────────────────────────
+function getTranscriptReviewLine() {
+  return (State.transcriptLines || []).find(l => l.id === State.reviewTranscriptLineId) || null;
+}
+
+function openTranscriptReviewPanel() {
+  const modal = document.getElementById('transcriptReviewModal');
+  if (modal) modal.style.display = 'flex';
+  renderTranscriptReviewList();
+  if (!getTranscriptReviewLine() && State.transcriptLines?.length) {
+    selectTranscriptReviewLine(State.transcriptLines[State.transcriptLines.length - 1].id);
+  }
+}
+
+function closeTranscriptReviewPanel() {
+  const modal = document.getElementById('transcriptReviewModal');
+  if (modal) modal.style.display = 'none';
+}
+
+function renderTranscriptReviewList() {
+  const list = document.getElementById('transcriptReviewList');
+  const count = document.getElementById('transcriptReviewCount');
+  const query = (document.getElementById('transcriptReviewSearch')?.value || '').trim().toLowerCase();
+  if (!list) return;
+  const items = (State.transcriptLines || []).filter(l => {
+    if (!query) return true;
+    return String(l.text || '').toLowerCase().includes(query) || String(l.raw || '').toLowerCase().includes(query);
+  }).slice().reverse();
+  list.innerHTML = '';
+  if (count) count.textContent = `${items.length} lines`;
+  if (!items.length) {
+    list.innerHTML = `<div class="empty-state" style="min-height:120px"><span class="empty-icon">📝</span>No transcript lines to review.</div>`;
+    return;
+  }
+  items.forEach(line => {
+    const card = document.createElement('button');
+    card.type = 'button';
+    card.style.cssText = 'text-align:left;background:var(--card);border:1px solid var(--border);border-radius:8px;padding:10px;cursor:pointer;color:var(--text)';
+    if (line.id === State.reviewTranscriptLineId) card.style.borderColor = 'var(--gold)';
+    const changed = line.corrected && line.raw && line.raw !== line.text;
+    card.innerHTML = `
+      <div style="display:flex;gap:8px;align-items:center;margin-bottom:4px">
+        <span style="font-size:10px;color:${changed ? 'var(--gold)' : 'var(--text-dim)'}">${changed ? 'Corrected' : 'Transcript'}</span>
+        <span style="margin-left:auto;font-size:10px;color:var(--text-dim)">${new Date(line.time || Date.now()).toLocaleTimeString([], {hour:'2-digit',minute:'2-digit'})}</span>
+      </div>
+      <div style="font-size:12px;line-height:1.45;color:var(--text)">${escapeHtml(String(line.text || '').slice(0,160))}</div>
+      ${changed ? `<div style="font-size:10px;color:var(--text-dim);margin-top:5px">Original: ${escapeHtml(String(line.raw || '').slice(0,120))}</div>` : ''}
+    `;
+    card.addEventListener('click', () => selectTranscriptReviewLine(line.id));
+    list.appendChild(card);
+  });
+}
+
+function selectTranscriptReviewLine(lineId) {
+  State.reviewTranscriptLineId = lineId;
+  const line = getTranscriptReviewLine();
+  const badge = document.getElementById('transcriptReviewBadge');
+  if (!line) return renderTranscriptReviewList();
+  document.getElementById('transcriptReviewOriginal').value = line.raw || line.text || '';
+  document.getElementById('transcriptReviewEdited').value = line.text || '';
+  document.getElementById('transcriptRuleSource').value = line.raw || line.text || '';
+  document.getElementById('transcriptRuleTarget').value = line.text || '';
+  if (badge) badge.textContent = line.corrected ? 'Corrected line' : 'Raw transcript line';
+  renderTranscriptReviewList();
+}
+
+async function approveTranscriptReview() {
+  const line = getTranscriptReviewLine();
+  if (!line) return;
+  if (window.TranscriptMemory && line.appliedRules?.length) {
+    line.appliedRules.forEach(ruleId => {
+      try { TranscriptMemory.recordCorrectionFeedback(line.chunkId, ruleId, true); } catch(_) {}
+    });
+  }
+  toast('✓ Transcript correction approved');
+}
+
+async function rejectTranscriptReview() {
+  const line = getTranscriptReviewLine();
+  if (!line) return;
+  const original = line.raw || '';
+  if (!original) return;
+  if (window.TranscriptMemory && line.appliedRules?.length) {
+    line.appliedRules.forEach(ruleId => {
+      try { TranscriptMemory.recordCorrectionFeedback(line.chunkId, ruleId, false); } catch(_) {}
+    });
+  }
+  line.text = original;
+  line.corrected = false;
+  const bodyLine = document.querySelector(`.transcript-line[data-line-id="${line.id}"]`);
+  if (bodyLine) {
+    bodyLine.textContent = original;
+    bodyLine.style.borderLeft = '';
+    bodyLine.style.paddingLeft = '';
+    bodyLine.title = '';
+  }
+  selectTranscriptReviewLine(line.id);
+  toast('↺ Correction rejected for this line');
+}
+
+async function applyTranscriptEditedText() {
+  const line = getTranscriptReviewLine();
+  if (!line) return;
+  const edited = (document.getElementById('transcriptReviewEdited')?.value || '').trim();
+  if (!edited) return;
+  const before = line.text || line.raw || '';
+  line.text = edited;
+  line.corrected = edited !== (line.raw || '');
+  const bodyLine = document.querySelector(`.transcript-line[data-line-id="${line.id}"]`);
+  if (bodyLine) {
+    bodyLine.textContent = edited;
+    if (line.corrected) {
+      bodyLine.style.borderLeft = '2px solid rgba(201,168,76,.4)';
+      bodyLine.style.paddingLeft = '6px';
+      bodyLine.title = `Original: "${line.raw || ''}"`;
+    }
+  }
+  if (window.TranscriptMemory && line.chunkId && line.raw && edited !== line.raw) {
+    try { TranscriptMemory.recordUserCorrection(line.chunkId, line.raw, edited); } catch(_) {}
+  } else if (window.TranscriptMemory && line.chunkId && before !== edited) {
+    try { TranscriptMemory.recordUserCorrection(line.chunkId, before, edited); } catch(_) {}
+  }
+  selectTranscriptReviewLine(line.id);
+  toast('✓ Edited transcript line applied');
+}
+
+async function saveTranscriptReviewAsRule() {
+  const source = (document.getElementById('transcriptRuleSource')?.value || '').trim();
+  const target = (document.getElementById('transcriptRuleTarget')?.value || '').trim();
+  const scope = document.getElementById('transcriptRuleScope')?.value || 'global';
+  const ruleType = document.getElementById('transcriptRuleType')?.value || 'phrase';
+  if (!source || !target) return toast('⚠ Enter both wrong text and correct text');
+  if (!window.TranscriptMemory) return;
+  try {
+    const speakerSel = document.getElementById('tmSpeakerSelect');
+    TranscriptMemory.addRule({
+      sourceText: source,
+      targetText: target,
+      scope,
+      ruleType,
+      speakerProfileId: scope === 'speaker' ? (speakerSel?.value || TranscriptMemory.activeProfile || null) : null,
+    });
+    const line = getTranscriptReviewLine();
+    if (line?.chunkId) {
+      try { TranscriptMemory.recordUserCorrection(line.chunkId, source, target); } catch(_) {}
+    }
+    toast('✓ Correction rule saved');
+  } catch (e) {
+    toast('⚠ Could not save correction rule');
+  }
+}
+
+// Wire up speaker select + refresh on transcript memory init
+document.addEventListener('DOMContentLoaded', () => {
+  // Delay so TranscriptMemory.init() completes first
+  setTimeout(async () => {
+    refreshSpeakerSelect();
+    const sel = document.getElementById('tmSpeakerSelect');
+    try {
+      const settings = await window.electronAPI?.getSettings?.();
+      if (sel && settings?.adaptiveSpeakerProfile) {
+        sel.value = settings.adaptiveSpeakerProfile;
+        if (window.TranscriptMemory) TranscriptMemory.setProfile(sel.value);
+      }
+    } catch(_) {}
+    if (sel) {
+      sel.addEventListener('change', async () => {
+        if (window.TranscriptMemory) TranscriptMemory.setProfile(sel.value);
+        try {
+          const existing = await window.electronAPI?.getSettings?.();
+          if (existing && window.electronAPI?.saveSettings) {
+            await window.electronAPI.saveSettings({ ...existing, adaptiveSpeakerProfile: sel.value || 'default' });
+          }
+        } catch(_) {}
+      });
+    }
+  }, 1000);
+});
+
+document.addEventListener('click', (e) => {
+  const modal = document.getElementById('transcriptReviewModal');
+  if (modal && e.target === modal) closeTranscriptReviewPanel();
+});
+
+document.addEventListener('click', (e) => {
+  const modal = document.getElementById('detectionReviewModal');
+  if (modal && e.target === modal) closeDetectionReviewPanel();
+});
+
+
+// ─── COMMAND CENTER LOGIC ───────────────────────────────────────────────
+function _ccFormatQueueItem(item){
+  if (!item) return 'None';
+  if (item.type === 'song') return item.songTitle || item.title || 'Song';
+  if (item.type === 'song-slide') return item.songTitle || item.title || `Song Slide ${Number(item.sectionIdx || 0) + 1}`;
+  if (item.type === 'media') return item.title || item.name || 'Media';
+  if (item.type === 'presentation') return item.title || item.name || 'Presentation';
+  return item.ref || item.title || 'Item';
+}
+
+function _ccGetLiveLabel(){
+  try{
+    if (State.liveContentType === 'scripture' && State.liveVerse?.ref) return State.liveVerse.ref;
+    if (State.liveContentType === 'song') {
+      const song = (State.songs || []).find(s => String(s.id) === String(State.currentSongId));
+      const sec = song?.sections?.[State.currentSongSlideIdx ?? 0];
+      if (song?.title) return sec?.label ? `${song.title} — ${sec.label}` : song.title;
+    }
+    if (State.liveContentType === 'media' && State.currentMediaId != null) {
+      const media = (State.media || []).find(m => String(m.id) === String(State.currentMediaId));
+      if (media) return media.title || media.name || 'Media';
+    }
+    if (State.liveContentType === 'presentation' && State.currentPresId != null) {
+      const pres = (State.presentations || []).find(p => String(p.id) === String(State.currentPresId));
+      if (pres) return pres.name || pres.title || 'Presentation';
+    }
+    if (State.previewVerse?.ref && State.isLive) return State.previewVerse.ref;
+  }catch(_){}
+  return 'None';
+}
+
+function _ccGetNextLabel(){
+  try{
+    const realItems = (State.queue || []).filter(q => q.type !== 'section');
+    if (!realItems.length) return 'None';
+    if (State.currentQueueIdx == null || State.currentQueueIdx < 0) return _ccFormatQueueItem(realItems[0]);
+    const currentRealPos = realItems.findIndex(item => (State.queue || []).indexOf(item) === State.currentQueueIdx);
+    if (currentRealPos >= 0 && currentRealPos + 1 < realItems.length) return _ccFormatQueueItem(realItems[currentRealPos + 1]);
+    return 'End of schedule';
+  } catch(_) { return 'None'; }
+}
+
+async function updateCommandCenter(){
+  try{
+    const liveEl = document.getElementById('ccLive');
+    const nextEl = document.getElementById('ccNext');
+    const transcriptEl = document.getElementById('ccTranscript');
+    const detectionEl = document.getElementById('ccDetection');
+    const remoteEl = document.getElementById('ccRemote');
+
+    if (liveEl) liveEl.textContent = _ccGetLiveLabel();
+    if (nextEl) nextEl.textContent = _ccGetNextLabel();
+    if (transcriptEl) transcriptEl.textContent = State.isRecording ? 'Recording' : 'Idle';
+    if (detectionEl) detectionEl.textContent = State.detections?.length ? 'Active' : 'Idle';
+
+    if (remoteEl && window.electronAPI?.getRemoteRuntimeStatus) {
+      const rs = await window.electronAPI.getRemoteRuntimeStatus();
+      if (rs?.connected) {
+        const role = rs.lastRole ? ` (${rs.lastRole})` : '';
+        remoteEl.textContent = `Connected${role}`;
+      } else {
+        remoteEl.textContent = (rs && rs.serverEnabled === false) ? 'Disabled' : 'Disconnected';
+      }
+    } else if (remoteEl) {
+      remoteEl.textContent = 'Unknown';
+    }
+  }catch(_){}
+}
+
+async function ccGoLive(){
+  try{
+    if (!State.isLive) {
+      State.isLive = true;
+      const btn = document.getElementById('goLiveBtn');
+      const txt = document.getElementById('goLiveTxt');
+      const tag = document.getElementById('liveTag');
+      btn?.classList?.toggle('active', true);
+      if (txt) txt.textContent = 'On Air';
+      if (tag) tag.style.display = 'flex';
+
+      if (State.currentTab === 'song' && State.currentSongId != null && State.currentSongSlideIdx != null) presentSongSlide(State.currentSongSlideIdx);
+      else if (State.currentTab === 'media' && State.currentMediaId != null) presentCurrentMedia();
+      else if (State.currentTab === 'pres' && State.currentPresSlides?.length) presentCurrentPresSlide();
+      else if (State.previewVerse) sendPreviewToLive();
+      else if (State.liveVerse) syncProjection();
+
+      toast('🔴 Projection live');
+    } else {
+      if (State.liveContentType === 'song' && State.currentSongSlideIdx != null) presentSongSlide(State.currentSongSlideIdx);
+      else if (State.liveContentType === 'media' && State.currentMediaId != null) presentCurrentMedia();
+      else if (State.liveContentType === 'scripture' && State.liveVerse) syncProjection();
+      else if (State.currentTab === 'pres' && State.currentPresSlides?.length) presentCurrentPresSlide();
+      toast('🔴 Projection refreshed');
+    }
+    updateCommandCenter();
+  } catch(_) {}
+}
+
+function ccStopLive(){
+  try{
+    State.isLive = false;
+    const btn = document.getElementById('goLiveBtn');
+    const txt = document.getElementById('goLiveTxt');
+    const tag = document.getElementById('liveTag');
+    btn?.classList?.toggle('active', false);
+    if (txt) txt.textContent = 'Go Live';
+    if (tag) tag.style.display = 'none';
+    clearLive();
+    toast('⬛ Projection stopped');
+    updateCommandCenter();
+  }catch(_){}
+}
+
+function ccClear(){
+  try{
+    clearLive();
+    toast('✕ Display cleared');
+    updateCommandCenter();
+  }catch(_){}
+}
+
+setInterval(() => { updateCommandCenter(); }, 1500);
+
+document.getElementById('ccToggle')?.addEventListener('click',()=>{
+  const body=document.getElementById('ccBody');
+  const btn=document.getElementById('ccToggle');
+  const collapsed = body.style.display==='none';
+  body.style.display = collapsed ? 'block':'none';
+  btn.textContent = collapsed ? '—' : '□';
+});
+
+document.getElementById('ccClose')?.addEventListener('click',()=>{
+  const cc=document.getElementById('commandCenter');
+  if(cc) cc.style.display='none';
+});
+
+// Restore OCC from View menu
+if(window.electronAPI?.on) {
+  window.electronAPI.on('menu-show-occ', () => {
+    const cc=document.getElementById('commandCenter');
+    if(cc){ cc.style.display=''; const body=document.getElementById('ccBody'); if(body) body.style.display='block'; }
+  });
+}
+
+// ─── POST SERVICE REPORT ─────────────────────────────────────────────
+function generatePostServiceReport(){
+  const lines = State.transcriptLines || [];
+  const detections = State.detections || [];
+
+  const report = {
+    totalLines: lines.length,
+    correctedLines: lines.filter(l => l.corrected).length,
+    detections: detections.length,
+    approved: detections.filter(d => d.status === 'approved').length,
+    rejected: detections.filter(d => d.status === 'rejected').length,
+    verses: detections.map(d => d.ref)
+  };
+
+  let html = `
+    <div><strong>Total transcript lines:</strong> ${report.totalLines}</div>
+    <div><strong>Corrected lines:</strong> ${report.correctedLines}</div>
+    <div><strong>Detections:</strong> ${report.detections}</div>
+    <div><strong>Approved:</strong> ${report.approved}</div>
+    <div><strong>Rejected:</strong> ${report.rejected}</div>
+    <hr>
+    <div><strong>Detected verses:</strong><br>${report.verses.join('<br>') || 'None'}</div>
+  `;
+
+  document.getElementById('psrContent').innerHTML = html;
+}
+
+function openPostServiceReport(){
+  generatePostServiceReport();
+  document.getElementById('postServiceReportModal').style.display = 'flex';
+}
+
+function closePostServiceReport(){
+  document.getElementById('postServiceReportModal').style.display = 'none';
+}
+
+// Auto trigger when transcript stops
+const originalStop = window.stopRecording;
+window.stopRecording = function(){
+  if(originalStop) originalStop();
+  setTimeout(openPostServiceReport, 800);
+};
+
+
+// ─── SERVICE REPLAY TIMELINE ──────────────────────────────────────────
+function _pushReplayEvent(type, payload = {}) {
+  try {
+    State.replayTimeline = Array.isArray(State.replayTimeline) ? State.replayTimeline : [];
+    State.replayTimeline.push({
+      id: `replay_${Date.now()}_${Math.random().toString(36).slice(2,6)}`,
+      at: Date.now(),
+      type,
+      payload
+    });
+    if (State.replayTimeline.length > 5000) State.replayTimeline = State.replayTimeline.slice(-5000);
+  } catch (_) {}
+}
+
+function buildReplaySummary(event) {
+  if (!event) return 'No event';
+  const t = new Date(event.at || Date.now()).toLocaleTimeString([], {hour:'2-digit', minute:'2-digit', second:'2-digit'});
+  return `${t} · ${event.type}`;
+}
+
+function renderReplayTimelineList() {
+  const list = document.getElementById('replayTimelineList');
+  if (!list) return;
+  const items = State.replayTimeline || [];
+  list.innerHTML = '';
+  if (!items.length) {
+    list.innerHTML = '<div style="padding:14px;border:1px dashed #2f3650;border-radius:10px;color:#9aa4c7;text-align:center">No replay events yet.</div>';
+    return;
+  }
+  items.forEach((ev, idx) => {
+    const row = document.createElement('button');
+    row.type = 'button';
+    row.style.cssText = `text-align:left;background:${idx===State.replayIndex ? 'rgba(212,175,55,.12)' : '#11131a'};border:1px solid ${idx===State.replayIndex ? '#d4af37' : '#232838'};color:#edf1ff;border-radius:8px;padding:8px;cursor:pointer`;
+    row.innerHTML = `<div style="font-size:11px;color:#9aa4c7">${buildReplaySummary(ev)}</div><div style="font-size:12px">${(ev.payload?.ref || ev.payload?.title || ev.payload?.text || ev.payload?.summary || '').toString().slice(0,90)}</div>`;
+    row.addEventListener('click', () => setReplayTimelineIndex(idx));
+    list.appendChild(row);
+  });
+}
+
+function renderReplayEvent() {
+  const items = State.replayTimeline || [];
+  const idx = Math.max(0, Math.min(State.replayIndex || 0, Math.max(0, items.length - 1)));
+  State.replayIndex = idx;
+  const ev = items[idx];
+  const idxLabel = document.getElementById('replayIndexLabel');
+  const range = document.getElementById('replayRange');
+  if (idxLabel) idxLabel.textContent = items.length ? `${idx + 1} / ${items.length}` : '0 / 0';
+  if (range) {
+    range.max = String(Math.max(0, items.length - 1));
+    range.value = String(idx);
+  }
+  document.getElementById('replayEventMeta').textContent = ev ? buildReplaySummary(ev) : 'No event';
+  document.getElementById('replayTranscriptText').textContent = ev ? (ev.payload?.transcript || ev.payload?.text || '') : '';
+  document.getElementById('replayLiveText').textContent = ev ? (ev.payload?.liveText || ev.payload?.ref || ev.payload?.summary || '') : '';
+  renderReplayTimelineList();
+}
+
+function openServiceReplayTimeline() {
+  const modal = document.getElementById('serviceReplayModal');
+  if (modal) modal.style.display = 'flex';
+  if ((State.replayTimeline || []).length) State.replayIndex = Math.max(0, (State.replayTimeline || []).length - 1);
+  renderReplayEvent();
+}
+
+function closeServiceReplayTimeline() {
+  const modal = document.getElementById('serviceReplayModal');
+  if (modal) modal.style.display = 'none';
+  if (State.replayAutoPlayTimer) {
+    clearInterval(State.replayAutoPlayTimer);
+    State.replayAutoPlayTimer = null;
+  }
+  const btn = document.getElementById('replayPlayBtn');
+  if (btn) btn.textContent = '▶ Play';
+}
+
+function setReplayTimelineIndex(idx) {
+  State.replayIndex = idx;
+  renderReplayEvent();
+}
+
+function stepReplayTimeline(delta) {
+  const len = (State.replayTimeline || []).length;
+  if (!len) return;
+  State.replayIndex = Math.max(0, Math.min(len - 1, (State.replayIndex || 0) + delta));
+  renderReplayEvent();
+}
+
+function toggleReplayAutoPlay() {
+  const btn = document.getElementById('replayPlayBtn');
+  if (State.replayAutoPlayTimer) {
+    clearInterval(State.replayAutoPlayTimer);
+    State.replayAutoPlayTimer = null;
+    if (btn) btn.textContent = '▶ Play';
+    return;
+  }
+  if (btn) btn.textContent = '⏸ Pause';
+  State.replayAutoPlayTimer = setInterval(() => {
+    const len = (State.replayTimeline || []).length;
+    if (!len) return;
+    if ((State.replayIndex || 0) >= len - 1) {
+      clearInterval(State.replayAutoPlayTimer);
+      State.replayAutoPlayTimer = null;
+      if (btn) btn.textContent = '▶ Play';
+      return;
+    }
+    State.replayIndex += 1;
+    renderReplayEvent();
+  }, 1200);
+}
+
+document.addEventListener('click', (e) => {
+  const modal = document.getElementById('serviceReplayModal');
+  if (modal && e.target === modal) closeServiceReplayTimeline();
+});
+
+
+// ─── SERVICE ARCHIVE + SEARCH CENTER ───────────────────────────────────
+function buildCurrentPostServiceReportData() {
+  const lines = State.transcriptLines || [];
+  const detections = State.detections || [];
+  return {
+    totalLines: lines.length,
+    correctedLines: lines.filter(l => l.corrected).length,
+    detections: detections.length,
+    approved: detections.filter(d => d.status === 'approved').length,
+    rejected: detections.filter(d => d.status === 'rejected').length,
+    verses: detections.map(d => d.ref).filter(Boolean),
+  };
+}
+
+async function saveCurrentServiceToArchive() {
+  // BUG-14 FIX: window.prompt() is fully blocked in Electron (contextIsolation=true)
+  // — it always returns null, so the operator could never set a custom service title.
+  // Replace with a lightweight text-input modal.
+  const defaultTitle = `Service ${new Date().toLocaleDateString()}`;
+  _inputModal('Save Service to Archive', 'Service title', defaultTitle, async (title) => {
+    try {
+      const speaker = (document.getElementById('tmSpeakerSelect')?.selectedOptions?.[0]?.textContent || State.settings?.adaptiveSpeakerProfile || '').trim();
+      const mediaUsed = (State.media || []).filter(m => m.presented || m.used || m.wasLive).map(m => ({ id: m.id, title: m.title || m.name || '', type: m.type || '' }));
+      const payload = {
+        title: title || defaultTitle,
+        serviceDate: new Date().toISOString(),
+        speaker,
+        transcriptLines: State.transcriptLines || [],
+        detections: State.detections || [],
+        replayTimeline: State.replayTimeline || [],
+        report: buildCurrentPostServiceReportData(),
+        schedule: State.schedule || null,
+        mediaUsed,
+        notes: ''
+      };
+      const res = await window.electronAPI?.saveServiceArchive?.(payload);
+      if (res?.success) {
+        toast('🗂 Service archived');
+        await loadServiceArchiveIndex();
+      } else {
+        toast('⚠ Could not save service archive');
+      }
+    } catch (_) {
+      toast('⚠ Could not save service archive');
+    }
+  });
+}
+
+// Reusable text-input modal (replaces blocked window.prompt() in Electron)
+function _inputModal(heading, label, defaultValue, onConfirm) {
+  document.getElementById('_acInputModal')?.remove();
+  const overlay = document.createElement('div');
+  overlay.id = '_acInputModal';
+  overlay.style.cssText = 'position:fixed;inset:0;background:rgba(0,0,0,.6);z-index:1000;display:flex;align-items:center;justify-content:center';
+  const box = document.createElement('div');
+  box.style.cssText = 'background:var(--panel);border:1px solid var(--border-lit);border-radius:8px;padding:22px;width:380px;box-shadow:0 8px 32px rgba(0,0,0,.7)';
+  const h = document.createElement('div');
+  h.style.cssText = 'font-size:13px;font-weight:700;color:var(--text);margin-bottom:14px';
+  h.textContent = heading;
+  const lbl = document.createElement('label');
+  lbl.style.cssText = 'display:block;font-size:11px;color:var(--text-dim);margin-bottom:6px';
+  lbl.textContent = label;
+  const inp = document.createElement('input');
+  inp.type = 'text';
+  inp.value = defaultValue;
+  inp.style.cssText = 'width:100%;box-sizing:border-box;background:var(--card);border:1px solid var(--border-lit);border-radius:5px;color:var(--text);font-size:12px;padding:8px 10px;font-family:inherit;outline:none';
+  inp.addEventListener('focus', () => inp.select());
+  inp.addEventListener('keydown', e => { if (e.key === 'Enter') { overlay.remove(); onConfirm(inp.value.trim()); } if (e.key === 'Escape') overlay.remove(); });
+  const btns = document.createElement('div');
+  btns.style.cssText = 'display:flex;gap:8px;justify-content:flex-end;margin-top:16px';
+  const cancelBtn = document.createElement('button');
+  cancelBtn.textContent = 'Cancel';
+  cancelBtn.style.cssText = 'padding:7px 16px;background:var(--card);border:1px solid var(--border-lit);border-radius:5px;color:var(--text);font-size:12px;cursor:pointer;font-family:inherit';
+  cancelBtn.onclick = () => overlay.remove();
+  const okBtn = document.createElement('button');
+  okBtn.textContent = 'Save';
+  okBtn.style.cssText = 'padding:7px 16px;background:var(--gold);border:none;border-radius:5px;color:#000;font-size:12px;font-weight:700;cursor:pointer;font-family:inherit';
+  okBtn.onclick = () => { overlay.remove(); onConfirm(inp.value.trim()); };
+  btns.appendChild(cancelBtn);
+  btns.appendChild(okBtn);
+  box.appendChild(h);
+  box.appendChild(lbl);
+  box.appendChild(inp);
+  box.appendChild(btns);
+  overlay.appendChild(box);
+  document.body.appendChild(overlay);
+  overlay.addEventListener('click', e => { if (e.target === overlay) overlay.remove(); });
+  setTimeout(() => inp.focus(), 50);
+}
+
+async function loadServiceArchiveIndex(query = '') {
+  const res = query
+    ? await window.electronAPI?.searchServiceArchive?.(query)
+    : await window.electronAPI?.getServiceArchiveIndex?.();
+  State.serviceArchiveItems = Array.isArray(res?.items) ? res.items : [];
+  renderServiceArchiveList();
+}
+
+function renderServiceArchiveList() {
+  const list = document.getElementById('serviceArchiveList');
+  if (!list) return;
+  list.innerHTML = '';
+  const items = State.serviceArchiveItems || [];
+  if (!items.length) {
+    list.innerHTML = '<div style="padding:16px;border:1px dashed #2f3650;border-radius:10px;color:#9aa4c7;text-align:center">No archived services yet.</div>';
+    return;
+  }
+  items.forEach(item => {
+    const row = document.createElement('button');
+    row.type = 'button';
+    row.style.cssText = `text-align:left;background:${State.serviceArchiveSelected?.id===item.id ? 'rgba(212,175,55,.12)' : '#11131a'};border:1px solid ${State.serviceArchiveSelected?.id===item.id ? '#d4af37' : '#232838'};color:#edf1ff;border-radius:8px;padding:10px;cursor:pointer`;
+    row.innerHTML = `<div style="font-size:12px;font-weight:700">${escapeHtml(item.title || 'Untitled Service')}</div><div style="font-size:11px;color:#9aa4c7">${new Date(item.serviceDate || item.savedAt || Date.now()).toLocaleString()} · ${escapeHtml(item.speaker || 'Unknown speaker')}</div><div style="font-size:11px;color:#9aa4c7">Transcript ${Number(item.transcriptCount||0)} · Verses ${Number(item.detectionCount||0)} · Media ${Number(item.mediaCount||0)}</div>`;
+    row.addEventListener('click', () => loadServiceArchivePreview(item.id));
+    list.appendChild(row);
+  });
+}
+
+async function loadServiceArchivePreview(archiveId) {
+  const res = await window.electronAPI?.loadServiceArchiveItem?.(archiveId);
+  if (!res?.success || !res.item) return toast('⚠ Could not load archived service');
+  State.serviceArchiveSelected = res.item;
+  renderServiceArchiveList();
+  const meta = document.getElementById('serviceArchivePreviewMeta');
+  const transcript = document.getElementById('serviceArchivePreviewTranscript');
+  const detections = document.getElementById('serviceArchivePreviewDetections');
+  if (meta) meta.innerHTML = `<strong>${escapeHtml(res.item.title || 'Untitled Service')}</strong><br>${new Date(res.item.serviceDate || res.item.savedAt || Date.now()).toLocaleString()} · ${escapeHtml(res.item.speaker || 'Unknown speaker')}`;
+  if (transcript) transcript.textContent = (res.item.transcriptLines || []).slice(0,18).map(x => x.text || x.raw || '').join('\n') || 'No transcript';
+  if (detections) detections.textContent = (res.item.detections || []).map(x => x.ref || '').filter(Boolean).join('\n') || 'No detected verses';
+}
+
+function openServiceArchiveCenter() {
+  const modal = document.getElementById('serviceArchiveModal');
+  if (modal) modal.style.display = 'flex';
+  loadServiceArchiveIndex();
+}
+
+function closeServiceArchiveCenter() {
+  const modal = document.getElementById('serviceArchiveModal');
+  if (modal) modal.style.display = 'none';
+}
+
+function runServiceArchiveSearch() {
+  const q = document.getElementById('serviceArchiveSearchInput')?.value || '';
+  loadServiceArchiveIndex(q);
+}
+
+function loadArchivedServiceIntoReplay() {
+  const item = State.serviceArchiveSelected;
+  if (!item) return toast('⚠ Select an archived service first');
+  State.replayTimeline = Array.isArray(item.replayTimeline) ? item.replayTimeline : [];
+  State.replayIndex = 0;
+  closeServiceArchiveCenter();
+  openServiceReplayTimeline();
+}
+
+function openArchivedReplay() {
+  loadArchivedServiceIntoReplay();
+}
+
+document.addEventListener('click', (e) => {
+  const modal = document.getElementById('serviceArchiveModal');
+  if (modal && e.target === modal) closeServiceArchiveCenter();
+});
+
+
+// ─── AUTO SERVICE BUILDER ─────────────────────────────────────────────
+function openAutoServiceBuilder() {
+  const modal = document.getElementById('autoServiceBuilderModal');
+  if (modal) modal.style.display = 'flex';
+  const speakerInput = document.getElementById('autoServiceSpeakerInput');
+  if (speakerInput && !speakerInput.value) {
+    speakerInput.value = document.getElementById('tmSpeakerSelect')?.selectedOptions?.[0]?.textContent || '';
+  }
+}
+
+function closeAutoServiceBuilder() {
+  const modal = document.getElementById('autoServiceBuilderModal');
+  if (modal) modal.style.display = 'none';
+}
+
+async function runAutoServiceBuilder() {
+  const speaker = (document.getElementById('autoServiceSpeakerInput')?.value || '').trim();
+  const res = await window.electronAPI?.getAutoServiceSuggestions?.({ speaker, limit: 12 });
+  if (!res?.success) return toast('⚠ Could not generate auto service suggestions');
+  State.autoServiceSuggestions = res;
+  renderAutoServiceBuilder();
+  toast('🪄 Auto service suggestions ready');
+}
+
+function renderAutoServiceBuilder() {
+  const res = State.autoServiceSuggestions;
+  if (!res) return;
+
+  const templateEl = document.getElementById('autoServiceTemplate');
+  const songsEl = document.getElementById('autoServiceSongs');
+  const versesEl = document.getElementById('autoServiceVerses');
+  const momentsEl = document.getElementById('autoServiceMoments');
+
+  if (templateEl) {
+    templateEl.innerHTML = (res.template || []).map(slot => {
+      const suggestions = (slot.suggestions || []).map(x => `<div style="font-size:12px;color:#edf1ff">${escapeHtml(x.value)} <span style="color:#9aa4c7">(${Number(x.count || 0)})</span></div>`).join('');
+      return `<div style="padding:10px;border:1px solid #232838;border-radius:8px;background:#11131a"><div style="font-size:12px;color:#d4af37;font-weight:700;margin-bottom:6px">${escapeHtml(slot.slot)}</div>${suggestions || '<div style="font-size:12px;color:#9aa4c7">No suggestion</div>'}</div>`;
+    }).join('');
+  }
+
+  const renderList = (items) => items && items.length
+    ? items.map(x => `<div style="padding:8px;border:1px solid #232838;border-radius:8px;background:#11131a;margin-bottom:6px">${escapeHtml(x.value)} <span style="color:#9aa4c7">(${Number(x.count || 0)})</span></div>`).join('')
+    : '<div style="padding:10px;border:1px dashed #2f3650;border-radius:8px;color:#9aa4c7">No suggestions yet.</div>';
+
+  if (songsEl) songsEl.innerHTML = renderList(res.openingSongs || []);
+  if (versesEl) versesEl.innerHTML = renderList(res.scriptures || []);
+  if (momentsEl) momentsEl.innerHTML = renderList(res.likelyMoments || []);
+}
+
+async function buildAutoServiceSchedule() {
+  const speaker = (document.getElementById('autoServiceSpeakerInput')?.value || '').trim();
+  const title = `Auto Service ${new Date().toLocaleDateString()}`;
+  const res = await window.electronAPI?.buildAutoServiceSchedule?.({ speaker, title, limit: 12 });
+  if (!res?.success || !res?.schedule) return toast('⚠ Could not build auto service schedule');
+
+  const sched = res.schedule;
+  if (window.State) {
+    State.schedule = sched;
+    if (Array.isArray(sched.items)) {
+      State.queue = sched.items.map(item => ({
+        id: item.id,
+        type: item.type,
+        title: item.title,
+        ref: item.ref || item.title
+      }));
+    }
+  }
+  closeAutoServiceBuilder();
+  try { if (typeof renderQueue === 'function') renderQueue(); } catch (_) {}
+  try { if (typeof renderSchedule === 'function') renderSchedule(); } catch (_) {}
+  toast('🪄 Auto-built service schedule loaded');
+}
+
+document.addEventListener('click', (e) => {
+  const modal = document.getElementById('autoServiceBuilderModal');
+  if (modal && e.target === modal) closeAutoServiceBuilder();
+});
+
+
+// ─── LIVE SMART SUGGESTIONS ───────────────────────────────────────────
+function _getLiveTranscriptSeed() {
+  const lines = (State.transcriptLines || []).slice(-10);
+  return lines.map(x => x.text || x.raw || '').join(' ').trim();
+}
+
+async function refreshLiveSmartSuggestions() {
+  try {
+    const transcript = _getLiveTranscriptSeed();
+    const speaker = (document.getElementById('tmSpeakerSelect')?.selectedOptions?.[0]?.textContent || State.settings?.adaptiveSpeakerProfile || '').trim();
+    const currentBook = String(window.currentLiveVerse?.book || State.previewVerse?.book || '').trim();
+    const res = await window.electronAPI?.getLiveSmartSuggestions?.({
+      transcript,
+      speaker,
+      currentBook,
+      limit: 15
+    });
+    if (!res?.success) return;
+    State.liveSmartSuggestions = res;
+    renderLiveSmartSuggestions();
+  } catch (_) {}
+}
+
+function _renderSuggestionList(items, type) {
+  if (!items || !items.length) {
+    return '<div style="padding:10px;border:1px dashed #2f3650;border-radius:8px;color:#9aa4c7">No suggestions yet.</div>';
+  }
+  return items.map(x => {
+    const value = escapeHtml(x.value || '');
+    const score = Number(x.score || 0);
+    if (type === 'scripture') {
+      return `<div style="padding:8px;border:1px solid #232838;border-radius:8px;background:#11131a;margin-bottom:6px"><div style="font-size:12px;color:#edf1ff">${value}</div><div style="display:flex;gap:8px;align-items:center;margin-top:4px"><span style="font-size:11px;color:#9aa4c7">score ${score}</span><button onclick="applyLiveSmartScripture('${String(x.value || '').replace(/'/g, '&#39;')}')" style="margin-left:auto">Use</button></div></div>`;
+    }
+    return `<div style="padding:8px;border:1px solid #232838;border-radius:8px;background:#11131a;margin-bottom:6px"><div style="font-size:12px;color:#edf1ff">${value}</div><div style="font-size:11px;color:#9aa4c7;margin-top:4px">score ${score}</div></div>`;
+  }).join('');
+}
+
+function renderLiveSmartSuggestions() {
+  const res = State.liveSmartSuggestions;
+  if (!res) return;
+  const scr = document.getElementById('liveSuggestionScriptures');
+  const songs = document.getElementById('liveSuggestionSongs');
+  const moments = document.getElementById('liveSuggestionMoments');
+  if (scr) scr.innerHTML = _renderSuggestionList(res.scriptureSuggestions || [], 'scripture');
+  if (songs) songs.innerHTML = _renderSuggestionList(res.songSuggestions || [], 'song');
+  if (moments) moments.innerHTML = _renderSuggestionList(res.momentSuggestions || [], 'moment');
+}
+
+function openLiveSmartSuggestions() {
+  const modal = document.getElementById('liveSmartSuggestionsModal');
+  if (modal) modal.style.display = 'flex';
+  refreshLiveSmartSuggestions();
+  if (State.liveSmartSuggestionsTimer) clearInterval(State.liveSmartSuggestionsTimer);
+  State.liveSmartSuggestionsTimer = setInterval(refreshLiveSmartSuggestions, 8000);
+}
+
+function closeLiveSmartSuggestions() {
+  const modal = document.getElementById('liveSmartSuggestionsModal');
+  if (modal) modal.style.display = 'none';
+  if (State.liveSmartSuggestionsTimer) {
+    clearInterval(State.liveSmartSuggestionsTimer);
+    State.liveSmartSuggestionsTimer = null;
+  }
+}
+
+function applyLiveSmartScripture(ref) {
+  try {
+    const parsed = window.BibleDB?.parseReference ? window.BibleDB.parseReference(ref) : null;
+    if (!parsed) return toast('⚠ Could not parse suggested scripture');
+    navigateBibleSearch(parsed.book, parsed.chapter, parsed.verse || 1);
+    presentVerse(parsed.book, parsed.chapter, parsed.verse || 1, ref);
+    toast('💡 Suggested scripture applied');
+  } catch (_) {
+    toast('⚠ Could not apply suggested scripture');
+  }
+}
+
+document.addEventListener('click', (e) => {
+  const modal = document.getElementById('liveSmartSuggestionsModal');
+  if (modal && e.target === modal) closeLiveSmartSuggestions();
+});
+
+
+// ─── SERMON INTELLIGENCE ENGINE ───────────────────────────────────────
+async function refreshSermonIntelligence() {
+  try {
+    const res = await window.electronAPI?.generateSermonIntelligence?.({
+      transcriptLines: State.transcriptLines || [],
+      detections: State.detections || [],
+      useArchive: true
+    });
+    if (!res?.success) return toast('⚠ Could not generate sermon intelligence');
+    State.sermonIntelligence = res;
+    renderSermonIntelligence();
+    toast('🧠 Sermon intelligence generated');
+  } catch (_) {
+    toast('⚠ Could not generate sermon intelligence');
+  }
+}
+
+function _renderIntelList(items, formatter) {
+  if (!items || !items.length) {
+    return '<div style="padding:10px;border:1px dashed #2f3650;border-radius:8px;color:#9aa4c7">No data yet.</div>';
+  }
+  return items.map(formatter).join('');
+}
+
+function renderSermonIntelligence() {
+  const res = State.sermonIntelligence;
+  if (!res) return;
+  const titles = document.getElementById('sermonIntelTitles');
+  const keywords = document.getElementById('sermonIntelKeywords');
+  const verses = document.getElementById('sermonIntelVerses');
+  const points = document.getElementById('sermonIntelPoints');
+  const structure = document.getElementById('sermonIntelStructure');
+  const archiveThemes = document.getElementById('sermonIntelArchiveThemes');
+  const stats = document.getElementById('sermonIntelStats');
+
+  if (titles) titles.innerHTML = _renderIntelList(res.titleSuggestions || [], x => `<div style="padding:8px;border:1px solid #232838;border-radius:8px;background:#11131a;margin-bottom:6px">${escapeHtml(x)}</div>`);
+  if (keywords) keywords.innerHTML = _renderIntelList(res.topKeywords || [], x => `<div style="padding:8px;border:1px solid #232838;border-radius:8px;background:#11131a;margin-bottom:6px">${escapeHtml(x.word)} <span style="color:#9aa4c7">(${Number(x.count || 0)})</span></div>`);
+  if (verses) verses.innerHTML = _renderIntelList(res.recurringVerses || [], x => `<div style="padding:8px;border:1px solid #232838;border-radius:8px;background:#11131a;margin-bottom:6px">${escapeHtml(x.ref)} <span style="color:#9aa4c7">(${Number(x.count || 0)})</span></div>`);
+  if (points) points.innerHTML = _renderIntelList(res.keyPoints || [], x => `<div style="padding:8px;border:1px solid #232838;border-radius:8px;background:#11131a;margin-bottom:6px">${escapeHtml(x)}</div>`);
+  if (structure) {
+    const s = res.structure || {};
+    structure.innerHTML = `
+      <div style="padding:8px;border:1px solid #232838;border-radius:8px;background:#11131a;margin-bottom:6px"><strong style="color:#d4af37">Intro</strong><br>${(s.intro || []).map(x => escapeHtml(x)).join('<br>') || 'None'}</div>
+      <div style="padding:8px;border:1px solid #232838;border-radius:8px;background:#11131a;margin-bottom:6px"><strong style="color:#d4af37">Body</strong><br>${(s.body || []).map(x => escapeHtml(x)).join('<br>') || 'None'}</div>
+      <div style="padding:8px;border:1px solid #232838;border-radius:8px;background:#11131a;margin-bottom:6px"><strong style="color:#d4af37">Closing</strong><br>${(s.closing || []).map(x => escapeHtml(x)).join('<br>') || 'None'}</div>
+    `;
+  }
+  if (archiveThemes) archiveThemes.innerHTML = _renderIntelList(res.archiveThemes || [], x => `<div style="padding:8px;border:1px solid #232838;border-radius:8px;background:#11131a;margin-bottom:6px">${escapeHtml(x.ref)} <span style="color:#9aa4c7">(${Number(x.count || 0)})</span></div>`);
+  if (stats) {
+    const s = res.stats || {};
+    stats.innerHTML = `
+      <div style="display:flex;gap:14px;flex-wrap:wrap">
+        <div>Transcript lines: <strong>${Number(s.transcriptLines || 0)}</strong></div>
+        <div>Transcript words: <strong>${Number(s.transcriptWords || 0)}</strong></div>
+        <div>Detections: <strong>${Number(s.detections || 0)}</strong></div>
+        <div>Unique verses: <strong>${Number(s.uniqueVerses || 0)}</strong></div>
+      </div>
+    `;
+  }
+}
+
+function openSermonIntelligence() {
+  const modal = document.getElementById('sermonIntelligenceModal');
+  if (modal) modal.style.display = 'flex';
+  refreshSermonIntelligence();
+}
+
+function closeSermonIntelligence() {
+  const modal = document.getElementById('sermonIntelligenceModal');
+  if (modal) modal.style.display = 'none';
+}
+
+document.addEventListener('click', (e) => {
+  const modal = document.getElementById('sermonIntelligenceModal');
+  if (modal && e.target === modal) closeSermonIntelligence();
+});
+
+
+// ─── ANALYTICS DASHBOARD ──────────────────────────────────────────────
+async function refreshAnalyticsDashboard() {
+  try {
+    const res = await window.electronAPI?.getAnalyticsDashboard?.({ limit: 120 });
+    if (!res?.success) return toast('⚠ Could not load analytics dashboard');
+    State.analyticsDashboard = res;
+    renderAnalyticsDashboard();
+    toast('📊 Analytics refreshed');
+  } catch (_) {
+    toast('⚠ Could not load analytics dashboard');
+  }
+}
+
+function _renderAnalyticsList(items, labelKey) {
+  if (!items || !items.length) {
+    return '<div style="padding:10px;border:1px dashed #2f3650;border-radius:8px;color:#9aa4c7">No data yet.</div>';
+  }
+  return items.map(x => `<div style="padding:8px;border:1px solid #232838;border-radius:8px;background:#11131a;margin-bottom:6px">${escapeHtml(x[labelKey] || '')} <span style="color:#9aa4c7">(${Number(x.count || 0)})</span></div>`).join('');
+}
+
+function renderAnalyticsDashboard() {
+  const res = State.analyticsDashboard;
+  if (!res) return;
+
+  const totals = document.getElementById('analyticsTotals');
+  const books = document.getElementById('analyticsBooks');
+  const verses = document.getElementById('analyticsVerses');
+  const songs = document.getElementById('analyticsSongs');
+  const speakers = document.getElementById('analyticsSpeakers');
+  const keywords = document.getElementById('analyticsKeywords');
+  const lengths = document.getElementById('analyticsServiceLengths');
+
+  const t = res.totals || {};
+  if (totals) {
+    const cells = [
+      ['Archived Services', t.archivedServices || 0],
+      ['Detections', t.totalDetections || 0],
+      ['Approved', t.totalApproved || 0],
+      ['Rejected', t.totalRejected || 0],
+      ['Avg Transcript Lines', t.avgTranscriptLines || 0],
+    ];
+    totals.innerHTML = cells.map(([label, value]) => `<div style="background:#171922;border:1px solid #232838;border-radius:10px;padding:12px"><div style="font-size:11px;color:#9aa4c7">${escapeHtml(label)}</div><div style="font-size:22px;font-weight:800;color:#edf1ff;margin-top:6px">${Number(value)}</div></div>`).join('');
+  }
+
+  if (books) books.innerHTML = _renderAnalyticsList(res.mostUsedBooks || [], 'book');
+  if (verses) verses.innerHTML = _renderAnalyticsList(res.mostQuotedVerses || [], 'ref');
+  if (songs) songs.innerHTML = _renderAnalyticsList(res.mostUsedSongs || [], 'title');
+  if (speakers) speakers.innerHTML = _renderAnalyticsList(res.speakerPatterns || [], 'speaker');
+  if (keywords) keywords.innerHTML = _renderAnalyticsList(res.keywordFrequency || [], 'keyword');
+  if (lengths) {
+    const items = res.serviceLengths || [];
+    lengths.innerHTML = items.length
+      ? items.map(x => `<div style="padding:8px;border:1px solid #232838;border-radius:8px;background:#11131a;margin-bottom:6px"><div style="font-size:12px;color:#edf1ff">${escapeHtml(x.title || 'Untitled Service')}</div><div style="font-size:11px;color:#9aa4c7">${new Date(x.serviceDate || Date.now()).toLocaleDateString()} · transcript ${Number(x.transcriptLines || 0)} · detections ${Number(x.detections || 0)} · replay ${Number(x.replayEvents || 0)}</div></div>`).join('')
+      : '<div style="padding:10px;border:1px dashed #2f3650;border-radius:8px;color:#9aa4c7">No service length data yet.</div>';
+  }
+}
+
+function openAnalyticsDashboard() {
+  const modal = document.getElementById('analyticsDashboardModal');
+  if (modal) modal.style.display = 'flex';
+  refreshAnalyticsDashboard();
+}
+
+function closeAnalyticsDashboard() {
+  const modal = document.getElementById('analyticsDashboardModal');
+  if (modal) modal.style.display = 'none';
+}
+
+document.addEventListener('click', (e) => {
+  const modal = document.getElementById('analyticsDashboardModal');
+  if (modal && e.target === modal) closeAnalyticsDashboard();
+});
+
+
+// ─── CLIP GENERATOR ───────────────────────────────────────────────────
+function _buildClipCandidates() {
+  const lines = State.transcriptLines || [];
+  const detections = State.detections || [];
+  const replay = State.replayTimeline || [];
+  const candidates = [];
+
+  detections.slice(0, 20).forEach((det, idx) => {
+    const ref = det.ref || '';
+    const sourceText = String(det.sourceText || '').trim();
+    let snippet = sourceText;
+    if (!snippet && lines.length) {
+      const near = lines.slice(Math.max(0, idx - 2), Math.min(lines.length, idx + 3)).map(x => x.text || x.raw || '').join(' ');
+      snippet = near.trim();
+    }
+    const relatedReplay = replay.filter(ev => {
+      const summary = String(ev?.payload?.summary || ev?.payload?.ref || ev?.payload?.text || '').toLowerCase();
+      return (ref && summary.includes(ref.toLowerCase())) || (sourceText && summary.includes(sourceText.toLowerCase().slice(0, 20)));
+    }).slice(0, 12);
+
+    candidates.push({
+      id: `clip_${Date.now()}_${idx}_${Math.random().toString(36).slice(2,5)}`,
+      title: ref ? `Clip — ${ref}` : `Clip ${idx + 1}`,
+      transcriptSnippet: snippet || 'No transcript snippet',
+      verseRefs: ref ? [ref] : [],
+      replayEvents: relatedReplay,
+      score: (ref ? 3 : 0) + (snippet ? 2 : 0) + relatedReplay.length
+    });
+  });
+
+  if (candidates.length < 4) {
+    replay.slice(-20).forEach((ev, idx) => {
+      const summary = String(ev?.payload?.summary || ev?.payload?.ref || ev?.payload?.text || '').trim();
+      if (!summary) return;
+      candidates.push({
+        id: `clip_replay_${Date.now()}_${idx}_${Math.random().toString(36).slice(2,5)}`,
+        title: `Moment — ${summary.slice(0,40)}`,
+        transcriptSnippet: String(ev?.payload?.transcript || ev?.payload?.text || summary).trim(),
+        verseRefs: ev?.payload?.ref ? [ev.payload.ref] : [],
+        replayEvents: [ev],
+        score: 1 + (ev?.payload?.ref ? 2 : 0)
+      });
+    });
+  }
+
+  const seen = new Set();
+  return candidates
+    .sort((a,b) => b.score - a.score)
+    .filter(c => {
+      const key = `${c.title}|${c.transcriptSnippet}`.toLowerCase();
+      if (seen.has(key)) return false;
+      seen.add(key);
+      return true;
+    })
+    .slice(0, 18);
+}
+
+function renderClipGenerator() {
+  const list = document.getElementById('clipGeneratorList');
+  const meta = document.getElementById('clipPreviewMeta');
+  const transcript = document.getElementById('clipPreviewTranscript');
+  const verses = document.getElementById('clipPreviewVerses');
+  const titleInput = document.getElementById('clipTitleInput');
+  if (!list) return;
+
+  list.innerHTML = '';
+  const candidates = State.clipCandidates || [];
+  if (!candidates.length) {
+    list.innerHTML = '<div style="padding:10px;border:1px dashed #2f3650;border-radius:8px;color:#9aa4c7">No clip candidates yet.</div>';
+  } else {
+    candidates.forEach(c => {
+      const row = document.createElement('button');
+      row.type = 'button';
+      row.style.cssText = `text-align:left;background:${State.clipSelected?.id===c.id ? 'rgba(212,175,55,.12)' : '#11131a'};border:1px solid ${State.clipSelected?.id===c.id ? '#d4af37' : '#232838'};color:#edf1ff;border-radius:8px;padding:10px;cursor:pointer;margin-bottom:6px;width:100%`;
+      row.innerHTML = `<div style="font-size:12px;font-weight:700">${escapeHtml(c.title || 'Clip')}</div><div style="font-size:11px;color:#9aa4c7">${escapeHtml(String(c.transcriptSnippet || '').slice(0,120))}</div><div style="font-size:11px;color:#9aa4c7;margin-top:4px">Verses ${Number((c.verseRefs || []).length)} · Replay events ${Number((c.replayEvents || []).length)} · Score ${Number(c.score || 0)}</div>`;
+      row.addEventListener('click', () => {
+        State.clipSelected = c;
+        const input = document.getElementById('clipTitleInput');
+        if (input) input.value = c.title || '';
+        renderClipGenerator();
+      });
+      list.appendChild(row);
+    });
+  }
+
+  const selected = State.clipSelected;
+  if (meta) meta.textContent = selected ? `${selected.title} · replay ${Number((selected.replayEvents || []).length)} events` : 'No clip selected';
+  if (transcript) transcript.textContent = selected ? (selected.transcriptSnippet || '') : '';
+  if (verses) verses.textContent = selected ? ((selected.verseRefs || []).join('\n') || 'No verses linked') : '';
+  if (titleInput && selected && !titleInput.value) titleInput.value = selected.title || '';
+}
+
+function refreshClipGenerator() {
+  State.clipCandidates = _buildClipCandidates();
+  State.clipSelected = (State.clipCandidates || [])[0] || null;
+  const titleInput = document.getElementById('clipTitleInput');
+  if (titleInput) titleInput.value = State.clipSelected?.title || '';
+  renderClipGenerator();
+  toast('🎬 Clip candidates generated');
+}
+
+function openClipGenerator() {
+  const modal = document.getElementById('clipGeneratorModal');
+  if (modal) modal.style.display = 'flex';
+  refreshClipGenerator();
+}
+
+function closeClipGenerator() {
+  const modal = document.getElementById('clipGeneratorModal');
+  if (modal) modal.style.display = 'none';
+}
+
+async function saveSelectedClipPackage() {
+  const selected = State.clipSelected;
+  if (!selected) return toast('⚠ Select a clip first');
+  const title = (document.getElementById('clipTitleInput')?.value || selected.title || '').trim() || 'Clip Package';
+  const res = await window.electronAPI?.saveClipPackage?.({
+    title,
+    transcriptSnippet: selected.transcriptSnippet || '',
+    verseRefs: selected.verseRefs || [],
+    replayEvents: selected.replayEvents || [],
+    source: 'clip-generator'
+  });
+  if (res?.success) {
+    toast('🎬 Clip package saved');
+  } else {
+    toast('⚠ Could not save clip package');
+  }
+}
+
+document.addEventListener('click', (e) => {
+  const modal = document.getElementById('clipGeneratorModal');
+  if (modal && e.target === modal) closeClipGenerator();
+});
