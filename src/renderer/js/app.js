@@ -1060,7 +1060,10 @@ function setupElectronEvents() {
       ? { book: data.book, chapter: data.chapter, verse: data.verse }
       : BibleDB.parseReference(data.rawRef || data.ref);
     if (ref) {
+      _setLiveOn();
       presentVerse(ref.book, ref.chapter, ref.verse, data.ref || `${ref.book} ${ref.chapter}:${ref.verse}`);
+      updateLiveDisplay(ref.book, ref.chapter, ref.verse, data.ref || `${ref.book} ${ref.chapter}:${ref.verse}`);
+      syncProjection();
       if (typeof applyScriptureCapitalizationForActiveOutput === 'function') applyScriptureCapitalizationForActiveOutput();
       toast(`📱 Remote: ${data.ref || ref.book + ' ' + ref.chapter + ':' + ref.verse}`);
     }
@@ -1080,6 +1083,7 @@ function setupElectronEvents() {
   window.electronAPI.on('remote-present-song', (data) => {
     const song = (State.songs || []).find(s => String(s.id) === String(data?.songId));
     if (!song) return;
+    _setLiveOn();
     if (State.currentTab !== 'song') switchTab('song');
     selectSong(song.id);
     const slideIdx = Math.max(0, Math.min(parseInt(data?.slideIdx ?? 0, 10) || 0, (song.sections?.length || 1) - 1));
@@ -1089,6 +1093,7 @@ function setupElectronEvents() {
   window.electronAPI.on('remote-present-media', (data) => {
     const item = (State.media || []).find(m => String(m.id) === String(data?.mediaId));
     if (!item) return;
+    _setLiveOn();
     if (State.currentTab !== 'media') switchTab('media');
     previewMedia(item);
     presentMedia(item);
@@ -1101,7 +1106,11 @@ function setupElectronEvents() {
       case 'present': {
         const ref = BibleDB.parseReference(payload?.rawRef || payload?.ref);
         if (ref) {
+          _setLiveOn();
+          if (State.currentTab !== 'book') switchTab('book');
           presentVerse(ref.book, ref.chapter, ref.verse, payload?.ref || `${ref.book} ${ref.chapter}:${ref.verse}`);
+          updateLiveDisplay(ref.book, ref.chapter, ref.verse, payload?.ref || `${ref.book} ${ref.chapter}:${ref.verse}`);
+          syncProjection();
           if (typeof applyScriptureCapitalizationForActiveOutput === 'function') applyScriptureCapitalizationForActiveOutput();
           toast(`📱 Remote: ${payload?.ref || ref.book + ' ' + ref.chapter + ':' + ref.verse}`);
         }
@@ -1111,6 +1120,7 @@ function setupElectronEvents() {
         if (!State.songs?.length) { try { await reloadSongs(); } catch(_){} }
         const song = (State.songs || []).find(s => String(s.id) === String(payload?.songId));
         if (!song) return;
+        _setLiveOn();
         if (State.currentTab !== 'song') switchTab('song');
         selectSong(song.id);
         const slideIdx = Math.max(0, Math.min(parseInt(payload?.slideIdx ?? 0, 10) || 0, (song.sections?.length || 1) - 1));
@@ -1122,6 +1132,7 @@ function setupElectronEvents() {
         if (!State.media?.length) { try { await loadMedia(); } catch(_){} }
         const item = (State.media || []).find(m => String(m.id) === String(payload?.mediaId));
         if (!item) return;
+        _setLiveOn();
         if (State.currentTab !== 'media') switchTab('media');
         previewMedia(item);
         presentMedia(item);
