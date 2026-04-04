@@ -575,6 +575,9 @@ function createProjectionWindow(displayId){
   });
   projectionWindow.on('closed',()=>{
     projectionWindow=null;
+    currentLiveVerse=null;
+    currentBackgroundMedia=null;
+    buildRenderState('clear', null, { backgroundMedia: null });
     mainWindow?.webContents.send('projection-closed');
   });
   mainWindow?.webContents.send('projection-opened',{displayId:target.id});
