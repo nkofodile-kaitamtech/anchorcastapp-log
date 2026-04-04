@@ -36,13 +36,20 @@
     ];
     events.forEach(ev => {
       es.addEventListener(ev, (e) => {
-        const cbs = _listeners[ev] || [];
         let data;
         try { data = JSON.parse(e.data); } catch(_) { data = e.data; }
-        cbs.forEach(cb => cb(data));
+        if (ev === 'remote-control' && data && data.id) {
+          _dispatchRemoteCmd(data);
+        } else {
+          const cbs = _listeners[ev] || [];
+          cbs.forEach(cb => cb(data));
+        }
       });
     });
+    es.onopen = () => { _sseConnected = true; _stopPolling(); };
     es.onerror = () => {
+      _sseConnected = false;
+      _startPolling();
       try { es.close(); } catch(_){}
       _sseInstance = null;
       setTimeout(setupSSE, 3000);
@@ -50,6 +57,44 @@
   }
 
   setupSSE();
+
+  let _lastCmdId = 0;
+  const _processedIds = new Set();
+  let _sseConnected = false;
+  let _pollTimer = null;
+
+  function _dispatchRemoteCmd(cmd) {
+    if (!cmd || !cmd.id) return;
+    if (_processedIds.has(cmd.id)) return;
+    _processedIds.add(cmd.id);
+    if (_processedIds.size > 100) {
+      const arr = Array.from(_processedIds).sort((a,b) => a - b);
+      arr.splice(0, arr.length - 50);
+      _processedIds.clear();
+      arr.forEach(k => _processedIds.add(k));
+    }
+    if (cmd.id > _lastCmdId) _lastCmdId = cmd.id;
+    const cbs = _listeners['remote-control'] || [];
+    cbs.forEach(cb => cb(cmd));
+  }
+
+  function _startPolling() {
+    if (_pollTimer) return;
+    _pollTimer = setInterval(() => {
+      fetch('/api/control/pending?after=' + _lastCmdId)
+        .then(r => r.json())
+        .then(data => {
+          if (data.commands && data.commands.length) {
+            data.commands.forEach(cmd => _dispatchRemoteCmd(cmd));
+          }
+        })
+        .catch(() => {});
+    }, 400);
+  }
+
+  function _stopPolling() {
+    if (_pollTimer) { clearInterval(_pollTimer); _pollTimer = null; }
+  }
 
   const noop = () => Promise.resolve(null);
   const noopFalse = () => Promise.resolve(false);

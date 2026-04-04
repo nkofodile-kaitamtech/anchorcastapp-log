@@ -285,16 +285,27 @@ app.get('/api/library', (req, res) => {
 });
 
 const VALID_CONTROL_ACTIONS = ['present','present-song','present-media','present-current','clear','next','prev','presentation-next','presentation-prev'];
+let pendingControlCommands = [];
+let _controlCmdSeq = 0;
 app.post('/api/control', (req, res) => {
   const { action, data } = req.body || {};
   if (!action || typeof action !== 'string' || !VALID_CONTROL_ACTIONS.includes(action)) {
     return res.status(400).json({ error: 'Invalid action' });
   }
-  emitter.emit('remote-control', { action, data: data || null });
+  const cmd = { id: ++_controlCmdSeq, action, data: data || null };
+  pendingControlCommands.push(cmd);
+  if (pendingControlCommands.length > 50) pendingControlCommands = pendingControlCommands.slice(-50);
+  emitter.emit('remote-control', cmd);
   for (const send of clients) {
-    send('remote-control', { action, data: data || null });
+    send('remote-control', cmd);
   }
   res.json({ ok: true });
+});
+
+app.get('/api/control/pending', (req, res) => {
+  const afterId = parseInt(req.query.after) || 0;
+  const cmds = pendingControlCommands.filter(c => c.id > afterId);
+  res.json({ commands: cmds });
 });
 
 app.get('/remote', (req, res) => {
