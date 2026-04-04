@@ -412,14 +412,17 @@ Return [] if nothing detected. No markdown, no extra text.`;
     }
 
     // Direct detection always runs — explicit "Book Ch:V" citations are reliable
-    // Run on both new line AND window text so references split across lines
-    // (e.g., "Romans" on line 1, "5:12" on line 2) are caught from the window.
+    // Also check the join of last 2 lines so references split across lines
+    // (e.g., "Romans" on line 1, "5:12" on line 2) are caught at the boundary.
     const directLine = detectDirect(cleanLine);
-    const directWindow = detectDirect(windowText);
     const directAll = [...directLine];
-    for (const wd of directWindow) {
-      if (!directAll.some(d => d.book === wd.book && d.chapter === wd.chapter && d.verse === wd.verse)) {
-        directAll.push(wd);
+    if (recentLines.length >= 2) {
+      const boundary = recentLines.slice(-2).join(' ');
+      const directBoundary = detectDirect(boundary);
+      for (const bd of directBoundary) {
+        if (!directAll.some(d => d.book === bd.book && d.chapter === bd.chapter && d.verse === bd.verse)) {
+          directAll.push(bd);
+        }
       }
     }
     for (const d of directAll) {
