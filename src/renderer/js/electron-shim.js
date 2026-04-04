@@ -13,8 +13,11 @@
 
   const _listeners = {};
 
+  let _sseInstance = null;
   function setupSSE() {
+    if (_sseInstance) { try { _sseInstance.close(); } catch(_){} }
     const es = new EventSource('/api/events');
+    _sseInstance = es;
     const events = [
       'settings-saved','themes-updated','songs-saved','bible-versions-updated',
       'render-state','projection-opened','projection-closed',
@@ -22,7 +25,7 @@
       'show-verse','show-song','show-media','clear-verse',
       'show-timer','stop-timer','show-caption','http-server-started',
       'remote-present','remote-queue-add','remote-set-translation',
-      'remote-present-song','remote-present-media',
+      'remote-present-song','remote-present-media','remote-control',
       'open-settings-modal','ndi-status','open-ndi-panel',
       'transcript-result','transcript-no-key','whisper-status',
       'menu-schedule-new','menu-schedule-save','menu-schedule-save-as',
@@ -40,6 +43,8 @@
       });
     });
     es.onerror = () => {
+      try { es.close(); } catch(_){}
+      _sseInstance = null;
       setTimeout(setupSSE, 3000);
     };
   }

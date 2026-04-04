@@ -40,6 +40,15 @@ All four manager pages include `electron-shim.js` and have full web-mode support
 - `presentation-editor.html` — Slide editor. Web save uses `/api/created-presentations`; validates save success before closing. Web import uses file input for JSON.
 - `theme-designer.html` — Theme editor. `pickBgImage()`/`pickBgVideo()` use file input fallbacks in web mode. Video uses `URL.createObjectURL()` when `file.path` unavailable.
 
+### Remote Control (Web Mode)
+The remote control page is served at `/remote` from `server.js`. Architecture:
+- **`/api/control`** — Accepts `{action, data}` POSTs with validated actions (present, present-song, present-media, clear, next, prev, etc.). Broadcasts via SSE `remote-control` event.
+- **`/api/status`** — GET returns current live state; POST updates it. The main app syncs live state here via `_syncRemoteLiveState()`.
+- **`/api/bootstrap`** — Returns role/capabilities for remote UI initialization.
+- **`/api/library?type=songs|media`** — Returns song/media library for remote browsing.
+- **SSE relay pattern**: Remote POSTs to `/api/control` → server broadcasts SSE `remote-control` event → main app's `electron-shim.js` receives it → `app.js` handler dispatches to `presentVerse()`, `presentSongSlide()`, `clearLive()`, etc.
+- **`_remoteStep(dir, mode)`** — Routes next/prev by `State.liveContentType` (not UI tab state) to correctly advance the live content.
+
 ### Desktop-only features (unavailable in web mode)
 - NDI video output (requires native C++ addon)
 - Local Whisper transcription (requires Python + GPU)

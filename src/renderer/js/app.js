@@ -1094,6 +1094,68 @@ function setupElectronEvents() {
     presentMedia(item);
     toast(`📱 Remote Media: ${item.title || item.name || 'Media'}`);
   });
+  window.electronAPI.on('remote-control', async (data) => {
+    if (!data || !data.action) return;
+    const { action, data: payload } = data;
+    switch (action) {
+      case 'present': {
+        const ref = BibleDB.parseReference(payload?.rawRef || payload?.ref);
+        if (ref) {
+          presentVerse(ref.book, ref.chapter, ref.verse, payload?.ref || `${ref.book} ${ref.chapter}:${ref.verse}`);
+          if (typeof applyScriptureCapitalizationForActiveOutput === 'function') applyScriptureCapitalizationForActiveOutput();
+          toast(`📱 Remote: ${payload?.ref || ref.book + ' ' + ref.chapter + ':' + ref.verse}`);
+        }
+        break;
+      }
+      case 'present-song': {
+        if (!State.songs?.length) { try { await reloadSongs(); } catch(_){} }
+        const song = (State.songs || []).find(s => String(s.id) === String(payload?.songId));
+        if (!song) return;
+        if (State.currentTab !== 'song') switchTab('song');
+        selectSong(song.id);
+        const slideIdx = Math.max(0, Math.min(parseInt(payload?.slideIdx ?? 0, 10) || 0, (song.sections?.length || 1) - 1));
+        presentSongSlide(slideIdx);
+        toast(`📱 Remote Song: ${song.title}`);
+        break;
+      }
+      case 'present-media': {
+        if (!State.media?.length) { try { await loadMedia(); } catch(_){} }
+        const item = (State.media || []).find(m => String(m.id) === String(payload?.mediaId));
+        if (!item) return;
+        if (State.currentTab !== 'media') switchTab('media');
+        previewMedia(item);
+        presentMedia(item);
+        toast(`📱 Remote Media: ${item.title || item.name || 'Media'}`);
+        break;
+      }
+      case 'present-current': {
+        sendPreviewToLive();
+        break;
+      }
+      case 'clear': {
+        clearLive();
+        toast('📱 Remote: Cleared');
+        break;
+      }
+      case 'next': {
+        _remoteStep(1, payload?.mode);
+        break;
+      }
+      case 'prev': {
+        _remoteStep(-1, payload?.mode);
+        break;
+      }
+      case 'presentation-next': {
+        _remoteStep(1, 'presentation');
+        break;
+      }
+      case 'presentation-prev': {
+        _remoteStep(-1, 'presentation');
+        break;
+      }
+    }
+    setTimeout(_syncRemoteLiveState, 300);
+  });
   window.electronAPI.on('http-server-started', (info) => {
     State.remoteInfo = info;
     updateRemoteBtn(info);
@@ -2334,6 +2396,7 @@ function presentVerse(book, chapter, verse, ref, options = {}) {
   if (!options.silent) toast(`👁 Preview: ${ref}${parts.length > 1 ? ` (${partIdx + 1}/${parts.length})` : ''}`);
   // Update Program Preview PREV/NEXT overlay arrow state
   try { _updatePreviewNavArrows(); } catch (_) {}
+  if (State.isLive) setTimeout(_syncRemoteLiveState, 200);
 }
 
 // Show part indicator badge on live canvas when verse is split
@@ -2899,6 +2962,7 @@ function _setLiveOn() {
   if (btn) btn.classList.add('active');
   if (txt) txt.textContent = 'On Air';
   if (tag) tag.style.display = 'flex';
+  setTimeout(_syncRemoteLiveState, 200);
 }
 
 function clearLive() {
@@ -2948,6 +3012,7 @@ function clearLive() {
 
   if (window.electronAPI) window.electronAPI.clearProjection();
   toast('✕ Live display cleared');
+  _syncRemoteLiveState();
 }
 
 function syncProjection() {
@@ -2983,6 +3048,36 @@ function syncProjection() {
     scriptureTextTransform: _getScriptureTransform(),
     overlayOptions: getOverlayTextPrefs('scripture'),
   });
+}
+
+function _remoteStep(dir, remoteMode) {
+  const liveType = State.liveContentType;
+  if (liveType === 'song' && State.currentSongId != null) {
+    const song = (State.songs || []).find(s => String(s.id) === String(State.currentSongId));
+    if (song?.sections?.length) {
+      const cur = State.currentSongSlideIdx ?? 0;
+      const next = Math.max(0, Math.min(cur + dir, song.sections.length - 1));
+      if (next !== cur) presentSongSlide(next);
+    }
+  } else if (liveType === 'presentation' || remoteMode === 'presentation') {
+    _stepPreviewSlide(dir);
+  } else {
+    if (dir > 0) nextActiveItem(); else prevActiveItem();
+  }
+}
+
+function _syncRemoteLiveState() {
+  if (!window.electronAPI?.isWeb) return;
+  const songObj = State.currentSongId ? (State.songs || []).find(s => String(s.id) === String(State.currentSongId)) : null;
+  const st = {
+    live: !!State.isLive,
+    liveType: State.liveContentType || '',
+    songTitle: songObj?.title || '',
+    songSlide: State.currentSongSlideIdx,
+    verse: State.liveVerse ? { ref: State.liveVerse.ref } : null,
+    mediaId: State.currentMediaId || null,
+  };
+  fetch('/api/status', { method: 'POST', headers: { 'Content-Type': 'application/json' }, body: JSON.stringify(st) }).catch(() => {});
 }
 
 // ── remoteStepScripture ───────────────────────────────────────────────────────
@@ -4394,6 +4489,7 @@ async function presentSongSlide(idx) {
     if (window.electronAPI?.clearProjection) window.electronAPI.clearProjection();
     toast(`🎵 Preview only — ${song.title} — ${sec.label || 'Slide ' + (idx + 1)}`);
   }
+  setTimeout(_syncRemoteLiveState, 200);
 }
 
 async function sendSongToProjection(song, idx) {
