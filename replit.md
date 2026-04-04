@@ -16,12 +16,13 @@ This project was originally an Electron desktop app that has been adapted to run
 ### AI Detection Engine (`src/renderer/js/ai-detection.js`)
 Multi-layer Bible verse detection from live sermon transcript:
 - **Direct**: Regex-based citation matching (e.g., "John 3:16") via BibleDB.detectReferences — runs on new line only
-- **Verbal**: Spoken cues ("turn to", "go to", "bible says in", "written in", "according to") with word-to-number support
-- **Keyword signatures**: ~45 regex patterns for famous verse phrases (tightened to require more context — e.g., "must be born again" not just "born again")
-- **Content search**: Fuzzy n-gram matching against BibleDB (offline fallback when Claude unavailable), debounced 1.5s, score threshold ≥10 (5 bigrams)
-- **Learned phrases**: User-reviewed phrases stored locally
+- **Verbal**: Spoken cues ("turn to", "go to", "bible says in", "written in", "according to") with word-to-number support — runs on window only when content changes
+- **Keyword signatures**: ~45 regex patterns for famous verse phrases (tightened to require more context) — runs on new line only (not full window) to avoid stale matches
+- **Content search**: Fuzzy n-gram matching against BibleDB (offline fallback when Claude unavailable), debounced 3s, score threshold ≥18, min 8 words, max confidence 0.75
+- **Learned phrases**: User-reviewed phrases stored locally — runs on window only when content changes
 - **Claude AI**: Online-only, debounced 2s, detects paraphrases/quotes/mentions
-- Rolling window: 6 lines (~18s context); emit cooldowns: 8s direct, 30s others; minimum confidence gate: 0.55
+- Rolling window: 6 lines (~18s context); emit cooldowns: 10s direct, 45s others; minimum confidence gate: 0.55
+- **Cross-method dedup**: cooldown keyed on ref only (not type), so the same verse can't fire from multiple methods within the cooldown window
 - Content search runs as offline fallback only when Claude is unavailable
 - Biblical word corrections in app.js fix common Whisper mishearings before detection
 

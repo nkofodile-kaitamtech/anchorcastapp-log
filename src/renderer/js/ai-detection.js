@@ -15,6 +15,7 @@ window.AIDetection = (() => {
   // without accumulating too much stale text that causes false positives
   const WINDOW_SIZE = 6;
   let recentLines = [];
+  let lastWindowHash = '';
 
   async function init(key, callback) {
     apiKey      = key;
@@ -27,18 +28,18 @@ window.AIDetection = (() => {
   }
 
   // ── Emit with smart deduplication ────────────────────────────────────────
-  // Short cooldowns keep the panel responsive in live preaching where the
-  // same verse may be intentionally quoted multiple times.
+  // Cooldown is keyed on ref ONLY (not type) so the same verse doesn't
+  // fire from verbal, keyword, AND content search within the same window.
   function emit(det) {
     if (!onDetection || !det?.ref) return;
-    const key = `${det.ref}|${det.type || 'unknown'}`;
-    const now  = Date.now();
-    const last = recentEmits.get(key) || 0;
-    // direct = 8s cooldown (preacher may re-emphasise); others = 30s
-    const cooldownMs = det.type === 'direct' ? 8000 : 30000;
-    if (now - last < cooldownMs) return;
     // skip low-confidence detections from noisy methods
     if ((det.confidence || 0) < 0.55) return;
+    const key = det.ref;
+    const now  = Date.now();
+    const last = recentEmits.get(key) || 0;
+    // direct = 10s cooldown (preacher may re-emphasise); others = 45s
+    const cooldownMs = det.type === 'direct' ? 10000 : 45000;
+    if (now - last < cooldownMs) return;
     recentEmits.set(key, now);
     if (recentEmits.size > 150) recentEmits.delete(recentEmits.keys().next().value);
     onDetection(det);
@@ -187,11 +188,11 @@ window.AIDetection = (() => {
       { pattern: /all things work together for good/i,         book:'Romans',        ch:8,  v:28 },
       { pattern: /mount up with wings.{0,20}eagles/i,          book:'Isaiah',        ch:40, v:31 },
       { pattern: /can do all things through christ/i,          book:'Philippians',   ch:4,  v:13 },
-      { pattern: /nothing.{0,20}impossible.{0,20}god/i,        book:'Luke',          ch:1,  v:37 },
+      { pattern: /nothing.{0,15}impossible.{0,10}with god/i,    book:'Luke',          ch:1,  v:37 },
       { pattern: /i know the plans i have/i,                   book:'Jeremiah',      ch:29, v:11 },
       { pattern: /plans.{0,20}prosper.{0,10}not.{0,10}harm/i,  book:'Jeremiah',      ch:29, v:11 },
       { pattern: /i am the way.{0,10}truth.{0,10}life/i,       book:'John',          ch:14, v:6  },
-      { pattern: /fear not.{0,40}i am with (thee|you)/i,       book:'Isaiah',        ch:41, v:10 },
+      { pattern: /fear not.{0,20}i am with (thee|you)/i,       book:'Isaiah',        ch:41, v:10 },
       { pattern: /by grace.{0,20}saved through faith/i,        book:'Ephesians',     ch:2,  v:8  },
       { pattern: /trust in the lord.{0,30}heart/i,             book:'Proverbs',      ch:3,  v:5  },
       { pattern: /seek first the kingdom/i,                    book:'Matthew',       ch:6,  v:33 },
@@ -206,7 +207,7 @@ window.AIDetection = (() => {
       { pattern: /stand at the door.{0,20}knock/i,             book:'Revelation',    ch:3,  v:20 },
       { pattern: /god.{0,20}wipe away.{0,20}tears/i,            book:'Revelation',    ch:21, v:4  },
       { pattern: /valley of the shadow of death/i,             book:'Psalms',        ch:23, v:4  },
-      { pattern: /strength.{0,20}lord.{0,20}power/i,           book:'Ephesians',     ch:6,  v:10 },
+      { pattern: /be strong in the lord.{0,20}power/i,          book:'Ephesians',     ch:6,  v:10 },
       { pattern: /renewed.{0,20}renewing of.{0,10}mind/i,      book:'Romans',        ch:12, v:2  },
       { pattern: /do not conform.{0,30}pattern.{0,20}world/i,  book:'Romans',        ch:12, v:2  },
       { pattern: /your body is a temple/i,                     book:'1 Corinthians', ch:6,  v:19 },
@@ -244,16 +245,18 @@ window.AIDetection = (() => {
 
   // ── 4. OFFLINE CONTENT SEARCH ────────────────────────────────────────────
   // Full-text Bible search when Claude AI is unavailable.
+  // Very strict thresholds — this method is inherently noisy because
+  // common English words appear throughout the Bible.
   function detectContentSearch(text) {
     if (!window.BibleDB?.searchVerses) return [];
-    const snippet = text.trim().slice(-160);
-    if (snippet.split(/\s+/).length < 5) return [];
-    const results = window.BibleDB.searchVerses(snippet, 'KJV', 3);
+    const snippet = text.trim().slice(-140);
+    if (snippet.split(/\s+/).length < 8) return [];
+    const results = window.BibleDB.searchVerses(snippet, 'KJV', 2);
     return results
-      .filter(r => r.score >= 10) // at least 5 matching bigrams to avoid noise
+      .filter(r => r.score >= 18)
       .map(r => ({
         book: r.book, chapter: r.chapter, verse: r.verse, ref: r.ref,
-        text: r.text, type: 'content', confidence: Math.min(0.50 + (r.score * 0.03), 0.80),
+        text: r.text, type: 'content', confidence: Math.min(0.56 + (r.score * 0.02), 0.75),
       }));
   }
 
@@ -346,18 +349,24 @@ Return [] if nothing detected. No markdown, no extra text.`;
       if (verseText) emit({ ...d, text: verseText, type: 'direct', confidence: 0.97 });
     }
 
-    // Verbal, learned phrases, and keywords on full rolling window for cross-line refs
-    const verbal = detectVerbal(windowText);
-    for (const v of verbal) emit(v);
+    // Only run window-based methods when the window actually changed
+    const windowHash = windowText.length + ':' + windowText.slice(-80);
+    if (windowHash !== lastWindowHash) {
+      lastWindowHash = windowHash;
 
-    const learned = detectLearnedPhrases(windowText);
-    for (const l of learned) emit(l);
+      const verbal = detectVerbal(windowText);
+      for (const v of verbal) emit(v);
 
-    const keyword = detectKeyword(windowText);
-    for (const k of keyword) emit(k);
+      const learned = detectLearnedPhrases(windowText);
+      for (const l of learned) emit(l);
 
-    // Online: Claude AI (debounced 2s — old build's timing was correct)
-    // Offline: content search (debounced 1.5s)
+      // Keywords on new line only — running on full window causes stale matches
+      const keyword = detectKeyword(cleanLine);
+      for (const k of keyword) emit(k);
+    }
+
+    // Online: Claude AI (debounced 2s)
+    // Offline: content search (debounced 3s — longer debounce reduces noise)
     clearTimeout(debounceTimer);
     if (apiKey && isOnline !== false && aiEnabled !== false) {
       const snapshot = windowText;
@@ -370,7 +379,7 @@ Return [] if nothing detected. No markdown, no extra text.`;
       debounceTimer = setTimeout(() => {
         const contentResults = detectContentSearch(snapshot);
         for (const c of contentResults) emit(c);
-      }, 1500);
+      }, 3000);
     }
   }
 
@@ -380,6 +389,7 @@ Return [] if nothing detected. No markdown, no extra text.`;
     clearTimeout(debounceTimer);
     debounceTimer = null;
     recentLines   = [];
+    lastWindowHash = '';
   }
 
   async function generateSermonNotes(transcript, title = '') {
