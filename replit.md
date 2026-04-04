@@ -33,6 +33,8 @@ The original app used Electron IPC (`ipcRenderer`/`ipcMain`). The web version:
 3. Server-Sent Events (`/api/events`) replace Electron IPC events
 4. Data is persisted as JSON files in `~/.anchorcast/`
 
+**Important**: `electron-shim.js` has a guard at the top that detects the real Electron preload API (`window.electronAPI` without `isWeb` property) and skips shim installation. This prevents the shim from overwriting real IPC-based functions (`projectSong`, `projectMedia`, `openProjection`, etc.) with web fetch/noop implementations when running in the actual Electron app.
+
 ### Manager Pages (Tools menu)
 All four manager pages include `electron-shim.js` and have full web-mode support:
 - `song-manager.html` — Create/edit/import/export songs. Web export uses Blob downloads; web import uses file input for JSON/TXT.

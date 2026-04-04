@@ -1,6 +1,11 @@
 (function() {
   'use strict';
 
+  if (window.electronAPI && !window.electronAPI.isWeb) {
+    console.log('[AnchorCast] Real Electron API detected — shim skipped');
+    return;
+  }
+
   const BASE = '';
 
   async function api(method, path, body) {
