@@ -107,9 +107,9 @@ window.AIDetection = (() => {
       .map(b => b.replace(/[.*+?^${}()|[\]\\]/g, '\\$&'))
       .join('|');
     const chPrefix = '(?:chapter\\s+(?:number\\s+)?|chap(?:ter)?\\s+)?';
-    const vPrefix = '(?:verse\\s+(?:number\\s+)?|v\\.?\\s+)?';
+    const vPrefix = '(?:verses?\\s+(?:number\\s+)?|v\\.?\\s+)?';
     const spokenRefRe = new RegExp(`(${bookPattern})\\s+${chPrefix}(${numToken})(?:\\s+${vPrefix}(?:and\\s+)?(${numToken}))?(?:\\s|$|,|\\.)`, 'gi');
-    const loosVerseRe = new RegExp(`verse\\s+(?:number\\s+)?(${numToken})`, 'gi');
+    const loosVerseRe = new RegExp(`verses?\\s+(?:number\\s+)?(${numToken})`, 'gi');
     let m;
     while ((m = spokenRefRe.exec(lower)) !== null) {
       const bookStr = m[1]?.trim();
@@ -138,7 +138,7 @@ window.AIDetection = (() => {
       results.push({
         bookIdx: BOOK_NAMES[bookStr], book: bibleRef.book, chapter: ch, verse: v || 1,
         ref: `${bibleRef.book} ${ch}:${v || 1}`,
-        confidence: v ? 0.93 : 0.85, type: 'direct',
+        confidence: v ? 0.95 : 0.95, type: 'direct',
         _chapterOnly: !v,
       });
     }
@@ -465,7 +465,7 @@ Return [] if nothing detected. No markdown, no extra text.`;
       // If a specific verse arrives later (e.g., "verse 12"), the boundary
       // detection + look-ahead will emit it as a separate (more precise) detection.
       emit({ ...d, text: verseText, type: 'direct',
-        confidence: d._chapterOnly ? 0.85 : 0.97 });
+        confidence: d._chapterOnly ? 0.95 : 0.97 });
     }
 
     // Learned phrases always run — user-curated, low false-positive risk
