@@ -14,17 +14,22 @@ This project was originally an Electron desktop app that has been adapted to run
 - **Storage**: JSON flat files in `~/.anchorcast/`
 
 ### AI Detection Engine (`src/renderer/js/ai-detection.js`)
-Multi-layer Bible verse detection from live sermon transcript:
-- **Direct**: Regex-based citation matching (e.g., "John 3:16") via BibleDB.detectReferences — runs on new line only
-- **Verbal**: Spoken cues ("turn to", "go to", "bible says in", "written in", "according to") with word-to-number support — runs on window only when content changes
-- **Keyword signatures**: ~45 regex patterns for famous verse phrases (tightened to require more context) — runs on new line only (not full window) to avoid stale matches
-- **Content search**: Fuzzy n-gram matching against BibleDB (offline fallback when Claude unavailable), debounced 3s, score threshold ≥18, min 8 words, max confidence 0.75
-- **Learned phrases**: User-reviewed phrases stored locally — runs on window only when content changes
-- **Claude AI**: Online-only, debounced 2s, detects paraphrases/quotes/mentions
-- Rolling window: 6 lines (~18s context); emit cooldowns: 10s direct, 45s others; minimum confidence gate: 0.55
-- **Cross-method dedup**: cooldown keyed on ref only (not type), so the same verse can't fire from multiple methods within the cooldown window
-- Content search runs as offline fallback only when Claude is unavailable
-- Biblical word corrections in app.js fix common Whisper mishearings before detection
+Multi-layer Bible verse detection from live sermon transcript. Two distinct modes:
+
+**ONLINE mode** (API key + online): Lean detection — only high-precision methods run:
+- **Direct**: Regex citation matching (e.g., "John 3:16") — always runs, high precision
+- **Learned phrases**: User-curated phrase→verse mappings — always runs, low false-positive risk
+- **Claude AI**: Debounced 2s, contextual understanding of quotes/paraphrases/mentions — replaces keyword/verbal/content search in online mode
+
+**OFFLINE mode** (no API key or offline): Full rule-based fallback:
+- **Direct** + **Learned phrases** (same as online)
+- **Verbal**: Spoken cues ("turn to", "go to", "bible says in", "written in", "according to")
+- **Keyword signatures**: ~45 regex patterns for famous verse phrases (tightened to require more context)
+- **Content search**: Fuzzy n-gram matching against BibleDB, debounced 3s, score ≥18, min 8 words
+
+Rolling window: 6 lines (~18s context); emit cooldowns: 10s direct, 45s others; min confidence: 0.55
+Cross-method dedup: cooldown keyed on ref only (not type)
+Biblical word corrections in app.js fix common Whisper mishearings before detection
 
 ### Key Files
 - `server.js` — Express web server, serves static frontend + REST API

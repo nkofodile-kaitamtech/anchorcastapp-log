@@ -342,39 +342,42 @@ Return [] if nothing detected. No markdown, no extra text.`;
     if (recentLines.length > WINDOW_SIZE) recentLines.shift();
     const windowText = recentLines.join(' ');
 
-    // Direct detection on new line only — avoids re-detecting window text every call
+    const useAI = !!(apiKey && isOnline !== false && aiEnabled !== false);
+
+    // Direct detection always runs — explicit "Book Ch:V" citations are reliable
     const direct = detectDirect(cleanLine);
     for (const d of direct) {
       const verseText = window.BibleDB?.getVerse(d.book, d.chapter, d.verse);
       if (verseText) emit({ ...d, text: verseText, type: 'direct', confidence: 0.97 });
     }
 
-    // Only run window-based methods when the window actually changed
+    // Learned phrases always run — user-curated, low false-positive risk
     const windowHash = windowText.length + ':' + windowText.slice(-80);
     if (windowHash !== lastWindowHash) {
       lastWindowHash = windowHash;
-
-      const verbal = detectVerbal(windowText);
-      for (const v of verbal) emit(v);
-
       const learned = detectLearnedPhrases(windowText);
       for (const l of learned) emit(l);
-
-      // Keywords on new line only — running on full window causes stale matches
-      const keyword = detectKeyword(cleanLine);
-      for (const k of keyword) emit(k);
     }
 
-    // Online: Claude AI (debounced 2s)
-    // Offline: content search (debounced 3s — longer debounce reduces noise)
-    clearTimeout(debounceTimer);
-    if (apiKey && isOnline !== false && aiEnabled !== false) {
+    if (useAI) {
+      // ── ONLINE MODE: let Claude handle detection ──
+      // Skip keyword/verbal — they produce false positives and Claude
+      // does the same job with contextual understanding.
+      clearTimeout(debounceTimer);
       const snapshot = windowText;
       debounceTimer = setTimeout(async () => {
         const aiResults = await detectWithClaude(snapshot);
         for (const a of aiResults) emit(a);
       }, 2000);
     } else {
+      // ── OFFLINE MODE: fall back to rule-based methods ──
+      const verbal = detectVerbal(windowText);
+      for (const v of verbal) emit(v);
+
+      const keyword = detectKeyword(cleanLine);
+      for (const k of keyword) emit(k);
+
+      clearTimeout(debounceTimer);
       const snapshot = windowText;
       debounceTimer = setTimeout(() => {
         const contentResults = detectContentSearch(snapshot);
