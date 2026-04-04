@@ -240,16 +240,8 @@ function applySettings(s) {
   State.settings = { ...State.settings, ...s };
   State.programOverlayTextOnMedia = !!State.settings.overlayTextOnMedia;
   updateOverlayTextOnMediaUI();
-  if (typeof s.onlineMode === 'boolean') {
-    State.isOnline = !!s.onlineMode;
-  } else {
-    State.isOnline = false;
-  }
-  if (s.whisperSource && ['deepgram','local','cloud'].includes(s.whisperSource)) {
-    State.whisperSource = s.whisperSource;
-  } else {
-    State.whisperSource = 'local';
-  }
+  State.isOnline = false;
+  State.whisperSource = 'local';
   if (window.electronAPI?.setWhisperSource) {
     window.electronAPI.setWhisperSource(State.whisperSource).catch(() => {});
   }
