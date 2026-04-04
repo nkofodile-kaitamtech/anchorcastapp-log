@@ -630,9 +630,10 @@ async function savePres(addToSchedule=false){
       const idx=existing.findIndex(p=>p.id===pres.id);
       if(idx>=0)existing[idx]=pres; else existing.unshift(pres);
       const r=await window.electronAPI.saveCreatedPresentations(existing);
-      if(!r?.ok&&!r?.success){alert('Save may have failed. Please try again.');return;}
-    }catch(e){console.error('Save failed',e);alert('Save failed: '+e.message);return;}
-    if(window.opener)window.close(); else window.location.href='/';
+      if(!r?.ok&&!r?.success){showToast('⚠ Save may have failed');return;}
+    }catch(e){console.error('Save failed',e);showToast('⚠ Save failed: '+e.message);return;}
+    showToast('✓ Saved');
+    setTimeout(()=>{if(window.opener)window.close(); else window.location.href='/';},600);
     return;
   }
   if(window.electronAPI){
@@ -652,15 +653,15 @@ async function doImportToLibrary(){
       const file=input.files?.[0];if(!file)return;
       try{
         const data=JSON.parse(await file.text());
-        if(data.slides){slides=data.slides.map(migrate);presId=data.id||String(Date.now());document.getElementById('presName').value=data.name||'Imported';cur=0;sel=null;refresh();syncBg();}
-      }catch(e){alert('Failed to import: '+e.message);}
+        if(data.slides){slides=data.slides.map(migrate);presId=data.id||String(Date.now());document.getElementById('presName').value=data.name||'Imported';cur=0;sel=null;refresh();syncBg();showToast('✓ Imported "'+data.name+'"');}
+      }catch(e){showToast('⚠ Import failed: '+e.message);}
     };input.click();return;
   }
   if(!window.electronAPI?.pickPresFile || !window.electronAPI?.presentationEditorImportToLibrary){ return; }
   const picked = await window.electronAPI.pickPresFile({pptxOnly:false});
   if(picked?.canceled || !picked?.filePath) return;
   const result = await window.electronAPI.presentationEditorImportToLibrary({filePath:picked.filePath});
-  if(!result?.success){ alert('Import failed: ' + (result?.error || 'Unknown error')); return; }
+  if(!result?.success){ showToast('⚠ Import failed: ' + (result?.error || 'Unknown error')); return; }
   if(window.electronAPI?.addPresentationToScheduleFromEditor){
     window.electronAPI.addPresentationToScheduleFromEditor({id:result.id,name:result.name,type:'imported'});
   }
@@ -892,6 +893,20 @@ document.addEventListener('keydown', e => {
   if((e.ctrlKey||e.metaKey) && e.key==='b' && sel!==null) { e.preventDefault(); toggleBold(); }
   if((e.ctrlKey||e.metaKey) && e.key==='i' && sel!==null) { e.preventDefault(); toggleItalic(); }
 }, true);
+
+let _toastT;
+function showToast(msg) {
+  let t = document.getElementById('peToast');
+  if (!t) {
+    t = document.createElement('div');
+    t.id = 'peToast';
+    t.style.cssText = 'position:fixed;bottom:18px;left:50%;transform:translateX(-50%);background:var(--card);border:1px solid var(--border-lit);border-radius:6px;padding:7px 16px;font-size:12px;color:var(--text);z-index:9999;pointer-events:none;transition:opacity .3s';
+    document.body.appendChild(t);
+  }
+  t.textContent = msg; t.style.opacity = '1';
+  clearTimeout(_toastT);
+  _toastT = setTimeout(() => t.style.opacity = '0', 2500);
+}
 </script>
 </body>
 </html>

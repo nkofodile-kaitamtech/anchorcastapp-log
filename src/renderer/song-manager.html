@@ -88,7 +88,7 @@ body{background:var(--void);font-family:'DM Sans',sans-serif;color:var(--text)}
 <body>
 
 <div class="hdr">
-  <button class="btn-sm" onclick="if(window.opener)window.close();else window.location.href='/'" style="padding:5px 10px;margin-right:4px" title="Back to app">← Back</button>
+  <button class="btn-sm" onclick="if(window.electronAPI?.isWeb){if(window.opener)window.close();else window.location.href='/';}else window.close();" style="padding:5px 10px;margin-right:4px" title="Back to app">← Back</button>
   <div class="hdr-title">🎵 Song Manager</div>
   <button class="btn-sm" onclick="openImport()">↑ Paste / Import</button>
   <button class="btn-sm" onclick="importSongsFile()">⇪ Import Files</button>

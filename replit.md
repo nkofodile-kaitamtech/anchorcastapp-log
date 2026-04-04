@@ -48,11 +48,11 @@ The original app used Electron IPC (`ipcRenderer`/`ipcMain`). The web version:
 **Important**: `electron-shim.js` has a guard at the top that detects the real Electron preload API (`window.electronAPI` without `isWeb` property) and skips shim installation. This prevents the shim from overwriting real IPC-based functions (`projectSong`, `projectMedia`, `openProjection`, etc.) with web fetch/noop implementations when running in the actual Electron app.
 
 ### Manager Pages (Tools menu)
-All four manager pages include `electron-shim.js` and have full web-mode support with consistent "← Back" navigation buttons:
-- `song-manager.html` — Create/edit/import/export songs. Web export uses Blob downloads; web import uses file input for JSON/TXT. Save checks `r?.ok || r?.success` for Electron/web compatibility.
-- `bible-manager.html` — Manage Bible translations. Close/Done/Back buttons use `closeManager()` for web-mode navigation (`window.close()` if popup, else navigate to `/`).
-- `presentation-editor.html` — Slide editor. Web save uses `/api/created-presentations`; validates save success before closing. Web import uses file input for JSON. Has Back and ✕ close buttons.
-- `theme-designer.html` — Theme editor. `pickBgImage()`/`pickBgVideo()` use file input fallbacks in web mode. Video uses `URL.createObjectURL()` when `file.path` unavailable. Has Back, Save, and ✕ close buttons.
+All four manager pages include `electron-shim.js` and have full web-mode support with consistent "← Back" navigation buttons and toast notifications (no `alert()` calls). Back buttons use `window.electronAPI?.isWeb` guard to route correctly (popup → `window.close()`, direct nav → `window.location.href='/'`, Electron → `window.close()`).
+- `song-manager.html` — Create/edit/import/export songs. Web export uses Blob downloads; web import uses file input for JSON/TXT. Save checks `r?.ok || r?.success`. Has `showToast()`.
+- `bible-manager.html` — Manage Bible translations. Close/Done/Back buttons use `closeManager()`. Settings save/load includes all form fields (scriptureRefLocation, showCopyright, ccliNumber, presTransition, presAutoAdvance, presAutoInterval). Has `toast()`. Dedicated mode sidebar width: 100px.
+- `presentation-editor.html` — Slide editor. Web save uses `/api/created-presentations`; shows toast on save success/failure before closing. Web import uses file input for JSON. Has `showToast()`.
+- `theme-designer.html` — Theme editor. `pickBgImage()`/`pickBgVideo()` use file input fallbacks in web mode. Video uses `URL.createObjectURL()` when `file.path` unavailable. Has `toast()` with static `#toast` element.
 
 ### Remote Control (Web Mode)
 The remote control page is served at `/remote` from `server.js`. Architecture:
