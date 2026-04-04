@@ -560,28 +560,28 @@ function wmAction(id) {
     case 'preferences':     openSettings(); break;
     case 'sermon-notes':    showModal('notesOverlay'); break;
     case 'theme-designer':
-      if (window.electronAPI) window.electronAPI.openThemeDesigner({ category: 'scripture' });
+      if (window.electronAPI?.openThemeDesigner) window.electronAPI.openThemeDesigner({ category: 'scripture' });
       else window.open('/theme-designer.html', '_blank');
       break;
     case 'presentation-editor':
-      if (window.electronAPI) window.electronAPI.openPresentationEditor();
+      if (window.electronAPI?.openPresentationEditor) window.electronAPI.openPresentationEditor();
       else window.open('/presentation-editor.html', '_blank');
       break;
     case 'song-manager':
-      if (window.electronAPI) window.electronAPI.openSongManager();
+      if (window.electronAPI?.openSongManager) window.electronAPI.openSongManager();
       else window.open('/song-manager.html', '_blank');
       break;
     case 'bible-manager':
-      if (window.electronAPI) window.electronAPI.openBibleManager();
+      if (window.electronAPI?.openBibleManager) window.electronAPI.openBibleManager();
       else window.open('/bible-manager.html', '_blank');
       break;
     case 'sermon-history':
-      if (window.electronAPI) window.electronAPI.openHistory();
+      if (window.electronAPI?.openHistory) window.electronAPI.openHistory();
       else window.open('/help.html', '_blank');
       break;
     case 'remote-url':      openRemotePopover(); break;
     case 'external-output':
-      if (window.electronAPI) window.electronAPI.send('open-ndi-panel');
+      if (window.electronAPI?.send) window.electronAPI.send('open-ndi-panel');
       else toast('External Output requires the desktop app');
       break;
     case 'open-projection': openProjection(); break;
@@ -598,7 +598,7 @@ function wmAction(id) {
       break;
     case 'show-occ':        if (typeof toggleOCC === 'function') toggleOCC(); break;
     case 'help':
-      if (window.electronAPI) window.electronAPI.openHelp();
+      if (window.electronAPI?.openHelp) window.electronAPI.openHelp();
       else window.open('/help.html', '_blank');
       break;
     case 'shortcuts':
