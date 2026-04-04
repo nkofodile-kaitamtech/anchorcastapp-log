@@ -1124,7 +1124,8 @@ function setupElectronEvents() {
         if (State.currentTab !== 'song') switchTab('song');
         selectSong(song.id);
         const slideIdx = Math.max(0, Math.min(parseInt(payload?.slideIdx ?? 0, 10) || 0, (song.sections?.length || 1) - 1));
-        presentSongSlide(slideIdx);
+        await presentSongSlide(slideIdx);
+        await _syncCurrentProjection();
         toast(`📱 Remote Song: ${song.title} — ${(song.sections?.[slideIdx]?.label) || ('Slide ' + (slideIdx + 1))}`);
         break;
       }
@@ -1135,13 +1136,15 @@ function setupElectronEvents() {
         _setLiveOn();
         if (State.currentTab !== 'media') switchTab('media');
         previewMedia(item);
-        presentMedia(item);
+        await presentMedia(item);
+        await _syncCurrentProjection();
         toast(`📱 Remote Media: ${item.title || item.name || 'Media'}`);
         break;
       }
       case 'present-current': {
         if (!State.isLive) _setLiveOn();
         sendPreviewToLive();
+        setTimeout(() => _syncCurrentProjection(), 100);
         break;
       }
       case 'clear': {
@@ -1151,18 +1154,22 @@ function setupElectronEvents() {
       }
       case 'next': {
         _remoteStep(1, payload?.mode);
+        setTimeout(() => _syncCurrentProjection(), 100);
         break;
       }
       case 'prev': {
         _remoteStep(-1, payload?.mode);
+        setTimeout(() => _syncCurrentProjection(), 100);
         break;
       }
       case 'presentation-next': {
         _remoteStep(1, 'presentation');
+        setTimeout(() => _syncCurrentProjection(), 100);
         break;
       }
       case 'presentation-prev': {
         _remoteStep(-1, 'presentation');
+        setTimeout(() => _syncCurrentProjection(), 100);
         break;
       }
     }
@@ -3060,6 +3067,40 @@ function syncProjection() {
     scriptureTextTransform: _getScriptureTransform(),
     overlayOptions: getOverlayTextPrefs('scripture'),
   });
+}
+
+async function _syncCurrentProjection() {
+  if (!window.electronAPI || !State.isLive) return;
+  try {
+    if (State.liveContentType === 'scripture') {
+      syncProjection();
+    } else if (State.liveContentType === 'song' && State.currentSongId != null) {
+      const song = (State.songs || []).find(s => String(s.id) === String(State.currentSongId));
+      if (song) await sendSongToProjection(song, State.currentSongSlideIdx ?? 0);
+    } else if (State.liveContentType === 'media' && State.currentMediaId != null) {
+      const item = (State.media || []).find(m => String(m.id) === String(State.currentMediaId));
+      if (item) {
+        await window.electronAPI.projectMedia({
+          id: item.id, name: item.title || item.name, path: item.path,
+          type: item.type, loop: item.loop !== false, mute: item.mute === true,
+          volume: Number.isFinite(Number(item.volume)) ? (Number(item.volume) > 2 ? Number(item.volume) / 100 : Number(item.volume)) : 1,
+          aspectRatio: item.aspectRatio || 'contain'
+        });
+      }
+    } else if (State.liveContentType === 'presentation') {
+      const slide = (State.currentPresSlides || [])[State.currentPresSlideIdx ?? 0];
+      const pres = State.presentations?.find(p => String(p.id) === String(State.currentPresId));
+      if (slide) {
+        if (pres?.type === 'imported') {
+          await window.electronAPI.projectPresentationSlide({ imagePath: slide.imagePath });
+        } else {
+          await window.electronAPI.projectCreatedSlide({ slide: slide.slide || {} });
+        }
+      }
+    }
+  } catch (e) {
+    console.warn('[Projection] sync error:', e);
+  }
 }
 
 function _remoteStep(dir, remoteMode) {
