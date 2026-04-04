@@ -22,7 +22,9 @@ This project was originally an Electron desktop app that has been adapted to run
 - `src/preload.js` — Original Electron preload (reference only, not used in web mode)
 - `src/main.js` — Original Electron main process (not used in web mode)
 - `data/kjv.json` — Bundled KJV Bible
-- `whisper_server.py` — Python Whisper transcription server (desktop only)
+- `whisper_server.py` — Python Whisper transcription server (desktop only, with extensive post-processing for church domain)
+- `src/renderer/js/ai-detection.js` — Bible verse detection engine (direct refs, keyword signatures, content search, Claude AI)
+- `src/renderer/js/bible.js` — Bible database with pre-computed n-gram indexes for efficient verse search
 
 ### Web Adaptation
 The original app used Electron IPC (`ipcRenderer`/`ipcMain`). The web version:

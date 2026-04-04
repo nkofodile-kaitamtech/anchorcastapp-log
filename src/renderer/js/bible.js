@@ -393,20 +393,107 @@ function detectReferences(text) {
   return results;
 }
 
-function searchVerses(query, translation = 'KJV', limit = 15) {
-  const words = query.toLowerCase().split(/\s+/).filter(w => w.length > 3);
-  if (!words.length) return [];
+const _STOP_WORDS = new Set([
+  'the','and','of','to','in','a','is','that','for','it','with','was','on','are',
+  'be','this','have','from','or','had','by','but','not','you','all','can','her',
+  'his','one','our','out','they','we','were','which','will','an','each','she',
+  'do','how','if','my','no','he','me','us','so','up','him','has','its','may',
+  'who','did','get','has','let','say','too','use','been','come','into','made',
+  'than','them','then','what','when','your','also','just','more','some','only',
+  'i','shall','unto','thy','thee','thou','thine','ye','upon','hath','doth',
+  'art','am','as','at','nor'
+]);
+
+function _normalizeForSearch(text) {
+  return text.toLowerCase()
+    .replace(/[^a-z0-9\s]/g, ' ')
+    .replace(/\s+/g, ' ')
+    .trim();
+}
+
+function _extractKeywords(text) {
+  return _normalizeForSearch(text)
+    .split(' ')
+    .filter(w => w.length > 2 && !_STOP_WORDS.has(w));
+}
+
+function _buildNgrams(words, n) {
+  const ngrams = [];
+  for (let i = 0; i <= words.length - n; i++) {
+    ngrams.push(words.slice(i, i + n).join(' '));
+  }
+  return ngrams;
+}
+
+const _VERSE_INDEX = new Map();
+let _indexBuiltFor = null;
+
+function _buildVerseIndex(translation) {
   const store = STORES[translation] || STORES.KJV;
-  const results = [];
+  _VERSE_INDEX.clear();
   for (const [key, text] of store.entries()) {
-    if (!text || text.startsWith('📥')) continue;
-    const lower = text.toLowerCase();
-    let score = 0;
-    for (const w of words) { if (lower.includes(w)) score += 2; }
-    if (score > 0) {
+    if (!text || text.startsWith('\uD83D\uDCE5')) continue;
+    const words = _extractKeywords(text);
+    if (words.length < 3) continue;
+    const wordSet = new Set(words);
+    const bigrams = new Set(_buildNgrams(words, 2));
+    const trigrams = words.length >= 3 ? new Set(_buildNgrams(words, 3)) : new Set();
+    _VERSE_INDEX.set(key, { text, wordSet, bigrams, trigrams, wordCount: wordSet.size });
+  }
+  _indexBuiltFor = translation + ':' + store.size;
+}
+
+function _ensureIndex(translation) {
+  const store = STORES[translation] || STORES.KJV;
+  const cacheKey = translation + ':' + store.size;
+  if (_indexBuiltFor !== cacheKey) _buildVerseIndex(translation);
+}
+
+function searchVerses(query, translation = 'KJV', limit = 15) {
+  const queryWords = _extractKeywords(query);
+  if (queryWords.length < 2) return [];
+
+  _ensureIndex(translation);
+
+  const queryBigrams = _buildNgrams(queryWords, 2);
+  const queryTrigrams = _buildNgrams(queryWords, 3);
+  const querySet = new Set(queryWords);
+
+  const results = [];
+
+  for (const [key, cached] of _VERSE_INDEX.entries()) {
+    let matchCount = 0;
+    for (const w of querySet) {
+      if (cached.wordSet.has(w)) matchCount++;
+    }
+    if (matchCount < 2) continue;
+
+    let score = matchCount * 2;
+
+    const overlapRatio = matchCount / Math.min(querySet.size, cached.wordCount);
+    if (overlapRatio >= 0.6) score += 5;
+    else if (overlapRatio >= 0.4) score += 3;
+
+    let bigramMatch = 0;
+    for (const bg of queryBigrams) {
+      if (cached.bigrams.has(bg)) bigramMatch++;
+    }
+    score += bigramMatch * 3;
+
+    if (queryTrigrams.length > 0) {
+      for (const tg of queryTrigrams) {
+        if (cached.trigrams.has(tg)) score += 5;
+      }
+    }
+
+    for (const w of queryWords) {
+      if (w.length >= 6 && cached.wordSet.has(w)) score += 1;
+    }
+
+    if (score >= 4) {
       const [bIdx, ch, vNum] = key.split(':').map(Number);
       results.push({ book: indexToBookName(bIdx), chapter: ch, verse: vNum,
-        ref: `${indexToBookName(bIdx)} ${ch}:${vNum}`, text, score });
+        ref: `${indexToBookName(bIdx)} ${ch}:${vNum}`, text: cached.text, score });
     }
   }
   return results.sort((a, b) => b.score - a.score).slice(0, limit);

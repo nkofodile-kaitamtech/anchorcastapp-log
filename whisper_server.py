@@ -107,6 +107,8 @@ _BASE_PROMPT = (
     # Common church vocabulary Whisper often mishears
     'soul shepherd pastures righteousness valley shadow mercy grace throne kingdom '
     'repent salvation covenant testimony sanctify glorify redeem hallelujah amen. '
+    'propitiation atonement reconciliation justification sanctification redemption '
+    'transgression iniquity trespass forgiveness repentance baptism communion. '
     # Bible books — keeps Whisper from substituting common English words
     'Genesis Exodus Leviticus Numbers Deuteronomy Joshua Judges Ruth Samuel Kings '
     'Chronicles Ezra Nehemiah Esther Job Psalms Proverbs Ecclesiastes Isaiah '
@@ -114,9 +116,19 @@ _BASE_PROMPT = (
     'Nahum Habakkuk Zephaniah Haggai Zechariah Malachi Matthew Mark Luke John '
     'Acts Romans Corinthians Galatians Ephesians Philippians Colossians '
     'Thessalonians Timothy Titus Philemon Hebrews James Peter Jude Revelation. '
+    # Bible characters — prevents name substitutions
+    'Abraham Isaac Jacob Moses Aaron David Solomon Elijah Elisha Isaiah Jeremiah '
+    'Ezekiel Daniel Jonah Nehemiah Paul Peter James John Timothy Titus Philemon '
+    'Mary Joseph Lazarus Martha Nicodemus Pilate Barabbas Stephen Barnabas Silas. '
     # Common KJV / archaic words
     'thee thou thy thine hath doth saith hast shalt wilt wouldst verily '
-    'behold wherefore therefore lest whereby wherein whereas.'
+    'behold wherefore therefore lest whereby wherein whereas unto. '
+    # Common verse phrases that get garbled
+    'The LORD is my shepherd I shall not want. '
+    'For God so loved the world that he gave his only begotten Son. '
+    'I can do all things through Christ which strengtheneth me. '
+    'Trust in the LORD with all thine heart. '
+    'The Lord is my light and my salvation.'
 )
 
 def build_initial_prompt() -> str:
@@ -174,19 +186,24 @@ def _transcribe_params():
         compression_ratio_threshold  = 2.3,
         word_timestamps              = False,  # off = faster, we don't need word timing
         hotwords = (
-            # Hotwords bias Whisper's beam search toward these tokens.
-            # Critical for words Whisper commonly confuses with common English words.
             'Psalms Psalm Isaiah Jeremiah Ezekiel Matthew Mark Luke John Acts Romans '
             'Corinthians Galatians Ephesians Philippians Colossians Thessalonians '
             'Timothy Hebrews James Peter Jude Revelation Genesis Exodus Proverbs '
+            'Deuteronomy Leviticus Numbers Joshua Judges Chronicles Nehemiah Ecclesiastes '
+            'Habakkuk Zephaniah Zechariah Malachi Obadiah Micah Nahum Haggai Lamentations '
             'Jesus Christ Holy Spirit God Lord Saviour Amen Hallelujah '
-            # Psalm 23 — the most misheard passage in church settings
+            'Abraham Isaac Jacob Moses David Solomon Elijah Elisha Paul Barnabas Silas '
+            'Nicodemus Lazarus Pilate Barabbas Martha Mary Joseph '
             'shepherd want pastures waters restoreth soul righteousness '
             'valley shadow fear evil rod staff anoint runneth goodness mercy dwell '
-            # Common KJV words Whisper replaces with modern equivalents
-            'thee thou thy thine saith hath shalt verily behold '
-            # Common church phrases
-            'grace faith hope love mercy covenant salvation redemption sanctification'
+            'begotten perish everlasting eternal salvation redemption '
+            'propitiation atonement reconciliation justification sanctification '
+            'transgression iniquity trespass forgiveness repentance baptism communion '
+            'thee thou thy thine saith hath shalt verily behold unto wherefore '
+            'grace faith hope love mercy covenant salvation redemption sanctification '
+            'hallowed trespasses kingdom glory power forever '
+            'crucified resurrection ascension intercession '
+            'discipleship fellowship faithful faithfulness righteous'
         ),
     )
 
@@ -195,26 +212,60 @@ def _transcribe_params():
 # 1. Book-name normalisation
 _BOOK_FIXES = [
     (r'\brevelations\b',           'Revelation'),
+    (r'\brevealation\b',           'Revelation'),
+    (r'\brevolution\b(?=\s+\d)',    'Revelation'),
     (r'\bsong of songs\b',         'Song of Solomon'),
+    (r'\bsong of Salomon\b',       'Song of Solomon'),
     (r'\bphilippian\b',            'Philippians'),
     (r'\bephesian\b',              'Ephesians'),
+    (r'\bgalations\b',             'Galatians'),
+    (r'\bcolosians\b',             'Colossians'),
+    (r'\bcolosiens\b',             'Colossians'),
+    (r'\bphilippines\b',           'Philippians'),
+    (r'\bphillipians\b',           'Philippians'),
+    (r'\bphillipians\b',           'Philippians'),
+    (r'\bthessolonians\b',         'Thessalonians'),
+    (r'\bdueteronomy\b',           'Deuteronomy'),
+    (r'\bduetoronomy\b',           'Deuteronomy'),
+    (r'\blamentation\b(?!s)',      'Lamentations'),
+    (r'\bchonicles\b',             'Chronicles'),
+    (r'\beclesiastes\b',           'Ecclesiastes'),
+    (r'\becclesiates\b',           'Ecclesiastes'),
+    (r'\bhebrew\b(?!s)',           'Hebrews'),
     (r'\bfirst\s+corinthians\b',   '1 Corinthians'),
     (r'\bsecond\s+corinthians\b',  '2 Corinthians'),
+    (r'\b1st\s+corinthians\b',     '1 Corinthians'),
+    (r'\b2nd\s+corinthians\b',     '2 Corinthians'),
     (r'\bfirst\s+kings\b',         '1 Kings'),
     (r'\bsecond\s+kings\b',        '2 Kings'),
+    (r'\b1st\s+kings\b',           '1 Kings'),
+    (r'\b2nd\s+kings\b',           '2 Kings'),
     (r'\bfirst\s+samuel\b',        '1 Samuel'),
     (r'\bsecond\s+samuel\b',       '2 Samuel'),
+    (r'\b1st\s+samuel\b',          '1 Samuel'),
+    (r'\b2nd\s+samuel\b',          '2 Samuel'),
     (r'\bfirst\s+chronicles\b',    '1 Chronicles'),
     (r'\bsecond\s+chronicles\b',   '2 Chronicles'),
+    (r'\b1st\s+chronicles\b',      '1 Chronicles'),
+    (r'\b2nd\s+chronicles\b',      '2 Chronicles'),
     (r'\bfirst\s+peter\b',         '1 Peter'),
     (r'\bsecond\s+peter\b',        '2 Peter'),
+    (r'\b1st\s+peter\b',           '1 Peter'),
+    (r'\b2nd\s+peter\b',           '2 Peter'),
     (r'\bfirst\s+john\b',          '1 John'),
     (r'\bsecond\s+john\b',         '2 John'),
     (r'\bthird\s+john\b',          '3 John'),
+    (r'\b1st\s+john\b',            '1 John'),
+    (r'\b2nd\s+john\b',            '2 John'),
+    (r'\b3rd\s+john\b',            '3 John'),
     (r'\bfirst\s+timothy\b',       '1 Timothy'),
     (r'\bsecond\s+timothy\b',      '2 Timothy'),
+    (r'\b1st\s+timothy\b',         '1 Timothy'),
+    (r'\b2nd\s+timothy\b',         '2 Timothy'),
     (r'\bfirst\s+thessalonians\b', '1 Thessalonians'),
     (r'\bsecond\s+thessalonians\b','2 Thessalonians'),
+    (r'\b1st\s+thessalonians\b',   '1 Thessalonians'),
+    (r'\b2nd\s+thessalonians\b',   '2 Thessalonians'),
 ]
 
 def _fix_book_names(text: str) -> str:
@@ -229,56 +280,155 @@ _WORD_FIXES = [
     ('shall not watch',        'shall not want'),
     ('shall not wash',         'shall not want'),
     ('shall not won',          'shall not want'),
+    ('shall not what',         'shall not want'),
     ('I shall not pass',       'I shall not want'),
     ('I shall not past',       'I shall not want'),
+    ('I shall not want to',    'I shall not want'),
     ('green pass ',            'green pastures '),
     ('green pace ',            'green pastures '),
     ('green pastor ',          'green pastures '),
     ('green pastas ',          'green pastures '),
+    ('green passes ',          'green pastures '),
+    ('green patches ',         'green pastures '),
     ('still water.',           'still waters.'),
     ('still water,',           'still waters,'),
     ('still water ',           'still waters '),
     ('restoreth my son',       'restoreth my soul'),
     ('restored my son',        'restoreth my soul'),
     ('restore my son',         'restoreth my soul'),
+    ('restores my son',        'restoreth my soul'),
+    ('restores my sole',       'restoreth my soul'),
     ('leadeth my son',         'leadeth my soul'),
     ('leadeth my sole',        'leadeth my soul'),
+    ('leads my sole',          'leadeth my soul'),
     ('rivers of righteousness','paths of righteousness'),
     ('path of righteousness',  'paths of righteousness'),
+    ('pass of righteousness',  'paths of righteousness'),
+    ('parts of righteousness', 'paths of righteousness'),
     ('walk through the back',  'walk through the valley'),
     ('through the back',       'through the valley'),
+    ('through the valley of the shadow death', 'through the valley of the shadow of death'),
     ('shadow death',           'shadow of death'),
     ('I will fear and all evil','I will fear no evil'),
+    ('I will fear and evil',   'I will fear no evil'),
     ('fear and all evil',      'fear no evil'),
-    ('my cup runny over',       'my cup runneth over'),
-    ('my cup running over',     'my cup runneth over'),
+    ('fear and evil',          'fear no evil'),
+    ('my cup runny over',      'my cup runneth over'),
+    ('my cup running over',    'my cup runneth over'),
+    ('my cup runs over',       'my cup runneth over'),
     ('my cup runny',           'my cup runneth over'),
     ('my cup running',         'my cup runneth over'),
     ('anoint my head',         'anointest my head'),
+    ('anoints my head',        'anointest my head'),
     ('goodness mercy',         'goodness and mercy'),
     ('rod staff',              'rod and staff'),
+    ('thy rod and stuff',      'thy rod and staff'),
     # Lord's prayer
     ('hollow be thy name',     'hallowed be thy name'),
     ('hallow be thy name',     'hallowed be thy name'),
     ('hollowed be thy name',   'hallowed be thy name'),
+    ('hello be thy name',      'hallowed be thy name'),
     ('our daily broad',        'our daily bread'),
     ('our daily braid',        'our daily bread'),
+    ('our daily Brett',        'our daily bread'),
     ('trespassers',            'trespasses'),
+    ('deliver us from eagle',  'deliver us from evil'),
+    # John 3:16 — most quoted verse
+    ('God so loved the word',  'God so loved the world'),
+    ('God\'s so loved',        'God so loved'),
+    ('he gave his only begotten sun', 'he gave his only begotten Son'),
+    ('begotten sun',           'begotten Son'),
+    ('should not perish but have ever lasting', 'should not perish but have everlasting'),
+    ('ever lasting life',      'everlasting life'),
+    # Isaiah 40:31
+    ('mount up with wings as legal', 'mount up with wings as eagles'),
+    ('wings as legal',         'wings as eagles'),
+    ('wings like legal',       'wings like eagles'),
+    ('wings as e-girls',       'wings as eagles'),
+    ('wait upon the Lord shall renew', 'wait upon the LORD shall renew'),
+    # Romans 8:28
+    ('all things work together forget', 'all things work together for good'),
+    ('work together forget',   'work together for good'),
+    # Proverbs 3:5-6
+    ('lean not unto thine own understanding', 'lean not unto thine own understanding'),
+    ('lean not on your own understanding', 'lean not unto thine own understanding'),
+    ('lean not under',         'lean not unto'),
+    ('acknowledge hymn',       'acknowledge him'),
+    # Philippians 4:13
+    ('I can do all things through crisis', 'I can do all things through Christ'),
+    ('all things through crisis', 'all things through Christ'),
+    ('through crisis which strengthens', 'through Christ which strengtheneth'),
+    # Jeremiah 29:11
+    ('thoughts of piece',      'thoughts of peace'),
+    ('thoughts of piece and not of eagle', 'thoughts of peace and not of evil'),
+    ('and expected end',       'an expected end'),
+    # Matthew 28:19-20
+    ('go ye there for',        'go ye therefore'),
+    ('go ye therefore and teach all nations', 'go ye therefore and teach all nations'),
+    ('baptize in them',        'baptizing them'),
     # Common church word confusions
     ('thigh kingdom',          'thy kingdom'),
     ('thighs kingdom',         'thy kingdom'),
+    ('thy king dumb',          'thy kingdom'),
     ('ethernet',               'eternal'),
     ('hollowly',               'hallowed'),
     ('sabour',                 'saviour'),
-    ('the names sake',         'his name sake'),
-    ('for his names sake',     'for his name sake'),
+    ('the names sake',         "his name's sake"),
+    ('for his names sake',     "for his name's sake"),
+    ('name sake',              "name's sake"),
     (' savor ',                ' saviour '),
     (' righty ',               ' righteous '),
-    # Archaic KJV words Whisper modernises
-    ('leadeth me',             'leadeth me'),   # keep (prevent "leads me")
+    (' rightness ',            ' righteousness '),
+    ('rightness ',             'righteousness '),
+    ('rightness.',             'righteousness.'),
+    ('rightness,',             'righteousness,'),
+    ('right to us',            'righteous'),
+    ('right chess',            'righteous'),
+    (' iniquity is',           ' iniquities'),
+    (' in equity',             ' iniquity'),
+    ('transgression is',       'transgressions'),
+    ('trans gressions',        'transgressions'),
+    ('in her it',              'inherit'),
+    ('in haircut',             'inherit'),
+    ('sanctify occasion',      'sanctification'),
+    ('sanct if ication',       'sanctification'),
+    ('just a vacation',        'justification'),
+    (' reconcile Asian',       ' reconciliation'),
+    ('propitiate ion',         'propitiation'),
+    (' redeem shun',           ' redemption'),
+    (' atonement for',         ' atonement for'),
+    ('inter session',          'intercession'),
+    ('inter cede',             'intercede'),
+    # Archaic KJV pronoun confusions
+    ('thine art',              'thou art'),
+    ('died art',               'thou art'),
+    (' thinned ',              ' thine '),
+    ('for give us',            'forgive us'),
+    # Common name confusions
+    ('a Brahm',                'Abraham'),
+    ('more says',              'Moses'),
+    ('most is',                'Moses'),
+    ('ice sake',               'Isaac'),
+    ('jack up',                'Jacob'),
+    ('just is',                'Jesus'),
+    ('pie let',                'Pilate'),
+    ('pilates',                'Pilate'),
+    ('barrel bus',             'Barabbas'),
+    ('bear a bus',             'Barabbas'),
+    ('disciples hip',          'discipleship'),
+    ('fellow ship',            'fellowship'),
+    ('faith full',             'faithful'),
+    ('faith full ness',        'faithfulness'),
+    ('right just',             'righteous'),
+    # Archaic KJV words Whisper modernises — keep originals
+    ('leadeth me',             'leadeth me'),
     ('restoreth',              'restoreth'),
     ('saith',                  'saith'),
     ('hath',                   'hath'),
+    ('verily verily i say unto', 'verily verily I say unto'),
+    ('in the beginning was the word', 'In the beginning was the Word'),
+    ('and the word was with god',     'and the Word was with God'),
+    ('and the word was god',          'and the Word was God'),
 ]
 
 def _fix_words(text: str) -> str:
@@ -328,18 +478,48 @@ def _w2n(s: str):
 def _fix_verbal_refs(text: str) -> str:
     out = text
     for book in _BOOKS_FOR_REF:
+        pat3 = re.compile(
+            rf'\b({re.escape(book)})\s+({_NUMTOK})\s+(?:verse\s+)?({_NUMTOK})\s+(?:through|to|thru|dash)\s+({_NUMTOK})\b', re.I
+        )
+        def _repl_range(m):
+            ch = _w2n(m.group(2).strip())
+            vs = _w2n(m.group(3).strip())
+            ve = _w2n(m.group(4).strip())
+            if ch and vs and ve:
+                return f'{m.group(1)} {ch}:{vs}-{ve}'
+            return m.group(0)
+        out = pat3.sub(_repl_range, out)
+
         pat = re.compile(
-            rf'\b({re.escape(book)})\s+({_NUMTOK})\s+({_NUMTOK})\b', re.I
+            rf'\b({re.escape(book)})\s+({_NUMTOK})\s+(?:verse\s+)?({_NUMTOK})\b', re.I
         )
         def _repl(m):
             ch = _w2n(m.group(2).strip())
             vs = _w2n(m.group(3).strip())
             return f'{m.group(1)} {ch}:{vs}' if ch and vs else m.group(0)
         out = pat.sub(_repl, out)
-    # "chapter N verse N"
+
+        pat_ch = re.compile(
+            rf'\b({re.escape(book)})\s+chapter\s+({_NUMTOK})\b', re.I
+        )
+        def _repl_ch(m):
+            ch = _w2n(m.group(2).strip())
+            return f'{m.group(1)} {ch}' if ch else m.group(0)
+        out = pat_ch.sub(_repl_ch, out)
+
+    out = re.sub(
+        rf'\bchapter\s+({_NUMTOK})\s+verse\s+({_NUMTOK})\s+(?:through|to|thru)\s+({_NUMTOK})\b',
+        lambda m: f'chapter {_w2n(m.group(1))} verse {_w2n(m.group(2))}-{_w2n(m.group(3))}',
+        out, flags=re.I
+    )
     out = re.sub(
         rf'\bchapter\s+({_NUMTOK})\s+verse\s+({_NUMTOK})\b',
         lambda m: f'chapter {_w2n(m.group(1))} verse {_w2n(m.group(2))}',
+        out, flags=re.I
+    )
+    out = re.sub(
+        rf'\bverses?\s+({_NUMTOK})\s+(?:through|to|thru)\s+({_NUMTOK})\b',
+        lambda m: f'verses {_w2n(m.group(1))}-{_w2n(m.group(2))}',
         out, flags=re.I
     )
     return out
