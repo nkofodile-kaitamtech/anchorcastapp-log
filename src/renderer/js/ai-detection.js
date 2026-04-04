@@ -113,20 +113,31 @@ window.AIDetection = (() => {
     const chPrefix = '(?:chapter\\s+(?:number\\s+)?|chap(?:ter)?\\s+)?';
     const vPrefix = '(?:verse\\s+(?:number\\s+)?|v\\.?\\s+)?';
     const spokenRefRe = new RegExp(`(${bookPattern})\\s+${chPrefix}(${compoundNum})(?:\\s+${vPrefix}(?:and\\s+)?(${compoundNum}))?(?:\\s|$|,|\\.)`, 'gi');
+    const loosVerseRe = new RegExp(`verse\\s+(?:number\\s+)?(${compoundNum})`, 'gi');
     let m;
     while ((m = spokenRefRe.exec(lower)) !== null) {
       const bookStr = m[1]?.trim();
       const chStr = m[2]?.trim();
-      const vStr = m[3]?.trim();
+      let vStr = m[3]?.trim();
       if (!bookStr || !chStr) continue;
       const ch = wordsToNumber(chStr);
       if (!ch) continue;
-      const v = vStr ? wordsToNumber(vStr) : null;
+      let v = vStr ? wordsToNumber(vStr) : null;
+      // If no verse found adjacent, look ahead on the same text for "verse N"
+      // e.g., "John 1, I will live from verse one" → connects verse one to John 1
+      if (!v) {
+        const afterMatch = lower.slice(m.index + m[0].length, m.index + m[0].length + 120);
+        loosVerseRe.lastIndex = 0;
+        const lvm = loosVerseRe.exec(afterMatch);
+        if (lvm) {
+          const candidateV = wordsToNumber(lvm[1]?.trim());
+          if (candidateV) v = candidateV;
+        }
+      }
       const bibleRef = window.BibleDB.parseReference?.(`${bookStr} ${ch}:${v || 1}`);
       if (!bibleRef) continue;
       const verseText = window.BibleDB.getVerse(bibleRef.book, ch, v || 1);
       if (!verseText) continue;
-      // Skip if already found by numeric detection
       if (results.some(r => r.book === bibleRef.book && r.chapter === ch && r.verse === (v || 1))) continue;
       results.push({
         bookIdx: BOOK_NAMES[bookStr], book: bibleRef.book, chapter: ch, verse: v || 1,
