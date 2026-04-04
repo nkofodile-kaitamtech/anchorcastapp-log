@@ -527,6 +527,10 @@ document.addEventListener('mousedown', e => {
   if (_wmOpen && !e.target.closest('.web-menu')) _wmCloseAll();
 });
 document.addEventListener('DOMContentLoaded', () => {
+  if (window.electronAPI && !window.electronAPI.isWeb) {
+    const wb = document.getElementById('webMenubar');
+    if (wb) wb.style.display = 'none';
+  }
   document.querySelectorAll('.web-menu-label').forEach(lbl => {
     lbl.addEventListener('click', e => {
       e.stopPropagation();
