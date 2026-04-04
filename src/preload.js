@@ -127,6 +127,7 @@ contextBridge.exposeInMainWorld('electronAPI',{
   getAppInfo:        ()     => ipcRenderer.invoke('get-app-info'),
   getRemoteInfo:     ()     => ipcRenderer.invoke('get-remote-info'),
   getRemoteStatus:   ()     => ipcRenderer.invoke('get-remote-status'),
+  getRemoteRuntimeStatus: () => ipcRenderer.invoke('get-remote-runtime-status'),
   getNetworkAdapters:()     => ipcRenderer.invoke('get-network-adapters'),
   setNetworkAdapter: (name) => ipcRenderer.invoke('set-network-adapter', name),
   toggleRemote:      (en)   => ipcRenderer.invoke('toggle-remote', en),

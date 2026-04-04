@@ -1993,7 +1993,7 @@ function renderDetections() {
   // Remove old detection items (keep the empty-state element)
   body.querySelectorAll('.detection-item').forEach(e => e.remove());
 
-  // State.detections[0] = newest (via unshift). Append in order so newest is at top.
+  // State.detections[0] = newest (via unshift). Render newest at top, oldest at bottom.
   State.detections.forEach((det, i) => {
     const preview = (det.text || '').slice(0, 75) + (det.text?.length > 75 ? '…' : '');
     const confPct = Math.round(det.confidence * 100);
@@ -2027,6 +2027,8 @@ function renderDetections() {
 
     body.appendChild(div);
   });
+
+  if (body) body.scrollTop = 0;
 }
 
 function clearDetections() {
@@ -7598,15 +7600,30 @@ async function updateCommandCenter(){
     if (detectionEl) detectionEl.textContent = State.detections?.length ? 'Active' : 'Idle';
 
     if (remoteEl && window.electronAPI?.getRemoteRuntimeStatus) {
-      const rs = await window.electronAPI.getRemoteRuntimeStatus();
-      if (rs?.connected) {
-        const role = rs.lastRole ? ` (${rs.lastRole})` : '';
-        remoteEl.textContent = `Connected${role}`;
-      } else {
-        remoteEl.textContent = (rs && rs.serverEnabled === false) ? 'Disabled' : 'Disconnected';
+      try {
+        const rs = await window.electronAPI.getRemoteRuntimeStatus();
+        if (rs?.connected) {
+          const role = rs.lastRole ? ` (${rs.lastRole})` : '';
+          remoteEl.textContent = `Connected${role}`;
+        } else {
+          remoteEl.textContent = (rs && rs.serverEnabled === false) ? 'Disabled' : 'Disconnected';
+        }
+      } catch (_) {
+        remoteEl.textContent = 'Disconnected';
+      }
+    } else if (remoteEl && window.electronAPI?.getRemoteStatus) {
+      try {
+        const rs = await window.electronAPI.getRemoteStatus();
+        if (rs?.enabled) {
+          remoteEl.textContent = rs.connected ? 'Connected' : 'Listening';
+        } else {
+          remoteEl.textContent = 'Disabled';
+        }
+      } catch (_) {
+        remoteEl.textContent = 'Disconnected';
       }
     } else if (remoteEl) {
-      remoteEl.textContent = 'Unknown';
+      remoteEl.textContent = 'N/A';
     }
   }catch(_){}
 }

@@ -477,6 +477,9 @@ Return [] if nothing detected. No markdown, no extra text.`;
     const keyword = detectKeyword(windowText);
     for (const k of keyword) emit(k);
 
+    const contentResults = detectContentSearch(windowText);
+    for (const c of contentResults) emit(c);
+
     clearTimeout(debounceTimer);
     if (apiKey && isOnline !== false) {
       const snapshot = windowText;
@@ -484,12 +487,6 @@ Return [] if nothing detected. No markdown, no extra text.`;
         const aiResults = await detectWithClaude(snapshot);
         for (const a of aiResults) emit(a);
       }, 2000);
-    } else {
-      const snapshot = windowText;
-      debounceTimer = setTimeout(() => {
-        const contentResults = detectContentSearch(snapshot);
-        for (const c of contentResults) emit(c);
-      }, 1500);
     }
   }
 
@@ -521,6 +518,6 @@ Return [] if nothing detected. No markdown, no extra text.`;
 
   return {
     init, setEnabled, processText, clearCache, generateSermonNotes,
-    detectDirect, detectKeyword, detectVerbal, detectLearnedPhrases, reloadLearnedPhrases,
+    detectDirect, detectKeyword, detectVerbal, detectContentSearch, detectLearnedPhrases, reloadLearnedPhrases,
   };
 })();
