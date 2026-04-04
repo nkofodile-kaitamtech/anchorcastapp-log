@@ -4110,7 +4110,30 @@ function _clearPreviewPanel(tab) {
   document.getElementById('mediaPreviewControls').style.display = 'none';
   const presPA = document.getElementById('presPreviewArea');
   if (presPA) presPA.style.display = 'none';
-  // Reset verse canvas flex
+  // Restore verse canvas from theme preview state
+  const verseBgEl = document.querySelector('#previewCanvas .verse-bg');
+  if (verseBgEl) verseBgEl.style.display = '';
+  const thPrevVid = document.getElementById('themePreviewVideo');
+  if (thPrevVid) { thPrevVid.pause(); thPrevVid.src = ''; thPrevVid.style.display = 'none'; }
+  const thPrevVeil = document.getElementById('themePreviewVeil');
+  if (thPrevVeil) thPrevVeil.style.display = 'none';
+  const previewCanvasReset = document.getElementById('previewCanvas');
+  if (previewCanvasReset && tab !== 'theme') {
+    previewCanvasReset.style.background = '';
+    previewCanvasReset.style.backgroundImage = '';
+    previewCanvasReset.style.backgroundSize = '';
+    previewCanvasReset.style.backgroundPosition = '';
+  }
+  const previewDisplayReset = document.getElementById('previewDisplay');
+  if (previewDisplayReset && tab !== 'theme') {
+    previewDisplayReset.style.cssText = '';
+    previewDisplayReset.innerHTML = '';
+    previewDisplayReset.style.display = 'none';
+  }
+  const previewEmptyReset = document.getElementById('previewEmpty');
+  if (previewEmptyReset && tab !== 'theme') {
+    previewEmptyReset.style.display = '';
+  }
   const vpa = document.getElementById('versePreviewArea');
   if (vpa) { vpa.style.flex = '1'; vpa.style.minHeight = '0'; }
   // For Bible tab in list mode — show empty verse canvas ready for selection
@@ -4123,11 +4146,12 @@ function _clearPreviewPanel(tab) {
     const previewEmpty   = document.getElementById('previewEmpty');
     const previewDisplay = document.getElementById('previewDisplay');
     const previewCanvas  = document.getElementById('previewCanvas');
-    // FIX: Reset verse canvas state so it's a clean slate for the theme preview
     if (previewCanvas) {
       previewCanvas.removeAttribute('data-theme');
       previewCanvas.style.background = '';
       previewCanvas.style.backgroundImage = '';
+      const vbg = previewCanvas.querySelector('.verse-bg');
+      if (vbg) vbg.style.display = 'none';
     }
     if (previewEmpty)   previewEmpty.style.display = 'none';
     if (previewDisplay) {
@@ -7014,9 +7038,12 @@ function _renderThemePreview(container, id) {
   // Apply background to the PARENT canvas (previewCanvas), not just the display div
   const canvas = document.getElementById('previewCanvas');
   if (canvas) {
-    // Clear old theme class backgrounds
     canvas.style.background = '';
     canvas.removeAttribute('data-theme');
+    const verseBg = canvas.querySelector('.verse-bg');
+    if (verseBg) verseBg.style.display = 'none';
+    const emptyEl = document.getElementById('previewEmpty');
+    if (emptyEl) emptyEl.style.display = 'none';
 
     if (t.bgType === 'image' && t.bgImage) {
       const imgUrl = _normalizeThemeMediaUrl(t.bgImage);
