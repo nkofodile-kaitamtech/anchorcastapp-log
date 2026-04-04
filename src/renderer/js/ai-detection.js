@@ -5,15 +5,13 @@
 window.AIDetection = (() => {
   let apiKey        = '';
   let onDetection   = null;
-  let aiEnabled     = true;   // controls only the online Claude AI — offline always runs
+  let aiEnabled     = true;
   let debounceTimer = null;
   let detectionCache = new Map();
   let recentEmits    = new Map();
   let learnedPhrases = [];
 
-  // Rolling window — 8 lines gives ~25s of context, enough for cross-chunk refs
-  // without accumulating too much stale text that causes false positives
-  const WINDOW_SIZE = 8;
+  const WINDOW_SIZE = 6;
   let recentLines = [];
 
   async function init(key, callback) {
@@ -23,26 +21,21 @@ window.AIDetection = (() => {
   }
 
   function setEnabled(val) {
-    aiEnabled = val; // only gates the Claude API call — offline always runs
+    aiEnabled = val;
   }
 
-  // ── Emit with smart deduplication ────────────────────────────────────────
-  // Short cooldowns keep the panel responsive in live preaching where the
-  // same verse may be intentionally quoted multiple times.
   function emit(det) {
     if (!onDetection || !det?.ref) return;
     const key = `${det.ref}|${det.type || 'unknown'}`;
     const now  = Date.now();
     const last = recentEmits.get(key) || 0;
-    // direct = 8s cooldown (preacher may re-emphasise); others = 20s
-    const cooldownMs = det.type === 'direct' ? 8000 : 20000;
+    const cooldownMs = det.type === 'direct' ? 5000 : 12000;
     if (now - last < cooldownMs) return;
     recentEmits.set(key, now);
     if (recentEmits.size > 150) recentEmits.delete(recentEmits.keys().next().value);
     onDetection(det);
   }
 
-  // ── Learned phrases ───────────────────────────────────────────────────────
   async function reloadLearnedPhrases() {
     try {
       const data = await window.electronAPI?.loadDetectionReviewData?.();
@@ -72,7 +65,6 @@ window.AIDetection = (() => {
     return results;
   }
 
-  // ── Text normalisation ────────────────────────────────────────────────────
   function normalizeDetectionText(text) {
     return String(text || '')
       .toLowerCase()
@@ -85,13 +77,11 @@ window.AIDetection = (() => {
       .trim();
   }
 
-  // ── 1. DIRECT REFERENCE DETECTION ────────────────────────────────────────
   function detectDirect(text) {
     if (!window.BibleDB) return [];
     return window.BibleDB.detectReferences(text) || [];
   }
 
-  // ── 2. VERBAL MENTION DETECTION ──────────────────────────────────────────
   const BOOK_NAMES = {
     'genesis':1,'exodus':2,'leviticus':3,'numbers':4,'deuteronomy':5,
     'joshua':6,'judges':7,'ruth':8,'first samuel':9,'1 samuel':9,'2 samuel':10,
@@ -175,7 +165,6 @@ window.AIDetection = (() => {
     return results;
   }
 
-  // ── 3. KEYWORD DETECTION ─────────────────────────────────────────────────
   function detectKeyword(text) {
     if (!window.BibleDB) return [];
     const results = [];
@@ -240,22 +229,19 @@ window.AIDetection = (() => {
     return results;
   }
 
-  // ── 4. OFFLINE CONTENT SEARCH ────────────────────────────────────────────
-  // Full-text Bible search when Claude AI is unavailable.
   function detectContentSearch(text) {
     if (!window.BibleDB?.searchVerses) return [];
     const snippet = text.trim().slice(-160);
     if (snippet.split(/\s+/).length < 5) return [];
     const results = window.BibleDB.searchVerses(snippet, 'KJV', 3);
     return results
-      .filter(r => r.score >= 6) // at least 3 matching words
+      .filter(r => r.score >= 6)
       .map(r => ({
         book: r.book, chapter: r.chapter, verse: r.verse, ref: r.ref,
         text: r.text, type: 'content', confidence: Math.min(0.45 + (r.score * 0.04), 0.80),
       }));
   }
 
-  // ── 5. CLAUDE AI DETECTION ────────────────────────────────────────────────
   async function detectWithClaude(windowText) {
     if (!apiKey) return [];
     const cacheKey = windowText.slice(-300);
@@ -269,12 +255,12 @@ A preacher may quote, paraphrase, or verbally reference Bible verses. Detect any
 - Verbal mentions like "turn to John 3" or "as Paul wrote in Romans 8"
 - Thematic references that clearly point to a specific verse
 
-TRANSCRIPT (last ~25 seconds of sermon):
+TRANSCRIPT (last 30 seconds of sermon):
 "${windowText}"
 
 Respond ONLY with a JSON array. Each detected verse:
 {
-  "ref": "Book Chapter:Verse",
+  "ref": "Book Chapter:Verse",   (e.g. "John 3:16")
   "confidence": 0.0-1.0,
   "type": "quote" | "paraphrase" | "mention"
 }
@@ -292,7 +278,7 @@ Return [] if nothing detected. No markdown, no extra text.`;
         body: JSON.stringify({
           model: 'claude-haiku-4-5-20251001',
           max_tokens: 300,
-          system: 'You detect Bible verse references in sermon transcripts. Respond with valid JSON only.',
+          system: 'You detect Bible verse references in sermon audio transcripts. Respond with valid JSON only.',
           messages: [{ role: 'user', content: prompt }],
         }),
       });
@@ -328,23 +314,19 @@ Return [] if nothing detected. No markdown, no extra text.`;
     }
   }
 
-  // ── MAIN: processText ─────────────────────────────────────────────────────
   function processText(text, isOnline) {
-    const cleanLine = String(text || '').trim();
-    if (!cleanLine) return;
+    if (!text?.trim()) return;
 
-    recentLines.push(cleanLine);
+    recentLines.push(text.trim());
     if (recentLines.length > WINDOW_SIZE) recentLines.shift();
     const windowText = recentLines.join(' ');
 
-    // Direct detection on new line only — avoids re-detecting window text every call
-    const direct = detectDirect(cleanLine);
+    const direct = detectDirect(windowText);
     for (const d of direct) {
       const verseText = window.BibleDB?.getVerse(d.book, d.chapter, d.verse);
       if (verseText) emit({ ...d, text: verseText, type: 'direct', confidence: 0.97 });
     }
 
-    // Verbal, learned phrases, and keywords on full rolling window for cross-line refs
     const verbal = detectVerbal(windowText);
     for (const v of verbal) emit(v);
 
@@ -354,10 +336,8 @@ Return [] if nothing detected. No markdown, no extra text.`;
     const keyword = detectKeyword(windowText);
     for (const k of keyword) emit(k);
 
-    // Online: Claude AI (debounced 2s — old build's timing was correct)
-    // Offline: content search (debounced 1.5s)
     clearTimeout(debounceTimer);
-    if (apiKey && isOnline !== false && aiEnabled !== false) {
+    if (apiKey && isOnline !== false) {
       const snapshot = windowText;
       debounceTimer = setTimeout(async () => {
         const aiResults = await detectWithClaude(snapshot);
