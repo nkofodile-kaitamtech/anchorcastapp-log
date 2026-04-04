@@ -2,8 +2,9 @@
 <html lang="en">
 <head>
 <meta charset="UTF-8">
-<meta http-equiv="Content-Security-Policy" content="default-src 'self' https://fonts.googleapis.com https://fonts.gstatic.com; script-src 'self' 'unsafe-inline'; style-src 'self' 'unsafe-inline' https://fonts.googleapis.com;">
+<meta http-equiv="Content-Security-Policy" content="default-src 'self' https://fonts.googleapis.com https://fonts.gstatic.com; script-src 'self' 'unsafe-inline'; style-src 'self' 'unsafe-inline' https://fonts.googleapis.com; connect-src 'self';">
 <title>AnchorCast — Song Manager</title>
+<script src="js/electron-shim.js"></script>
 <link href="https://fonts.googleapis.com/css2?family=Cinzel:wght@400;600&family=DM+Sans:wght@300;400;500;600&display=swap" rel="stylesheet">
 <link rel="stylesheet" href="css/app.css">
   <link rel="stylesheet" href="css/anchorcast-theme.css">
@@ -673,7 +674,7 @@ function songContextMenu(e, id) {
 async function saveSongs() {
   if (window.electronAPI?.saveSongs) {
     const r = await window.electronAPI.saveSongs(songs.map(s => ensureSongSchema(s))); 
-    showToast(r?.success ? '✓ Saved' : '⚠ Save failed');
+    showToast(r?.ok || r?.success ? '✓ Saved' : '⚠ Save failed');
   } else {
     showToast('✓ Saved (dev)');
   }
@@ -705,6 +706,35 @@ function closeImport() {
 
 
 async function importSongsFile() {
+  if (window.electronAPI?.isWeb) {
+    const input = document.createElement('input');
+    input.type = 'file';
+    input.accept = '.json,.txt';
+    input.onchange = async () => {
+      const file = input.files[0];
+      if (!file) return;
+      const text = await file.text();
+      try {
+        if (file.name.endsWith('.json')) {
+          const imported = JSON.parse(text);
+          const list = Array.isArray(imported) ? imported : [imported];
+          list.forEach(s => { s.id = s.id || Date.now() + Math.random(); ensureSongSchema(s); songs.unshift(s); });
+          showToast(`✓ Imported ${list.length} song(s) from JSON`);
+        } else {
+          const song = ensureSongSchema(parseLyrics(text, '', ''));
+          songs.unshift(song);
+          showToast(`✓ Imported "${song.title}"`);
+        }
+        currentSongId = songs[0]?.id || null;
+        renderSongList();
+        renderEditor();
+      } catch (e) {
+        showToast('⚠ Failed to parse file');
+      }
+    };
+    input.click();
+    return;
+  }
   if (!window.electronAPI?.importSongsFile) { showToast('⚠ File import not available'); return; }
   const res = await window.electronAPI.importSongsFile();
   if (res?.success) {
@@ -720,6 +750,24 @@ async function importSongsFile() {
 }
 
 async function exportSongsTxt() {
+  if (window.electronAPI?.isWeb) {
+    const txt = songs.map(s => {
+      const header = s.title + (s.author ? ' - ' + s.author : '');
+      const body = (s.sections || []).map(sec => {
+        const label = sec.label ? '[' + sec.label + ']\n' : '';
+        return label + (sec.lines || []).join('\n');
+      }).join('\n\n');
+      return header + '\n\n' + body;
+    }).join('\n\n---\n\n');
+    const blob = new Blob([txt], { type: 'text/plain' });
+    const a = document.createElement('a');
+    a.href = URL.createObjectURL(blob);
+    a.download = 'anchorcast-songs.txt';
+    a.click();
+    URL.revokeObjectURL(a.href);
+    showToast(`✓ Exported ${songs.length} song(s)`);
+    return;
+  }
   if (!window.electronAPI?.exportSongs) { showToast('⚠ Export not available'); return; }
   const res = await window.electronAPI.exportSongs({ mode: 'easyworship-txt' });
   if (res?.success) showToast(`✓ Exported ${res.count || 0} song(s)`);
@@ -727,6 +775,16 @@ async function exportSongsTxt() {
 }
 
 async function exportSongsJson() {
+  if (window.electronAPI?.isWeb) {
+    const blob = new Blob([JSON.stringify(songs, null, 2)], { type: 'application/json' });
+    const a = document.createElement('a');
+    a.href = URL.createObjectURL(blob);
+    a.download = 'anchorcast-songs.json';
+    a.click();
+    URL.revokeObjectURL(a.href);
+    showToast(`✓ Exported ${songs.length} song(s)`);
+    return;
+  }
   if (!window.electronAPI?.exportSongs) { showToast('⚠ Export not available'); return; }
   const res = await window.electronAPI.exportSongs({ mode: 'json' });
   if (res?.success) showToast(`✓ Exported ${res.count || 0} song(s)`);

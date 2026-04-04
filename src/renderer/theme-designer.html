@@ -2,8 +2,9 @@
 <html lang="en">
 <head>
 <meta charset="UTF-8">
-<meta http-equiv="Content-Security-Policy" content="default-src 'self' https://fonts.googleapis.com https://fonts.gstatic.com; script-src 'self' 'unsafe-inline'; style-src 'self' 'unsafe-inline' https://fonts.googleapis.com; img-src 'self' data: blob: file: https:; media-src 'self' blob: data: file:;">
+<meta http-equiv="Content-Security-Policy" content="default-src 'self' https://fonts.googleapis.com https://fonts.gstatic.com; script-src 'self' 'unsafe-inline'; style-src 'self' 'unsafe-inline' https://fonts.googleapis.com; connect-src 'self'; img-src 'self' data: blob: file: https:; media-src 'self' blob: data: file:;">
 <title>Theme Editor — AnchorCast</title>
+<script src="js/electron-shim.js"></script>
 <link href="https://fonts.googleapis.com/css2?family=Cinzel:wght@400;600&family=Crimson+Pro:ital,wght@0,400;0,600;1,400&family=DM+Sans:wght@300;400;500;600&family=Lora:ital,wght@0,400;0,600;1,400&family=Playfair+Display:ital,wght@0,400;0,700;1,400&display=swap" rel="stylesheet">
 <style>
 *,*::before,*::after{box-sizing:border-box;margin:0;padding:0}
@@ -136,7 +137,7 @@ input[type=color]{opacity:0;position:absolute;pointer-events:none;width:1px;heig
   <div class="tsep"></div>
   <button class="hbtn hbtn-ghost" onclick="newTheme()">+ New</button>
   <button class="hbtn hbtn-gold" onclick="saveAll()">✓ Save</button>
-  <button class="hbtn hbtn-ghost" onclick="window.close()">✕</button>
+  <button class="hbtn hbtn-ghost" onclick="closeManager()">✕</button>
 </div>
 
 <!-- Toolbar -->
@@ -737,13 +738,16 @@ function onKey(e) {
 
 // ─── BACKGROUND ───────────────────────────────────────────────────────────────
 async function pickBgImage() {
+  if (window.electronAPI?.isWeb) {
+    document.getElementById('bgImgInput').click();
+    return;
+  }
   if (window.electronAPI?.pickBgMedia) {
     const r = await window.electronAPI.pickBgMedia({ type: 'image' });
     if (r?.canceled) return;
     let t = getTheme(); if (!t) return;
     if (t.builtIn) { cloneTheme(); t = getTheme(); }
     snap();
-    // Convert to base64 for storage (works cross-window)
     const resp = await fetch('file://' + r.filePath);
     const blob = await resp.blob();
     const reader = new FileReader();
@@ -758,13 +762,16 @@ async function pickBgImage() {
 }
 
 async function pickBgVideo() {
+  if (window.electronAPI?.isWeb) {
+    document.getElementById('bgVidInput').click();
+    return;
+  }
   if (window.electronAPI?.pickBgMedia) {
     const r = await window.electronAPI.pickBgMedia({ type: 'video' });
     if (r?.canceled) return;
     let t = getTheme(); if (!t) return;
     if (t.builtIn) { cloneTheme(); t = getTheme(); }
     snap();
-    // Store as file:// path — works cross-window in Electron, no blob: expiry
     t.bgType = 'video';
     t.bgVideo = 'file://' + r.filePath.split('\\').join('/');
     t.bgImage = null;
@@ -790,7 +797,6 @@ function loadBgImage(input) {
 }
 
 function loadBgVideo(input) {
-  // Fallback for non-Electron env
   const file = input.files?.[0]; if (!file) return;
   let t = getTheme(); if (!t) return;
   if (t.builtIn) { cloneTheme(); t = getTheme(); }
@@ -801,7 +807,9 @@ function loadBgVideo(input) {
     t.bgImage = null; refresh(); renderBgInspectorEl();
     toast('▶ Video background set');
   } else {
-    toast('⚠ Use the ▶ Video button to browse for video files');
+    t.bgType = 'video'; t.bgVideo = URL.createObjectURL(file);
+    t.bgImage = null; refresh(); renderBgInspectorEl();
+    toast('▶ Video background set');
   }
   input.value = '';
 }
@@ -1313,6 +1321,15 @@ function showCtx(e) {
   e.stopPropagation();
 }
 function hideCtx() { document.getElementById('ctxMenu').style.display = 'none'; }
+
+function closeManager() {
+  if (window.electronAPI?.isWeb) {
+    if (window.opener) window.close();
+    else window.location.href = '/';
+  } else {
+    window.close();
+  }
+}
 
 // ─── TOAST ────────────────────────────────────────────────────────────────────
 let _tt;

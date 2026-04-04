@@ -33,10 +33,16 @@ The original app used Electron IPC (`ipcRenderer`/`ipcMain`). The web version:
 3. Server-Sent Events (`/api/events`) replace Electron IPC events
 4. Data is persisted as JSON files in `~/.anchorcast/`
 
+### Manager Pages (Tools menu)
+All four manager pages include `electron-shim.js` and have full web-mode support:
+- `song-manager.html` — Create/edit/import/export songs. Web export uses Blob downloads; web import uses file input for JSON/TXT.
+- `bible-manager.html` — Manage Bible translations. Close/Done buttons use `closeManager()` for web-mode navigation. Import response checks `r?.ok || r?.success`.
+- `presentation-editor.html` — Slide editor. Web save uses `/api/created-presentations`; validates save success before closing. Web import uses file input for JSON.
+- `theme-designer.html` — Theme editor. `pickBgImage()`/`pickBgVideo()` use file input fallbacks in web mode. Video uses `URL.createObjectURL()` when `file.path` unavailable.
+
 ### Desktop-only features (unavailable in web mode)
 - NDI video output (requires native C++ addon)
 - Local Whisper transcription (requires Python + GPU)
-- File system dialogs (import/export)
 - PPTX import (requires Python)
 - Multiple display management
 

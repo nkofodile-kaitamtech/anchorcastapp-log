@@ -3,6 +3,7 @@
 <head>
 <meta charset="UTF-8">
 <title>Presentation Editor — AnchorCast</title>
+<script src="js/electron-shim.js"></script>
 <link href="https://fonts.googleapis.com/css2?family=Cinzel:wght@400;600;700&family=Crimson+Pro:ital,wght@0,400;0,600;1,400&family=Inter:wght@400;500;600&display=swap" rel="stylesheet">
 <style>
 *,*::before,*::after{box-sizing:border-box;margin:0;padding:0}
@@ -246,9 +247,26 @@ let dragging=false,resizing=false,dOff={x:0,y:0},dSlide=null;
 const MAXH=50;let undoStack=[],redoStack=[];
 
 // ── Init ──────────────────────────────────────────────────────────────────────
-window.addEventListener('DOMContentLoaded',()=>{
+window.addEventListener('DOMContentLoaded',async()=>{
   cvEl=document.getElementById('slideCanvas');
-  if(window.electronAPI){
+  if(window.electronAPI?.isWeb){
+    const params=new URLSearchParams(location.search);
+    const editId=params.get('id');
+    if(editId){
+      try{
+        const all=await window.electronAPI.getCreatedPresentations()||[];
+        const found=all.find(p=>p.id===editId);
+        if(found){
+          presId=found.id;
+          document.getElementById('presName').value=found.name||'Untitled';
+          slides=(found.slides&&found.slides.length)?found.slides.map(migrate):[blank()];
+          cur=0;sel=null;undoStack=[];redoStack=[];
+          refresh();updateHistBtns();syncBg();
+        }
+      }catch(e){console.error('Load presentation failed',e);}
+    }
+    if(!slides.length){slides=[blank()];cur=0;sel=null;refresh();updateHistBtns();syncBg();}
+  } else if(window.electronAPI){
     window.electronAPI.on('pres-editor-load',data=>{
       presId=data.id||null;
       document.getElementById('presName').value=data.name||'New Presentation';
@@ -603,6 +621,17 @@ function sg(axis){if(sel===null)return;const m={x:'pX',y:'pY',w:'pW',h:'pH'};sli
 async function savePres(addToSchedule=false){
   const name=document.getElementById('presName').value.trim()||'Untitled';
   const pres={id:presId||String(Date.now()),name,type:'created',slideCount:slides.length,slides,importedAt:Date.now()};
+  if(window.electronAPI?.isWeb){
+    try{
+      const existing=await window.electronAPI.getCreatedPresentations()||[];
+      const idx=existing.findIndex(p=>p.id===pres.id);
+      if(idx>=0)existing[idx]=pres; else existing.unshift(pres);
+      const r=await window.electronAPI.saveCreatedPresentations(existing);
+      if(!r?.ok&&!r?.success){alert('Save may have failed. Please try again.');return;}
+    }catch(e){console.error('Save failed',e);alert('Save failed: '+e.message);return;}
+    if(window.opener)window.close(); else window.location.href='/';
+    return;
+  }
   if(window.electronAPI){
     await window.electronAPI.presEditorSaved(pres);
     if(addToSchedule && window.electronAPI.addPresentationToScheduleFromEditor){
@@ -613,6 +642,17 @@ async function savePres(addToSchedule=false){
 }
 
 async function doImportToLibrary(){
+  if(window.electronAPI?.isWeb){
+    const input=document.createElement('input');
+    input.type='file';input.accept='.json';
+    input.onchange=async()=>{
+      const file=input.files?.[0];if(!file)return;
+      try{
+        const data=JSON.parse(await file.text());
+        if(data.slides){slides=data.slides.map(migrate);presId=data.id||String(Date.now());document.getElementById('presName').value=data.name||'Imported';cur=0;sel=null;refresh();syncBg();}
+      }catch(e){alert('Failed to import: '+e.message);}
+    };input.click();return;
+  }
   if(!window.electronAPI?.pickPresFile || !window.electronAPI?.presentationEditorImportToLibrary){ return; }
   const picked = await window.electronAPI.pickPresFile({pptxOnly:false});
   if(picked?.canceled || !picked?.filePath) return;

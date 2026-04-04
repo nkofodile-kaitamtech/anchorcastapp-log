@@ -6,8 +6,10 @@
   <meta http-equiv="Content-Security-Policy"
     content="default-src 'self' https://fonts.googleapis.com https://fonts.gstatic.com;
              script-src 'self' 'unsafe-inline';
-             style-src 'self' 'unsafe-inline' https://fonts.googleapis.com;">
+             style-src 'self' 'unsafe-inline' https://fonts.googleapis.com;
+             connect-src 'self';">
   <title>AnchorCast Bible Manager</title>
+  <script src="js/electron-shim.js"></script>
   <link href="https://fonts.googleapis.com/css2?family=Cinzel:wght@400;600&family=DM+Sans:wght@300;400;500;600&display=swap" rel="stylesheet">
   <link rel="stylesheet" href="css/app.css">
   <link rel="stylesheet" href="css/anchorcast-theme.css">
@@ -171,8 +173,8 @@
   <span class="win-title" id="winTitle">Bible Manager</span>
   <span class="win-sub" id="winSub">— Manage Bible Versions</span>
   <div class="win-sp"></div>
-  <button class="btn-save" onclick="window.close()">Done</button>
-  <button class="btn-cancel" onclick="window.close()">✕</button>
+  <button class="btn-save" onclick="closeManager()">Done</button>
+  <button class="btn-cancel" onclick="closeManager()">✕</button>
 </div>
 
 <div class="layout">
@@ -603,8 +605,8 @@
 <div class="bottom-bar">
   <div class="version" id="versionInfo">AnchorCast v1.1.0</div>
   <div class="bottom-sp"></div>
-  <button class="btn-cancel" onclick="window.close()">Cancel</button>
-  <button class="btn-save" onclick="window.close()">Done</button>
+  <button class="btn-cancel" onclick="closeManager()">Cancel</button>
+  <button class="btn-save" onclick="closeManager()">Done</button>
 </div>
 
 <script>
@@ -784,8 +786,8 @@ async function processFile(file) {
     if (!abbrev) throw new Error('Could not determine abbreviation');
     if (window.electronAPI?.importTranslation) {
       const r = await window.electronAPI.importTranslation({ abbrev, data });
-      if (r?.success) {
-        status.innerHTML = `<div class="status-msg msg-ok">✓ ${abbrev} imported (${r.verseCount?.toLocaleString()} verses)</div>`;
+      if (r?.ok || r?.success) {
+        status.innerHTML = `<div class="status-msg msg-ok">✓ ${abbrev} imported successfully</div>`;
         await loadBvmGrid();
       } else throw new Error(r?.error || 'Import failed');
     }
@@ -804,8 +806,8 @@ async function importCustom() {
     const data = JSON.parse(raw);
     if (window.electronAPI?.importTranslation) {
       const r = await window.electronAPI.importTranslation({ abbrev, data });
-      if (r?.success) {
-        status.innerHTML = `<div class="status-msg msg-ok">✓ ${abbrev} imported (${r.verseCount?.toLocaleString()} verses)</div>`;
+      if (r?.ok || r?.success) {
+        status.innerHTML = `<div class="status-msg msg-ok">✓ ${abbrev} imported successfully</div>`;
         await loadBvmGrid();
       } else throw new Error(r?.error || 'Import failed');
     }
@@ -1048,7 +1050,16 @@ async function saveAndClose() {
     showVerseNumbers:     document.getElementById('showVerseNumbers')?.checked ?? true,
     autoFlowScripture:    document.getElementById('autoFlowScripture')?.checked ?? true,
   });
-  window.close();
+  closeManager();
+}
+
+function closeManager() {
+  if (window.electronAPI?.isWeb) {
+    if (window.opener) window.close();
+    else window.location.href = '/';
+  } else {
+    window.close();
+  }
 }
 
 // ── Init ──────────────────────────────────────────────────────
