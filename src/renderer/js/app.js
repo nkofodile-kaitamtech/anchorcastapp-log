@@ -2998,6 +2998,7 @@ function clearLive() {
   State.liveVerse       = null;
   State.liveContentType = null;
   State.currentMediaId  = null;
+  State.previewVerse    = null;
   // BUG-2/3 FIX: reset isLive so Go Live must be pressed again to re-establish
   // the live session. This forces syncProjection/presentSongSlide to run fresh.
   State.isLive = false;
