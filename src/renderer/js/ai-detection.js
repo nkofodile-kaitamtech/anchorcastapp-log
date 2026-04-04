@@ -94,15 +94,20 @@ window.AIDetection = (() => {
     if (!window.BibleDB) return [];
     const results = window.BibleDB.detectReferences(text) || [];
 
-    // Also detect spoken-number references: "Romans eight five", "Psalm twenty three one"
+    // Also detect spoken-number references:
+    //   "Romans eight five", "Psalm twenty three one",
+    //   "Ephesians chapter one verse seven",
+    //   "Ephesians chapter number one verse seven"
     const lower = text.toLowerCase().replace(/[^a-z0-9\s]/g, ' ').replace(/\s+/g, ' ').trim();
-    const numWordPattern = '(?:one|two|three|four|five|six|six|seven|eight|nine|ten|eleven|twelve|thirteen|fourteen|fifteen|sixteen|seventeen|eighteen|nineteen|twenty|thirty|forty|fifty|sixty|first|second|third|fourth|fifth|sixth|seventh|eighth|ninth|tenth|\\d+)';
+    const numWordPattern = '(?:one|two|three|four|five|six|seven|eight|nine|ten|eleven|twelve|thirteen|fourteen|fifteen|sixteen|seventeen|eighteen|nineteen|twenty|thirty|forty|fifty|sixty|first|second|third|fourth|fifth|sixth|seventh|eighth|ninth|tenth|\\d+)';
     const compoundNum = `(?:${numWordPattern}(?:\\s+${numWordPattern})?)`;
     const bookPattern = Object.keys(BOOK_NAMES)
       .sort((a, b) => b.length - a.length)
       .map(b => b.replace(/[.*+?^${}()|[\]\\]/g, '\\$&'))
       .join('|');
-    const spokenRefRe = new RegExp(`(${bookPattern})\\s+(${compoundNum})(?:\\s+(?:verse\\s+)?(?:and\\s+)?(${compoundNum}))?(?:\\s|$|,|\\.)`, 'gi');
+    const chPrefix = '(?:chapter\\s+(?:number\\s+)?|chap(?:ter)?\\s+)?';
+    const vPrefix = '(?:verse\\s+(?:number\\s+)?|v\\.?\\s+)?';
+    const spokenRefRe = new RegExp(`(${bookPattern})\\s+${chPrefix}(${compoundNum})(?:\\s+${vPrefix}(?:and\\s+)?(${compoundNum}))?(?:\\s|$|,|\\.)`, 'gi');
     let m;
     while ((m = spokenRefRe.exec(lower)) !== null) {
       const bookStr = m[1]?.trim();
