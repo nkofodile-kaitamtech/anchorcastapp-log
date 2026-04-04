@@ -412,8 +412,17 @@ Return [] if nothing detected. No markdown, no extra text.`;
     }
 
     // Direct detection always runs — explicit "Book Ch:V" citations are reliable
-    const direct = detectDirect(cleanLine);
-    for (const d of direct) {
+    // Run on both new line AND window text so references split across lines
+    // (e.g., "Romans" on line 1, "5:12" on line 2) are caught from the window.
+    const directLine = detectDirect(cleanLine);
+    const directWindow = detectDirect(windowText);
+    const directAll = [...directLine];
+    for (const wd of directWindow) {
+      if (!directAll.some(d => d.book === wd.book && d.chapter === wd.chapter && d.verse === wd.verse)) {
+        directAll.push(wd);
+      }
+    }
+    for (const d of directAll) {
       const verseText = window.BibleDB?.getVerse(d.book, d.chapter, d.verse);
       if (!verseText) continue;
       // If chapter-only (verse defaulted to 1), hold it as pending —
