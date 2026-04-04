@@ -1440,20 +1440,14 @@ function handleRemoteCmd(cmd,res,role='admin'){
       if(!(role === 'admin' || remoteRoleCan(role,'songs'))) return deny();
       if(data && data.songId != null){
         const payload = JSON.stringify(data || {});
-        // Set currentSongId/SlideIdx then immediately use GO LIVE flow.
-        // Same pattern as scripture quick verse buttons (which work correctly).
-        // NOTE: safeSend('remote-present-song') deliberately removed — the legacy
-        // IPC handler calls selectSong() which resets currentSongSlideIdx=null,
-        // then presentSongSlide() without State.isLive=true → nothing projects.
-        safeExec(`(function(){ var data=${payload}; if(!window.State) return; var song=(State.songs||[]).find(function(s){return String(s.id)===String(data.songId);}); if(!song) return; if(State.currentTab!=='song'&&typeof switchTab==='function') switchTab('song'); var slideIdx=Math.max(0,Math.min(parseInt(data.slideIdx||0,10)||0,((song.sections||[]).length||1)-1)); State.currentSongId=song.id; State.currentSongSlideIdx=slideIdx; if(window.electronAPI&&window.electronAPI.openProjection) window.electronAPI.openProjection(); if(!State.isLive&&typeof toggleGoLive==='function') toggleGoLive(); else if(typeof sendPreviewToLive==='function') sendPreviewToLive(); })();`);
+        safeExec(`(function(){ var data=${payload}; if(!window.State) return; var song=(State.songs||[]).find(function(s){return String(s.id)===String(data.songId);}); if(!song) return; if(State.currentTab!=='song'&&typeof switchTab==='function') switchTab('song'); var slideIdx=Math.max(0,Math.min(parseInt(data.slideIdx||0,10)||0,((song.sections||[]).length||1)-1)); if(typeof selectSong==='function') selectSong(song.id); State.currentSongId=song.id; State.currentSongSlideIdx=slideIdx; if(window.electronAPI&&window.electronAPI.openProjection) window.electronAPI.openProjection(); if(typeof _setLiveOn==='function') _setLiveOn(); if(typeof presentSongSlide==='function') presentSongSlide(slideIdx); })();`);
       }
       break;
     case 'present-media':
       if(!(role === 'admin' || remoteRoleCan(role,'media'))) return deny();
       if(data && data.mediaId != null){
         const payload = JSON.stringify(data || {});
-        // Same: set state + GO LIVE flow immediately. safeSend removed (same reason).
-        safeExec(`(function(){ var data=${payload}; if(!window.State) return; var item=(State.media||[]).find(function(m){return String(m.id)===String(data.mediaId);}); if(!item) return; if(State.currentTab!=='media'&&typeof switchTab==='function') switchTab('media'); State.currentMediaId=item.id; if(window.electronAPI&&window.electronAPI.openProjection) window.electronAPI.openProjection(); if(!State.isLive&&typeof toggleGoLive==='function') toggleGoLive(); else if(typeof sendPreviewToLive==='function') sendPreviewToLive(); })();`);
+        safeExec(`(function(){ var data=${payload}; if(!window.State) return; var item=(State.media||[]).find(function(m){return String(m.id)===String(data.mediaId);}); if(!item) return; if(State.currentTab!=='media'&&typeof switchTab==='function') switchTab('media'); State.currentMediaId=item.id; if(typeof previewMedia==='function') previewMedia(item); if(window.electronAPI&&window.electronAPI.openProjection) window.electronAPI.openProjection(); if(typeof _setLiveOn==='function') _setLiveOn(); if(typeof presentMedia==='function') presentMedia(item); })();`);
       }
       break;
     case 'present-current':
