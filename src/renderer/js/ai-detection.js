@@ -311,6 +311,49 @@ window.AIDetection = (() => {
       }));
   }
 
+  // ── 4b. TRIGGERED CONTENT SEARCH ─────────────────────────────────────────
+  // When a preacher uses a Bible-introduction phrase ("the bible says",
+  // "the scripture tells me", etc.) the text that follows is very likely a
+  // Bible quote.  Run content search on the post-trigger text with a lower
+  // threshold so verses are detected even without naming book/chapter/verse.
+  const BIBLE_TRIGGERS = [
+    /the bible says/i,
+    /the bible recorded/i,
+    /the bible tells? (?:me|us)/i,
+    /the scripture says/i,
+    /the scripture tells? (?:me|us)/i,
+    /according to the scripture/i,
+    /according to the bible/i,
+    /according to/i,
+    /open to the book/i,
+    /the book of/i,
+    /it is written/i,
+    /the word says/i,
+    /the word of god says/i,
+  ];
+
+  function detectTriggeredContent(windowText) {
+    if (!window.BibleDB?.searchVerses) return [];
+    const lower = windowText.toLowerCase();
+    let bestPostTrigger = '';
+    for (const trigger of BIBLE_TRIGGERS) {
+      const m = lower.match(trigger);
+      if (m) {
+        const after = windowText.slice(m.index + m[0].length).trim();
+        if (after.length > bestPostTrigger.length) bestPostTrigger = after;
+      }
+    }
+    if (!bestPostTrigger || bestPostTrigger.split(/\s+/).length < 5) return [];
+    const snippet = bestPostTrigger.slice(0, 180);
+    const results = window.BibleDB.searchVerses(snippet, 'KJV', 2);
+    return results
+      .filter(r => r.score >= 12)
+      .map(r => ({
+        book: r.book, chapter: r.chapter, verse: r.verse, ref: r.ref,
+        text: r.text, type: 'content', confidence: Math.min(0.62 + (r.score * 0.02), 0.82),
+      }));
+  }
+
   // ── 5. CLAUDE AI DETECTION ────────────────────────────────────────────────
   async function detectWithClaude(windowText) {
     if (!apiKey) return [];
@@ -427,13 +470,19 @@ Return [] if nothing detected. No markdown, no extra text.`;
       for (const l of learned) emit(l);
     }
 
+    // Triggered content search runs in both modes — when the preacher
+    // uses phrases like "the bible says" followed by actual Bible text,
+    // search the Bible for matching verses regardless of online/offline.
+    clearTimeout(debounceTimer);
+    const snapshot = windowText;
+
     if (useAI) {
       // ── ONLINE MODE: let Claude handle detection ──
       // Skip keyword/verbal — they produce false positives and Claude
       // does the same job with contextual understanding.
-      clearTimeout(debounceTimer);
-      const snapshot = windowText;
       debounceTimer = setTimeout(async () => {
+        const triggered = detectTriggeredContent(snapshot);
+        for (const t of triggered) emit(t);
         const aiResults = await detectWithClaude(snapshot);
         for (const a of aiResults) emit(a);
       }, 2000);
@@ -445,9 +494,9 @@ Return [] if nothing detected. No markdown, no extra text.`;
       const keyword = detectKeyword(cleanLine);
       for (const k of keyword) emit(k);
 
-      clearTimeout(debounceTimer);
-      const snapshot = windowText;
       debounceTimer = setTimeout(() => {
+        const triggered = detectTriggeredContent(snapshot);
+        for (const t of triggered) emit(t);
         const contentResults = detectContentSearch(snapshot);
         for (const c of contentResults) emit(c);
       }, 3000);

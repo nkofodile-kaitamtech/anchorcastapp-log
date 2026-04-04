@@ -27,6 +27,11 @@ Multi-layer Bible verse detection from live sermon transcript. Two distinct mode
 - **Keyword signatures**: ~45 regex patterns for famous verse phrases (tightened to require more context)
 - **Content search**: Fuzzy n-gram matching against BibleDB, debounced 3s, score ≥18, min 8 words
 
+**Both modes** — Triggered content search:
+- Bible-introduction phrases ("the bible says", "the scripture tells me", "according to", "it is written", "the book of", etc.) trigger a content search on the text that follows
+- Lower threshold (score ≥12) since the trigger phrase signals high likelihood of a Bible quote
+- Runs alongside Claude (online) or content search (offline)
+
 Rolling window: 6 lines (~18s context); emit cooldowns: 10s direct, 45s others; min confidence: 0.55
 Cross-method dedup: cooldown keyed on ref only (not type)
 Biblical word corrections in app.js fix common Whisper mishearings before detection
