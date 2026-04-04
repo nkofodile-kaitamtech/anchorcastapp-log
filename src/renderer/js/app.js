@@ -2107,9 +2107,10 @@ function handleDetection(detection) {
   // Apply confidence threshold by detection type
   const type = String(detection.type || 'keyword').toLowerCase();
   const thresholdMap = {
-    direct: parseFloat(State.settings.detectionThresholdDirect ?? 0.95),
+    direct: parseFloat(State.settings.detectionThresholdDirect ?? 0.80),
     verbal: parseFloat(State.settings.detectionThresholdVerbal ?? 0.85),
     keyword: parseFloat(State.settings.detectionThresholdKeyword ?? 0.80),
+    content: parseFloat(State.settings.detectionThresholdContent ?? 0.60),
     learned: parseFloat(State.settings.detectionThresholdLearned ?? 0.75),
   };
   const threshold = thresholdMap[type] ?? parseFloat(State.settings.confidenceThreshold || 0.75);

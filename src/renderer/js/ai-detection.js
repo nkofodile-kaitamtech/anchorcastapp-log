@@ -444,9 +444,15 @@ Return [] if nothing detected. No markdown, no extra text.`;
     const directLine = detectDirect(cleanLine);
     const directAll = [...directLine];
     if (recentLines.length >= 2) {
-      const boundary = recentLines.slice(-2).join(' ');
+      const prevLine = recentLines[recentLines.length - 2];
+      const boundary = prevLine + ' ' + cleanLine;
       const directBoundary = detectDirect(boundary);
+      const directPrev = detectDirect(prevLine);
       for (const bd of directBoundary) {
+        // Skip if this book was already detected from either individual line —
+        // prevents false refs when "Revelation" ends line 1 and "2-6" starts line 2
+        if (directLine.some(d => d.book === bd.book)) continue;
+        if (directPrev.some(d => d.book === bd.book)) continue;
         if (!directAll.some(d => d.book === bd.book && d.chapter === bd.chapter && d.verse === bd.verse)) {
           directAll.push(bd);
         }
