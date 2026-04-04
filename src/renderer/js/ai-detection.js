@@ -17,6 +17,11 @@ window.AIDetection = (() => {
   let recentLines = [];
   let lastWindowHash = '';
 
+  // Pending chapter-only reference: when a preacher says "Romans 5" on one line
+  // and "verse 12" on the next, we hold the chapter-only detection briefly
+  let pendingChapterRef = null;
+  let pendingChapterTimer = null;
+
   async function init(key, callback) {
     apiKey      = key;
     onDetection = callback;
@@ -127,6 +132,7 @@ window.AIDetection = (() => {
         bookIdx: BOOK_NAMES[bookStr], book: bibleRef.book, chapter: ch, verse: v || 1,
         ref: `${bibleRef.book} ${ch}:${v || 1}`,
         confidence: v ? 0.93 : 0.85, type: 'direct',
+        _chapterOnly: !v,
       });
     }
     return results;
@@ -382,11 +388,49 @@ Return [] if nothing detected. No markdown, no extra text.`;
 
     const useAI = !!(apiKey && isOnline !== false && aiEnabled !== false);
 
+    // Check if this line provides a verse for a pending chapter-only reference
+    // e.g., previous line: "Romans 5", this line: "5 verse 12" or "verse 12"
+    if (pendingChapterRef) {
+      const verseLine = cleanLine.toLowerCase().replace(/[^a-z0-9\s]/g, ' ').replace(/\s+/g, ' ').trim();
+      const verseFollowRe = /(?:^|\s)(?:\d+\s+)?(?:verse\s+(?:number\s+)?|v\.?\s*)(\d+|one|two|three|four|five|six|seven|eight|nine|ten|eleven|twelve|thirteen|fourteen|fifteen|sixteen|seventeen|eighteen|nineteen|twenty|twenty\s+\w+|thirty\s*\w*|forty\s*\w*|fifty\s*\w*)/i;
+      const vm = verseLine.match(verseFollowRe);
+      if (vm) {
+        const verseNum = wordsToNumber(vm[1]?.trim());
+        if (verseNum) {
+          const p = pendingChapterRef;
+          const verseText = window.BibleDB?.getVerse(p.book, p.chapter, verseNum);
+          if (verseText) {
+            clearTimeout(pendingChapterTimer);
+            pendingChapterRef = null;
+            pendingChapterTimer = null;
+            emit({ book: p.book, chapter: p.chapter, verse: verseNum,
+              ref: `${p.book} ${p.chapter}:${verseNum}`,
+              text: verseText, type: 'direct', confidence: 0.97 });
+          }
+        }
+      }
+    }
+
     // Direct detection always runs — explicit "Book Ch:V" citations are reliable
     const direct = detectDirect(cleanLine);
     for (const d of direct) {
       const verseText = window.BibleDB?.getVerse(d.book, d.chapter, d.verse);
-      if (verseText) emit({ ...d, text: verseText, type: 'direct', confidence: 0.97 });
+      if (!verseText) continue;
+      // If chapter-only (verse defaulted to 1), hold it as pending —
+      // the preacher may say the verse number on the next line
+      if (d._chapterOnly) {
+        clearTimeout(pendingChapterTimer);
+        pendingChapterRef = { book: d.book, chapter: d.chapter };
+        pendingChapterTimer = setTimeout(() => {
+          if (pendingChapterRef) {
+            emit({ ...d, text: verseText, type: 'direct', confidence: 0.85 });
+            pendingChapterRef = null;
+            pendingChapterTimer = null;
+          }
+        }, 4000);
+        continue;
+      }
+      emit({ ...d, text: verseText, type: 'direct', confidence: 0.97 });
     }
 
     // Learned phrases always run — user-curated, low false-positive risk
@@ -428,7 +472,10 @@ Return [] if nothing detected. No markdown, no extra text.`;
     detectionCache.clear();
     recentEmits.clear();
     clearTimeout(debounceTimer);
+    clearTimeout(pendingChapterTimer);
     debounceTimer = null;
+    pendingChapterRef = null;
+    pendingChapterTimer = null;
     recentLines   = [];
     lastWindowHash = '';
   }
