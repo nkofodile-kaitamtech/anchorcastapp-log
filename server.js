@@ -138,23 +138,36 @@ app.get('/api/bible/installed', (req, res) => {
 app.get('/api/bible/load', (req, res) => {
   const kjvPath = path.join(__dirname, 'data', 'kjv.json');
   if (fs.existsSync(kjvPath)) {
-    const data = JSON.parse(fs.readFileSync(kjvPath, 'utf8'));
-    res.json({ KJV: data });
+    try {
+      const data = JSON.parse(fs.readFileSync(kjvPath, 'utf8'));
+      res.json({ KJV: data });
+    } catch (e) {
+      console.error('Failed to parse kjv.json:', e.message);
+      res.status(500).json({ error: 'Bible data file is corrupted' });
+    }
   } else {
     res.json({});
   }
 });
 
+function sanitizeTranslation(name) {
+  return String(name || '').replace(/[^a-zA-Z0-9_\- ]/g, '').slice(0, 40);
+}
+
 app.post('/api/bible/save', (req, res) => {
   const { translation, data } = req.body;
   if (!translation || !data) return res.status(400).json({ error: 'Missing translation or data' });
-  writeJSON(path.join(BIBLE_VERSIONS_DIR, `${translation}.json`), data);
+  const safe = sanitizeTranslation(translation);
+  if (!safe) return res.status(400).json({ error: 'Invalid translation name' });
+  writeJSON(path.join(BIBLE_VERSIONS_DIR, `${safe}.json`), data);
   emitter.emit('bible-versions-updated');
   res.json({ ok: true });
 });
 
 app.delete('/api/bible/:translation', (req, res) => {
-  const file = path.join(BIBLE_VERSIONS_DIR, `${req.params.translation}.json`);
+  const safe = sanitizeTranslation(req.params.translation);
+  if (!safe) return res.status(400).json({ error: 'Invalid translation name' });
+  const file = path.join(BIBLE_VERSIONS_DIR, `${safe}.json`);
   if (fs.existsSync(file)) fs.unlinkSync(file);
   emitter.emit('bible-versions-updated');
   res.json({ ok: true });

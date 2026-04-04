@@ -36,11 +36,11 @@ The original app used Electron IPC (`ipcRenderer`/`ipcMain`). The web version:
 **Important**: `electron-shim.js` has a guard at the top that detects the real Electron preload API (`window.electronAPI` without `isWeb` property) and skips shim installation. This prevents the shim from overwriting real IPC-based functions (`projectSong`, `projectMedia`, `openProjection`, etc.) with web fetch/noop implementations when running in the actual Electron app.
 
 ### Manager Pages (Tools menu)
-All four manager pages include `electron-shim.js` and have full web-mode support:
-- `song-manager.html` — Create/edit/import/export songs. Web export uses Blob downloads; web import uses file input for JSON/TXT.
-- `bible-manager.html` — Manage Bible translations. Close/Done buttons use `closeManager()` for web-mode navigation. Import response checks `r?.ok || r?.success`.
-- `presentation-editor.html` — Slide editor. Web save uses `/api/created-presentations`; validates save success before closing. Web import uses file input for JSON.
-- `theme-designer.html` — Theme editor. `pickBgImage()`/`pickBgVideo()` use file input fallbacks in web mode. Video uses `URL.createObjectURL()` when `file.path` unavailable.
+All four manager pages include `electron-shim.js` and have full web-mode support with consistent "← Back" navigation buttons:
+- `song-manager.html` — Create/edit/import/export songs. Web export uses Blob downloads; web import uses file input for JSON/TXT. Save checks `r?.ok || r?.success` for Electron/web compatibility.
+- `bible-manager.html` — Manage Bible translations. Close/Done/Back buttons use `closeManager()` for web-mode navigation (`window.close()` if popup, else navigate to `/`).
+- `presentation-editor.html` — Slide editor. Web save uses `/api/created-presentations`; validates save success before closing. Web import uses file input for JSON. Has Back and ✕ close buttons.
+- `theme-designer.html` — Theme editor. `pickBgImage()`/`pickBgVideo()` use file input fallbacks in web mode. Video uses `URL.createObjectURL()` when `file.path` unavailable. Has Back, Save, and ✕ close buttons.
 
 ### Remote Control (Web Mode)
 The remote control page is served at `/remote` from `server.js`. Architecture:

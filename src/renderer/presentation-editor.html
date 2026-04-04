@@ -2,6 +2,7 @@
 <html lang="en">
 <head>
 <meta charset="UTF-8">
+<meta http-equiv="Content-Security-Policy" content="default-src 'self' https://fonts.googleapis.com https://fonts.gstatic.com; script-src 'self' 'unsafe-inline'; style-src 'self' 'unsafe-inline' https://fonts.googleapis.com; connect-src 'self'; img-src 'self' data: blob: file: https:; media-src 'self' blob: data: file:;">
 <title>Presentation Editor — AnchorCast</title>
 <script src="js/electron-shim.js"></script>
 <link href="https://fonts.googleapis.com/css2?family=Cinzel:wght@400;600;700&family=Crimson+Pro:ital,wght@0,400;0,600;1,400&family=Inter:wght@400;500;600&display=swap" rel="stylesheet">
@@ -67,6 +68,7 @@ button{font-family:var(--font);cursor:pointer}
 <body>
 <div id="root">
   <div id="titleBar">
+    <button class="tb" onclick="if(window.electronAPI?.isWeb){if(window.opener)window.close();else window.location.href='/';}else window.close();" style="padding:2px 8px;margin-right:4px;font-size:11px" title="Back to app">← Back</button>
     <span style="font-size:13px;font-weight:700;color:var(--gold)">📑</span>
     <span style="font-size:12px;font-weight:600;color:var(--text-dim)">Presentation Editor</span>
     <input id="presName" type="text" value="New Presentation" placeholder="Name…">
@@ -76,6 +78,7 @@ button{font-family:var(--font);cursor:pointer}
     <div class="tsep"></div>
     <button class="tb" onclick="savePres(true)">+📋 Save &amp; Add</button>
     <button class="tb gold" onclick="savePres()">💾 Save &amp; Close</button>
+    <button class="tb" onclick="if(window.electronAPI?.isWeb){if(window.opener)window.close();else window.location.href='/';}else window.close();" title="Close editor">✕</button>
   </div>
   <div id="toolbar">
     <span class="tlabel">Add:</span>

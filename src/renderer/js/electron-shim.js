@@ -99,26 +99,26 @@
 
     getSettings: () => api('GET', '/api/settings'),
     saveSettings: (s) => api('POST', '/api/settings', s),
-    openSettings: noop,
+    openSettings: () => { window.open('/bible-manager.html', '_blank'); return Promise.resolve(); },
     getSettingsOpenParams: () => Promise.resolve({}),
 
     getThemes: () => api('GET', '/api/themes'),
     saveThemes: (t) => api('POST', '/api/themes', t),
-    openThemeDesigner: noop,
+    openThemeDesigner: (opts) => { window.open('/theme-designer.html' + (opts?.category ? '?category=' + opts.category : ''), '_blank'); return Promise.resolve(); },
     getThemeDesignerParams: () => Promise.resolve({}),
     pickBgMedia: noop,
 
     getTranscripts: () => api('GET', '/api/transcripts'),
     saveTranscript: (d) => api('POST', '/api/transcripts', d),
     deleteTranscript: (id) => api('DELETE', `/api/transcripts/${id}`),
-    openHistory: noop,
+    openHistory: () => { window.open('/history.html', '_blank'); return Promise.resolve(); },
     loadDetectionReviewData: () => Promise.resolve({ detections: [], transcripts: [] }),
     saveDetectionFeedback: noop,
     saveDetectionPhrase: noop,
 
     getSongs: () => api('GET', '/api/songs'),
     saveSongs: (songs) => api('POST', '/api/songs', songs),
-    openSongManager: noop,
+    openSongManager: () => { window.open('/song-manager.html', '_blank'); return Promise.resolve(); },
     importSongsFile: noop,
     exportSongs: noop,
     getSongLibraryInfo: () => Promise.resolve({ count: 0 }),
@@ -141,7 +141,8 @@
     importPresentation: noop,
     projectPresentationSlide: (d) => api('POST', '/api/render-state', { module: 'presentation-slide', payload: d, updatedAt: Date.now() }),
     projectCreatedSlide: (d) => api('POST', '/api/render-state', { module: 'created-slide', payload: d, updatedAt: Date.now() }),
-    openPresEditor: noop,
+    openPresEditor: (opts) => { window.open('/presentation-editor.html' + (opts?.id ? '?id=' + opts.id : ''), '_blank'); return Promise.resolve(); },
+    openPresentationEditor: (opts) => { window.open('/presentation-editor.html' + (opts?.id ? '?id=' + opts.id : ''), '_blank'); return Promise.resolve(); },
     presEditorSaved: noop,
     pickPresFile: noop,
     presentationEditorImportToLibrary: noop,
@@ -172,6 +173,8 @@
     whisperStatus: () => api('GET', '/api/whisper/status'),
     whisperStart: noop,
     whisperStop: noop,
+    startWhisper: noop,
+    stopWhisper: noop,
     reinforceWhisper: noop,
     setWhisperSource: noop,
     pushAudioPcm: noop,
@@ -203,12 +206,12 @@
     exportFile: noop,
     exportTranscript: noop,
 
-    saveSchedule: noop,
-    saveScheduleAs: noop,
+    saveSchedule: (d) => api('POST', '/api/settings', d).catch(() => null),
+    saveScheduleAs: (d) => api('POST', '/api/settings', d).catch(() => null),
     openScheduleDialog: noop,
     loadScheduleFile: noop,
     consumePendingScheduleOpen: () => Promise.resolve(null),
-    loadSchedules: () => Promise.resolve([]),
+    loadSchedules: () => api('GET', '/api/settings').then(s => s?.schedules || []).catch(() => []),
     deleteSchedule: noop,
 
     getAdaptiveDashboard: () => api('GET', '/api/adaptive/dashboard'),
@@ -234,6 +237,14 @@
 
     backupFullAppData: noop,
     restoreFullAppData: noop,
+
+    openBibleManager: () => { window.open('/bible-manager.html', '_blank'); return Promise.resolve(); },
+
+    send: (channel, ...args) => {
+      const cbs = _listeners[channel] || [];
+      cbs.forEach(cb => { try { cb(...args); } catch(_){} });
+      return Promise.resolve();
+    },
 
     on: (channel, cb) => {
       if (!_listeners[channel]) _listeners[channel] = [];
