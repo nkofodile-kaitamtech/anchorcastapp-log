@@ -1066,7 +1066,8 @@ function recordRemoteAuthFailure(req){
   const ip = String(req.socket?.remoteAddress || 'unknown');
   const now = Date.now();
   const entry = remoteAuthState.failures.get(ip) || { count:0, last:0 };
-  entry.count = (now - entry.last > 10*60*1000) ? 1 : entry.count + 1;
+  // Reset count if last failure was more than 15 minutes ago
+  entry.count = (now - entry.last > 15*60*1000) ? 1 : entry.count + 1;
   entry.last = now;
   remoteAuthState.failures.set(ip, entry);
   return entry.count;
@@ -1075,7 +1076,8 @@ function remoteLockedOut(req){
   const ip = String(req.socket?.remoteAddress || 'unknown');
   const entry = remoteAuthState.failures.get(ip);
   if(!entry) return false;
-  return entry.count >= 8 && (Date.now() - entry.last) < 5*60*1000;
+  // 15 attempts before lockout, 5 minute cooldown
+  return entry.count >= 15 && (Date.now() - entry.last) < 5*60*1000;
 }
 function clearRemoteAuthFailures(req){
   const ip = String(req.socket?.remoteAddress || 'unknown');
@@ -1188,12 +1190,14 @@ function startHttpServer(port){
       if(url==='/api/health') return json(res,200,{status:'ok',version:app.getVersion()});
       if(url==='/api/bootstrap'){
         try {
-          if(remoteLockedOut(req)) return json(res,429,{error:'Too many failed attempts. Try again later.',authRequired:true});
+          if(remoteLockedOut(req)) return json(res,429,{error:'Too many failed attempts. Try again later.'});
           let role = getAuthorizedRemoteRole(req);
           if(!role && !isRemoteAuthRequired(currentSettings.remoteRequireAuth)) {
             role = 'admin';
           }
           if(!role && isRemoteAuthRequired(currentSettings.remoteRequireAuth)){
+            // Do NOT record failure here — bootstrap is polled every 15s,
+            // a stale pin in localStorage would accumulate failures and cause 429.
             return json(res,401,{error:'Authentication required', authRequired:true, version:'r54'});
           }
           const resolvedRole = role || 'admin';
@@ -1221,17 +1225,19 @@ function startHttpServer(port){
         }
       }
       if(url==='/api/status'){
-        if(remoteLockedOut(req)) return json(res,429,{error:'Too many failed attempts. Try again later.',authRequired:true});
+        if(remoteLockedOut(req)) return json(res,429,{error:'Too many failed attempts. Try again later.'});
         let role = getAuthorizedRemoteRole(req);
         if(!role && !isRemoteAuthRequired(currentSettings.remoteRequireAuth)) role = 'admin';
         if(!role){
+          // Do NOT record failure — status is polled every 2.5s.
+          // A stale pin in localStorage would trigger lockout within seconds.
           return json(res,401,{error:'Authentication required'});
         }
         clearRemoteAuthFailures(req);
         return json(res,200, getRemoteStatusPayload(role));
       }
       if(url==='/api/library'){
-        if(remoteLockedOut(req)) return json(res,429,{error:'Too many failed attempts. Try again later.',authRequired:true});
+        if(remoteLockedOut(req)) return json(res,429,{error:'Too many failed attempts. Try again later.'});
         let role = getAuthorizedRemoteRole(req);
         if(!role && !isRemoteAuthRequired(currentSettings.remoteRequireAuth)) role = 'admin';
         if(!role){
@@ -1274,7 +1280,7 @@ function startHttpServer(port){
       return json(res,404,{error:'Not found'});
     }
     if(req.method==='POST'&&url==='/api/control'){
-      if(remoteLockedOut(req)) return json(res,429,{error:'Too many failed attempts. Try again later.',authRequired:true});
+      if(remoteLockedOut(req)) return json(res,429,{error:'Too many failed attempts. Try again later.'});
       let role = getAuthorizedRemoteRole(req);
       // When auth is not required, always fall back to 'admin' — same logic as /api/bootstrap
       if(!role && !isRemoteAuthRequired(currentSettings.remoteRequireAuth)) role = 'admin';
@@ -1292,7 +1298,7 @@ function startHttpServer(port){
       return;
     }
     if(req.method==='POST'&&url==='/api/auth'){
-      if(remoteLockedOut(req)) return json(res,429,{error:'Too many failed attempts. Try again later.',authRequired:true});
+      if(remoteLockedOut(req)) return json(res,429,{error:'Too many failed attempts. Try again later.'});
       let body='';
       req.on('data',d=>{body+=d;});
       req.on('end',()=>{
@@ -1425,7 +1431,6 @@ function handleRemoteCmd(cmd,res,role='admin'){
     case 'present':
       if(!remoteRoleCan(role,'scripture')) return deny();
       if(data && data.ref){
-        safeSend('remote-present', data);
         // Route through the renderer's remote-control handler which correctly:
         // 1. _setLiveOn() — ensures isLive=true before presentVerse runs
         // 2. switchTab('book') — so sendPreviewToLive routes to scripture, not song
@@ -1438,6 +1443,7 @@ function handleRemoteCmd(cmd,res,role='admin'){
         //   - sendPreviewToLive() → sees currentTab='song' → presentSongSlide()
         //     → liveContentType='song' → song projects again (ORIGINAL STAYS)
         // Result: flicker then song stays. Fix: switch tab first via remote-control.
+        safeSend('remote-present', data);
         safeSend('remote-control', { action: 'present', data });
       }
       break;
@@ -1793,7 +1799,6 @@ function xhr(method,url,body,cb){
 function cmd(action,data,okMsg){
   xhr('POST','/api/control',{action:action,data:data||null},function(status,resp){
     if(status>=200&&status<300){if(okMsg)toast(okMsg);setTimeout(poll,300);}
-    else if(status===429){toast('Too many attempts \u2014 wait a few minutes',true);show($('authBox'),true);}
     else if(status===401)toast('Not authorised',true);
     else if(status===403)toast('Role not permitted',true);
     else if(status===0)toast('Connection error',true);
@@ -1869,8 +1874,12 @@ function refreshUI(){
 function poll(){
   xhr('GET','/api/status',null,function(status,data){
     if(status!==200){
-      if(status===429){setStatus('Locked out','Too many attempts','\u26A0');show($('authBox'),true);var m=$('authMsg');if(m)m.textContent='Too many attempts \u2014 wait a few minutes';return;}
-      if(status===401)setStatus('\uD83D\uDD12 Locked','Enter PIN','\uD83D\uDD10');
+      if(status===401){
+        setStatus('\uD83D\uDD12 Locked','Enter PIN','\uD83D\uDD10');
+        // Clear stale token so subsequent polls don't keep triggering auth failures
+        if(token){token='';try{localStorage.removeItem('acToken');}catch(e){}}
+        show($('authBox'),true);
+      }
       else setStatus('No connection','Check WiFi','\u26A0');
       return;
     }
@@ -1990,15 +1999,15 @@ function renderMedia(items){
 
 function bootstrap(){
   xhr('GET','/api/bootstrap',null,function(status,data){
-    if(status===429){
-      show($('authBox'),true);
-      var m=$('authMsg');if(m)m.textContent='Too many failed attempts \u2014 try again in a few minutes';
-      setStatus('Locked out','Wait and retry','\u26A0');
-      return;
-    }
     if(status===401||status===0){
       if(AUTH_REQUIRED)show($('authBox'),true);
       setStatus(status===0?'Cannot reach AnchorCast':'Locked','Check WiFi or enter PIN','\u26A0');
+      // Clear stale token — server may have restarted and token is no longer valid.
+      // If we keep sending it, every background poll records an auth failure → 429.
+      if(status===401){
+        token='';
+        try{localStorage.removeItem('acToken');}catch(e){}
+      }
       return;
     }
     role=String(data.role||'admin').toLowerCase();
