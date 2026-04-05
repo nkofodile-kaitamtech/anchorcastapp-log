@@ -69,7 +69,7 @@ All four manager pages include `electron-shim.js` and have full web-mode support
 The remote control page is served at `/remote` from `server.js`. Architecture:
 - **`/api/control`** — Accepts `{action, data}` POSTs with validated actions. Each command gets a unique sequential ID. Broadcasts via SSE `remote-control` event + stores in server-side queue (max 50).
 - **`/api/control/pending?after=ID`** — Polling endpoint returns commands with ID > given value. Used as fallback when SSE is unreliable.
-- **`/api/status`** — GET returns current live state; POST updates it. The main app syncs live state here via `_syncRemoteLiveState()`.
+- **`/api/status`** — GET returns current live state; POST updates it. The main app syncs live state here via `_syncRemoteLiveState()`. Server also updates liveState immediately on `present`/`present-verse` (scripture), `present-song`, `present-media`, and `clear` actions to prevent stale status between command dispatch and renderer ack.
 - **`/api/bootstrap`** — Returns role/capabilities for remote UI initialization.
 - **`/api/library?type=songs|media`** — Returns song/media library for remote browsing.
 - **Dual delivery**: Commands are delivered via SSE (instant) AND polling (800ms fallback). ID-based deduplication in `electron-shim.js` prevents double execution.

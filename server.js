@@ -303,7 +303,7 @@ app.get('/api/library', (req, res) => {
   }
 });
 
-const VALID_CONTROL_ACTIONS = ['present','present-song','present-media','present-current','clear','next','prev','presentation-next','presentation-prev'];
+const VALID_CONTROL_ACTIONS = ['present','present-song','present-media','present-current','clear','next','prev','presentation-next','presentation-prev','present-verse'];
 let pendingControlCommands = [];
 let _controlCmdSeq = 0;
 
@@ -320,6 +320,7 @@ let _serverLiveState = { songId: null, slideIdx: 0, mediaId: null, mode: null };
 function _handleServerSideProjection(action, data) {
   if (action === 'clear') {
     _serverLiveState = { songId: null, slideIdx: 0, mediaId: null, mode: null };
+    liveState = { live: false, liveType: '', songTitle: '', songSlide: null, verse: null, mediaId: null };
     _serverProjection('clear', null);
     return;
   }
@@ -329,6 +330,12 @@ function _handleServerSideProjection(action, data) {
     if (song && song.sections) {
       const idx = Math.max(0, Math.min(parseInt(data?.slideIdx ?? 0, 10) || 0, (song.sections.length || 1) - 1));
       _serverLiveState = { songId: String(song.id), slideIdx: idx, mediaId: null, mode: 'song' };
+      liveState.live = true;
+      liveState.liveType = 'song';
+      liveState.songTitle = song.title || '';
+      liveState.songSlide = idx;
+      liveState.verse = null;
+      liveState.mediaId = null;
       const sec = song.sections[idx];
       const lines = (sec?.lines || []).filter(l => l && l.trim());
       _serverProjection('song', {
@@ -347,6 +354,12 @@ function _handleServerSideProjection(action, data) {
     const item = media.find(m => String(m.id) === String(data?.mediaId));
     if (item) {
       _serverLiveState = { songId: null, slideIdx: 0, mediaId: String(item.id), mode: 'media' };
+      liveState.live = true;
+      liveState.liveType = 'media';
+      liveState.songTitle = '';
+      liveState.songSlide = null;
+      liveState.verse = null;
+      liveState.mediaId = String(item.id);
       _serverProjection('media', {
         id: item.id, name: item.title || item.name, path: item.path,
         type: item.type, loop: item.loop !== false, mute: item.mute === true,
@@ -407,6 +420,18 @@ app.post('/api/control', (req, res) => {
   if (SERVER_HANDLED.includes(action)) {
     _handleServerSideProjection(action, data);
   } else {
+    if (action === 'present' || action === 'present-verse') {
+      const ref = data?.rawRef || data?.ref || '';
+      if (ref) {
+        liveState.live = true;
+        liveState.liveType = 'scripture';
+        liveState.verse = { ref };
+        liveState.songTitle = '';
+        liveState.songSlide = null;
+        liveState.mediaId = null;
+        _serverLiveState = { songId: null, slideIdx: 0, mediaId: null, mode: 'scripture' };
+      }
+    }
     emitter.emit('remote-control', cmd);
     for (const send of clients) {
       send('remote-control', cmd);

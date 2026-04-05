@@ -1096,16 +1096,16 @@ function setupElectronEvents() {
     if (!data || !data.action) return;
     const { action, data: payload } = data;
     switch (action) {
-      case 'present': {
+      case 'present':
+      case 'present-verse': {
         const ref = BibleDB.parseReference(payload?.rawRef || payload?.ref);
         if (ref) {
           _setLiveOn();
           if (State.currentTab !== 'book') switchTab('book');
-          presentVerse(ref.book, ref.chapter, ref.verse, payload?.ref || `${ref.book} ${ref.chapter}:${ref.verse}`);
-          updateLiveDisplay(ref.book, ref.chapter, ref.verse, payload?.ref || `${ref.book} ${ref.chapter}:${ref.verse}`);
-          syncProjection();
+          const refStr = payload?.ref || `${ref.book} ${ref.chapter}:${ref.verse}`;
+          presentVerse(ref.book, ref.chapter, ref.verse, refStr);
           if (typeof applyScriptureCapitalizationForActiveOutput === 'function') applyScriptureCapitalizationForActiveOutput();
-          toast(`📱 Remote: ${payload?.ref || ref.book + ' ' + ref.chapter + ':' + ref.verse}`);
+          toast(`📱 Remote: ${refStr}`);
         }
         break;
       }
