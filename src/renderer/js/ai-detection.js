@@ -81,6 +81,8 @@ window.AIDetection = (() => {
     return String(text || '')
       .toLowerCase()
       .replace(/\brevelations\b/g, 'revelation')
+      .replace(/\bresolutions\s+(?=chapter|chap|\d)/g, 'revelation ')
+      .replace(/\brevolution\s+(?=chapter|chap|\d)/g, 'revelation ')
       .replace(/\bfirst\s+/g, '1 ')
       .replace(/\bsecond\s+/g, '2 ')
       .replace(/\bthird\s+/g, '3 ')
@@ -200,8 +202,9 @@ window.AIDetection = (() => {
     const patterns = [
       new RegExp(`(?:turn to|go to|look at|open to|read from|found in|\\bin)\\s+(${bookPattern})(?:\\s+(?:chapter|chap|ch\\.?))?\\s+(\\w+)(?:\\s+(?:verse|v\\.?|and verse)\\s+(\\w+))?`, 'gi'),
       new RegExp(`(${bookPattern})\\s+(?:chapter|chap|ch\\.?)\\s+(\\w+)(?:\\s+(?:verse|v\\.?)\\s+(\\w+))?`, 'gi'),
-      new RegExp(`(?:bible says|scripture says|it says|word says|god says)(?:\\s+in)?\\s+(${bookPattern})\\s+(\\w+)(?:\\s+(\\w+))?`, 'gi'),
-      new RegExp(`(?:written in|according to)\\s+(${bookPattern})\\s+(\\w+)(?:\\s+(\\w+))?`, 'gi'),
+      new RegExp(`(?:bible says|scripture says|it says|word says|god says|jesus said|jesus says|the lord says)(?:\\s+in)?\\s+(${bookPattern})\\s+(\\w+)(?:\\s+(\\w+))?`, 'gi'),
+      new RegExp(`(?:written in|according to|as \\w+ (?:said|wrote|declared) in)\\s+(${bookPattern})\\s+(\\w+)(?:\\s+(\\w+))?`, 'gi'),
+      new RegExp(`(?:the psalmist (?:said|says|asked|wrote)|as david said)\\s+(?:in\\s+)?(${bookPattern})\\s+(\\w+)(?:\\s+(\\w+))?`, 'gi'),
     ];
 
     for (const pattern of patterns) {
@@ -279,6 +282,43 @@ window.AIDetection = (() => {
       { pattern: /greater.{0,20}he that is in you/i,           book:'1 John',        ch:4,  v:4  },
       { pattern: /cast all your.{0,20}(care|anxiety)/i,        book:'1 Peter',       ch:5,  v:7  },
       { pattern: /if my people.{0,20}humble.{0,20}pray/i,      book:'2 Chronicles',  ch:7,  v:14 },
+      { pattern: /why art thou cast down.{0,20}(my soul|o my)/i, book:'Psalms',      ch:42, v:5  },
+      { pattern: /hope thou in god.{0,20}praise him/i,         book:'Psalms',        ch:42, v:5  },
+      { pattern: /why.{0,10}disquieted.{0,15}(within me|in me)/i, book:'Psalms',     ch:42, v:5  },
+      { pattern: /as the (hart|deer).{0,20}(panteth|pants).{0,20}water/i, book:'Psalms', ch:42, v:1 },
+      { pattern: /my soul.{0,15}(thirsteth|thirsts).{0,15}god/i, book:'Psalms',      ch:42, v:2  },
+      { pattern: /god is our refuge.{0,15}strength/i,          book:'Psalms',        ch:46, v:1  },
+      { pattern: /a very present help in trouble/i,            book:'Psalms',        ch:46, v:1  },
+      { pattern: /he is risen/i,                                book:'Matthew',       ch:28, v:6, confidence: 0.85 },
+      { pattern: /angel answered.{0,20}(unto|to) the women/i,  book:'Matthew',       ch:28, v:5  },
+      { pattern: /break this temple.{0,20}(three|3) days/i,    book:'John',          ch:2,  v:19 },
+      { pattern: /destroy this temple.{0,20}(three|3) days/i,  book:'John',          ch:2,  v:19 },
+      { pattern: /delivered the poor.{0,15}(that |who )?cri/i, book:'Job',           ch:29, v:12 },
+      { pattern: /fatherless.{0,20}none to help/i,             book:'Job',           ch:29, v:12 },
+      { pattern: /i.{0,10}sent.{0,10}(my |mine )?angel/i, book:'Revelation', ch:22, v:16, confidence: 0.82 },
+      { pattern: /the joy of the lord.{0,15}(my |your )?strength/i, book:'Nehemiah', ch:8,  v:10 },
+      { pattern: /create in me a clean heart/i,                book:'Psalms',        ch:51, v:10 },
+      { pattern: /the earth is the lord.{0,5}s/i,              book:'Psalms',        ch:24, v:1  },
+      { pattern: /the lord is my light.{0,15}salvation/i,      book:'Psalms',        ch:27, v:1  },
+      { pattern: /make a joyful noise/i,                        book:'Psalms',        ch:100,v:1  },
+      { pattern: /enter.{0,15}gates.{0,15}thanksgiving/i,     book:'Psalms',        ch:100,v:4  },
+      { pattern: /his courts with praise/i,                     book:'Psalms',        ch:100,v:4  },
+      { pattern: /love the lord.{0,15}(thy|your) god.{0,20}(all|whole).{0,10}heart/i, book:'Deuteronomy', ch:6, v:5 },
+      { pattern: /the lord.{0,15}(my|our) shepherd/i,          book:'Psalms',        ch:23, v:1  },
+      { pattern: /give thanks.{0,15}lord.{0,15}(he is |for he.{0,5})good/i, book:'Psalms', ch:136, v:1 },
+      { pattern: /his mercy endure.{0,10}forever/i,            book:'Psalms',        ch:136,v:1  },
+      { pattern: /bless the lord.{0,10}o my soul/i,            book:'Psalms',        ch:103,v:1  },
+      { pattern: /forget not all his benefits/i,               book:'Psalms',        ch:103,v:2  },
+      { pattern: /eye hath not seen.{0,15}ear.{0,15}heard/i,  book:'1 Corinthians', ch:2,  v:9  },
+      { pattern: /the blood of jesus.{0,15}cleanse/i,          book:'1 John',        ch:1,  v:7  },
+      { pattern: /if we confess our sins/i,                     book:'1 John',        ch:1,  v:9  },
+      { pattern: /faithful and just to forgive/i,              book:'1 John',        ch:1,  v:9  },
+      { pattern: /delight.{0,10}(thyself|yourself) .{0,15}lord/i, book:'Psalms',     ch:37, v:4  },
+      { pattern: /commit thy way.{0,15}lord/i,                 book:'Psalms',        ch:37, v:5  },
+      { pattern: /train up a child.{0,20}(way|should go)/i,    book:'Proverbs',      ch:22, v:6  },
+      { pattern: /old.{0,10}(he|they) will not depart/i,      book:'Proverbs',      ch:22, v:6  },
+      { pattern: /heaven and earth.{0,15}(shall |will )?pass away/i, book:'Matthew', ch:24, v:35 },
+      { pattern: /my words.{0,15}(shall |will )?not pass away/i, book:'Matthew',     ch:24, v:35 },
     ];
 
     for (const sig of signatures) {
@@ -328,8 +368,15 @@ window.AIDetection = (() => {
     /open to the book/i,
     /the book of/i,
     /it is written/i,
+    /as it is written/i,
     /the word says/i,
     /the word of god says/i,
+    /jesus said/i,
+    /jesus says/i,
+    /jesus tells? (?:me|us|them|his)/i,
+    /the psalmist (?:said|says|asked|wrote|declared)/i,
+    /(?:paul|david|moses|peter|james|john|isaiah|jeremiah) (?:said|wrote|declared) in/i,
+    /the verse says/i,
   ];
 
   function detectTriggeredContent(windowText) {
