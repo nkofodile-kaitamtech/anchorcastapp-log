@@ -1426,8 +1426,19 @@ function handleRemoteCmd(cmd,res,role='admin'){
       if(!remoteRoleCan(role,'scripture')) return deny();
       if(data && data.ref){
         safeSend('remote-present', data);
-        const payload = JSON.stringify(data || {});
-        safeExec(`(function(){ var data = ${payload}; if (typeof presentVerse !== 'function' || !window.BibleDB) return; var ref = data.book ? { book: data.book, chapter: data.chapter, verse: data.verse } : BibleDB.parseReference(data.rawRef || data.ref); if (ref) { presentVerse(ref.book, ref.chapter, ref.verse, data.ref || (ref.book + ' ' + ref.chapter + ':' + ref.verse)); if (typeof sendPreviewToLive === 'function') sendPreviewToLive(); } })();`);
+        // Route through the renderer's remote-control handler which correctly:
+        // 1. _setLiveOn() — ensures isLive=true before presentVerse runs
+        // 2. switchTab('book') — so sendPreviewToLive routes to scripture, not song
+        // 3. presentVerse() — with tab already 'book', liveContentType stays 'scripture'
+        //
+        // The old safeExec called presentVerse() directly without switching tabs.
+        // With a song live (State.currentTab='song', State.isLive=true):
+        //   - presentVerse() → updateLiveDisplay() → sets liveContentType='scripture'
+        //     → syncProjection() fires → scripture briefly projects (FLICKER)
+        //   - sendPreviewToLive() → sees currentTab='song' → presentSongSlide()
+        //     → liveContentType='song' → song projects again (ORIGINAL STAYS)
+        // Result: flicker then song stays. Fix: switch tab first via remote-control.
+        safeSend('remote-control', { action: 'present', data });
       }
       break;
     case 'queue-add':
