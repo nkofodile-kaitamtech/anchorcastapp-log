@@ -1188,7 +1188,7 @@ function startHttpServer(port){
       if(url==='/api/health') return json(res,200,{status:'ok',version:app.getVersion()});
       if(url==='/api/bootstrap'){
         try {
-          if(remoteLockedOut(req)) return json(res,429,{error:'Too many failed attempts. Try again later.'});
+          if(remoteLockedOut(req)) return json(res,429,{error:'Too many failed attempts. Try again later.',authRequired:true});
           let role = getAuthorizedRemoteRole(req);
           if(!role && !isRemoteAuthRequired(currentSettings.remoteRequireAuth)) {
             role = 'admin';
@@ -1221,7 +1221,7 @@ function startHttpServer(port){
         }
       }
       if(url==='/api/status'){
-        if(remoteLockedOut(req)) return json(res,429,{error:'Too many failed attempts. Try again later.'});
+        if(remoteLockedOut(req)) return json(res,429,{error:'Too many failed attempts. Try again later.',authRequired:true});
         let role = getAuthorizedRemoteRole(req);
         if(!role && !isRemoteAuthRequired(currentSettings.remoteRequireAuth)) role = 'admin';
         if(!role){
@@ -1231,7 +1231,7 @@ function startHttpServer(port){
         return json(res,200, getRemoteStatusPayload(role));
       }
       if(url==='/api/library'){
-        if(remoteLockedOut(req)) return json(res,429,{error:'Too many failed attempts. Try again later.'});
+        if(remoteLockedOut(req)) return json(res,429,{error:'Too many failed attempts. Try again later.',authRequired:true});
         let role = getAuthorizedRemoteRole(req);
         if(!role && !isRemoteAuthRequired(currentSettings.remoteRequireAuth)) role = 'admin';
         if(!role){
@@ -1274,7 +1274,7 @@ function startHttpServer(port){
       return json(res,404,{error:'Not found'});
     }
     if(req.method==='POST'&&url==='/api/control'){
-      if(remoteLockedOut(req)) return json(res,429,{error:'Too many failed attempts. Try again later.'});
+      if(remoteLockedOut(req)) return json(res,429,{error:'Too many failed attempts. Try again later.',authRequired:true});
       let role = getAuthorizedRemoteRole(req);
       // When auth is not required, always fall back to 'admin' — same logic as /api/bootstrap
       if(!role && !isRemoteAuthRequired(currentSettings.remoteRequireAuth)) role = 'admin';
@@ -1292,7 +1292,7 @@ function startHttpServer(port){
       return;
     }
     if(req.method==='POST'&&url==='/api/auth'){
-      if(remoteLockedOut(req)) return json(res,429,{error:'Too many failed attempts. Try again later.'});
+      if(remoteLockedOut(req)) return json(res,429,{error:'Too many failed attempts. Try again later.',authRequired:true});
       let body='';
       req.on('data',d=>{body+=d;});
       req.on('end',()=>{
@@ -1793,6 +1793,7 @@ function xhr(method,url,body,cb){
 function cmd(action,data,okMsg){
   xhr('POST','/api/control',{action:action,data:data||null},function(status,resp){
     if(status>=200&&status<300){if(okMsg)toast(okMsg);setTimeout(poll,300);}
+    else if(status===429){toast('Too many attempts \u2014 wait a few minutes',true);show($('authBox'),true);}
     else if(status===401)toast('Not authorised',true);
     else if(status===403)toast('Role not permitted',true);
     else if(status===0)toast('Connection error',true);
@@ -1868,6 +1869,7 @@ function refreshUI(){
 function poll(){
   xhr('GET','/api/status',null,function(status,data){
     if(status!==200){
+      if(status===429){setStatus('Locked out','Too many attempts','\u26A0');show($('authBox'),true);var m=$('authMsg');if(m)m.textContent='Too many attempts \u2014 wait a few minutes';return;}
       if(status===401)setStatus('\uD83D\uDD12 Locked','Enter PIN','\uD83D\uDD10');
       else setStatus('No connection','Check WiFi','\u26A0');
       return;
@@ -1988,6 +1990,12 @@ function renderMedia(items){
 
 function bootstrap(){
   xhr('GET','/api/bootstrap',null,function(status,data){
+    if(status===429){
+      show($('authBox'),true);
+      var m=$('authMsg');if(m)m.textContent='Too many failed attempts \u2014 try again in a few minutes';
+      setStatus('Locked out','Wait and retry','\u26A0');
+      return;
+    }
     if(status===401||status===0){
       if(AUTH_REQUIRED)show($('authBox'),true);
       setStatus(status===0?'Cannot reach AnchorCast':'Locked','Check WiFi or enter PIN','\u26A0');
