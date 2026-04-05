@@ -17,6 +17,12 @@ window.AIDetection = (() => {
   let recentLines = [];
   let lastWindowHash = '';
 
+  // Last-known book+chapter context for orphan verse references.
+  // When the preacher says "John 11" and later "verse 43", the orphan
+  // "verse 43" is connected back to John 11 → John 11:43.
+  let lastBookChapter = null;  // { book, chapter, timestamp }
+  const LAST_CONTEXT_TTL = 90000; // 90s — context expires after this
+
 
   async function init(key, callback) {
     apiKey      = key;
@@ -519,11 +525,32 @@ Return [] if nothing detected. No markdown, no extra text.`;
     for (const d of directAll) {
       const verseText = window.BibleDB?.getVerse(d.book, d.chapter, d.verse);
       if (!verseText) continue;
-      // Chapter-only defaults to verse 1 with slightly lower confidence.
-      // If a specific verse arrives later (e.g., "verse 12"), the boundary
-      // detection + look-ahead will emit it as a separate (more precise) detection.
       emit({ ...d, text: verseText, type: 'direct',
         confidence: d._chapterOnly ? 0.95 : 0.97 });
+      lastBookChapter = { book: d.book, chapter: d.chapter, timestamp: Date.now() };
+    }
+
+    // ── Orphan verse detection ──────────────────────────────────────────────
+    // When the preacher says "verse 43" or "verse 43 of 44" without naming
+    // a book, connect it to the most recently detected book+chapter context.
+    if (lastBookChapter && (Date.now() - lastBookChapter.timestamp) < LAST_CONTEXT_TTL) {
+      const lower = cleanLine.toLowerCase().replace(/[^a-z0-9\s]/g, ' ').replace(/\s+/g, ' ').trim();
+      const spokenWord = '(?:one|two|three|four|five|six|seven|eight|nine|ten|eleven|twelve|thirteen|fourteen|fifteen|sixteen|seventeen|eighteen|nineteen|twenty|thirty|forty|fifty|sixty|first|second|third|fourth|fifth|sixth|seventh|eighth|ninth|tenth)';
+      const numToken = `(?:\\d+|${spokenWord}(?:\\s+${spokenWord})?)`;
+      const orphanRe = new RegExp(`(?:verses?|v\\.?)\\s+(?:number\\s+)?(${numToken})(?:\\s+(?:of|and|to|through)\\s+(${numToken}))?`, 'gi');
+      let om;
+      while ((om = orphanRe.exec(lower)) !== null) {
+        const v = wordsToNumber(om[1]?.trim());
+        if (!v) continue;
+        if (directAll.some(d => d.verse === v && d.book === lastBookChapter.book && d.chapter === lastBookChapter.chapter)) continue;
+        const verseText = window.BibleDB?.getVerse(lastBookChapter.book, lastBookChapter.chapter, v);
+        if (!verseText) continue;
+        emit({
+          book: lastBookChapter.book, chapter: lastBookChapter.chapter, verse: v,
+          ref: `${lastBookChapter.book} ${lastBookChapter.chapter}:${v}`,
+          text: verseText, type: 'direct', confidence: 0.93,
+        });
+      }
     }
 
     // Learned phrases always run — user-curated, low false-positive risk
@@ -574,6 +601,7 @@ Return [] if nothing detected. No markdown, no extra text.`;
     debounceTimer = null;
     recentLines   = [];
     lastWindowHash = '';
+    lastBookChapter = null;
   }
 
   async function generateSermonNotes(transcript, title = '') {
