@@ -1170,6 +1170,7 @@ function showVerse(data, options = {}) {
     lastRenderState = state;
     switch (state.module) {
       case 'scripture':
+      case 'verse':
         showVerse(state.payload || {}, { preserveMedia: !!state.backgroundMedia, backgroundMedia: state.backgroundMedia || null, overlayOptions: state.overlayOptions || {} });
         break;
       case 'song':
