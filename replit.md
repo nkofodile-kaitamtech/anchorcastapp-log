@@ -36,6 +36,13 @@ Rolling window: 6 lines (~18s context); emit cooldowns: 10s direct, 45s others; 
 Cross-method dedup: cooldown keyed on ref only (not type)
 Biblical word corrections in app.js (`_BIBLICAL_FIXES`) fix common Whisper mishearings before detection, including: "resolutions/revolution" → "Revelation" (only when followed by chapter/number), "releasing" → "risen", "green" → "grave", KJV archaic forms, "Holy Ghost" variants, "Lamb of God" variants
 
+### Remote Control App
+- Accessible at `/remote` — mobile-optimized controller for projecting verses, songs, media, and slides
+- Features: live projection screen preview, mode tabs, search/quick verse, song/media browsing, prev/next/clear/go-live controls
+- Responsive layout: portrait (single column, max 430px) + landscape (two-column with projection preview pinned left, controls right)
+- Auth: PIN-based with role-based access (admin, scripture, songs, media, monitor); rate-limit lockout at 15 failures / 15min window
+- Polls `/api/status` every 2.5s for live state + projection preview data; `/api/bootstrap` every 15s for auth/role refresh
+
 ### Key Files
 - `server.js` — Express web server, serves static frontend + REST API
 - `src/renderer/` — Frontend HTML/CSS/JS files

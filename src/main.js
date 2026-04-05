@@ -1668,6 +1668,35 @@ body{font-family:-apple-system,BlinkMacSystemFont,'Segoe UI',sans-serif;backgrou
 #toast.show{opacity:1;transform:translateY(0)}
 .hidden{display:none}
 #authMsg{font-size:10px;color:var(--live);margin-top:7px}
+@media(orientation:landscape) and (max-height:500px){
+  body{max-width:100%;padding-bottom:72px}
+  .hdr{padding:8px 14px 6px}
+  .ls-wrap{display:flex;gap:10px;padding:0 10px}
+  .ls-left{flex:0 0 42%;max-width:42%;position:sticky;top:50px;align-self:flex-start}
+  .ls-left .status-bar{margin:8px 0 0}
+  .ls-left .proj-card{margin:6px 0 0}
+  .ls-left .proj-screen{min-height:100px}
+  .ls-right{flex:1;min-width:0}
+  .ls-right .role-badge{margin:8px 0 4px}
+  .ls-right .body{padding:0}
+  .ls-right .sec-lbl{padding-top:8px;margin-bottom:4px}
+  .tabs{gap:4px;margin-bottom:8px}
+  .tab{padding:6px 3px 5px;font-size:7px}
+  .tab .ti{font-size:14px}
+  .quick-grid{grid-template-columns:repeat(6,1fr);gap:4px}
+  .qbtn{padding:7px 2px;font-size:9px}
+  .ref-row{margin-bottom:6px}
+  .ref-input{padding:8px 10px;font-size:13px}
+  .send-btn{padding:8px 12px;font-size:11px}
+  .broadcast{padding:6px 10px 8px;gap:5px;max-width:100%}
+  .go-btn{padding:10px;font-size:12px}
+  .ctrl-row{gap:4px}
+  .ctrl-btn{padding:7px 4px;font-size:11px}
+  .song-card{padding:8px 10px}
+  .chips{gap:4px}
+  .chip{padding:4px 8px;font-size:10px}
+  .auth-card{margin:8px 0 0}
+}
 </style>
 </head>
 <body>
@@ -1682,6 +1711,9 @@ body{font-family:-apple-system,BlinkMacSystemFont,'Segoe UI',sans-serif;backgrou
     <button id="homeBtn" onclick="window.location.href='/'" style="background:var(--card);border:1px solid var(--border);border-radius:var(--r-xs);color:var(--text-dim);font-size:16px;padding:6px 10px;cursor:pointer;display:flex;align-items:center;justify-content:center" title="Back to main app">🏠</button>
   </div>
 </div>
+
+<div class="ls-wrap">
+<div class="ls-left">
 
 <div class="status-bar">
   <div class="status-icon" id="statusIcon">📡</div>
@@ -1698,6 +1730,9 @@ body{font-family:-apple-system,BlinkMacSystemFont,'Segoe UI',sans-serif;backgrou
     <div class="proj-content" id="projContent" style="display:none"></div>
   </div>
 </div>
+
+</div>
+<div class="ls-right">
 
 <div class="role-badge" id="roleBadge">👤 Admin</div>
 
@@ -1780,6 +1815,9 @@ body{font-family:-apple-system,BlinkMacSystemFont,'Segoe UI',sans-serif;backgrou
     <button class="pres-present" id="presCurrentBtn">▶ &nbsp;Present Current Slide</button>
   </div>
 </div><!-- /body -->
+
+</div><!-- /ls-right -->
+</div><!-- /ls-wrap -->
 
 <!-- Broadcast sticky footer -->
 <div class="broadcast">
