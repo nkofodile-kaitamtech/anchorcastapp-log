@@ -240,11 +240,12 @@ function applySettings(s) {
   State.settings = { ...State.settings, ...s };
   State.programOverlayTextOnMedia = !!State.settings.overlayTextOnMedia;
   updateOverlayTextOnMediaUI();
-  State.isOnline = false;
-  State.whisperSource = 'local';
+  State.isOnline = !!s.onlineMode;
+  State.whisperSource = s.whisperSource || 'local';
   if (window.electronAPI?.setWhisperSource) {
     window.electronAPI.setWhisperSource(State.whisperSource).catch(() => {});
   }
+  if (window.AIDetection) AIDetection.setEnabled(State.isOnline);
   if (typeof updateOnlineUI === 'function') updateOnlineUI();
   if (s.displayMode === 'auto') setDisplayMode(true);
   // Apply adaptive transcript memory settings
