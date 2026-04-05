@@ -1999,6 +1999,8 @@ const _BIBLICAL_FIXES = [
   [/\blevitikus\b/gi,               'Leviticus'],
   [/\becclesiastes\b/gi,            'Ecclesiastes'],
   [/\becclesiasties\b/gi,           'Ecclesiastes'],
+  [/\becclesiast\b/gi,              'Ecclesiastes'],
+  [/\becclesiat\b/gi,               'Ecclesiastes'],
 ];
 function _applyBiblicalFixes(text) {
   let out = text;

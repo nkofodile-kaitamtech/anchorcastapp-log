@@ -100,6 +100,8 @@ window.AIDetection = (() => {
       .replace(/\bduteronomy\b/g, 'deuteronomy')
       .replace(/\blevitikus\b/g, 'leviticus')
       .replace(/\becclesiasties\b/g, 'ecclesiastes')
+      .replace(/\becclesiast\b/g, 'ecclesiastes')
+      .replace(/\becclesiat\b/g, 'ecclesiastes')
       .replace(/\bfirst\s+/g, '1 ')
       .replace(/\bsecond\s+/g, '2 ')
       .replace(/\bthird\s+/g, '3 ')

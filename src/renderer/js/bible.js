@@ -360,7 +360,7 @@ function getAvailableChapters(book) {
 function parseReference(text) {
   if (!text) return null;
   text = text.trim();
-  const m = text.match(/^((?:\d\s?)?[a-zA-Z]+(?:\s[a-zA-Z]+)?)\s+(\d+)[:\s]+(\d+)$/i);
+  const m = text.match(/^((?:\d\s?)?[a-zA-Z]+(?:\s[a-zA-Z]+)?)\s+(\d+)[:\s.]+(\d+)$/i);
   if (m) {
     const idx = bookNameToIndex(m[1]);
     if (idx !== null) return { bookIdx: idx, book: indexToBookName(idx), chapter: +m[2], verse: +m[3] };
@@ -380,7 +380,7 @@ function parseReference(text) {
 
 function detectReferences(text) {
   const results = [];
-  const pattern = /\b((?:\d\s?)?[A-Z][a-zA-Z]+(?:\s[A-Za-z]+)?)\s+(\d+)[:\s]+(\d+)\b/g;
+  const pattern = /\b((?:\d\s?)?[A-Z][a-zA-Z]+(?:\s[A-Za-z]+)?)\s+(\d+)[:\s.]+(\d+)\b/g;
   let m;
   while ((m = pattern.exec(text)) !== null) {
     const idx = bookNameToIndex(m[1]);
