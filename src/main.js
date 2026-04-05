@@ -1156,6 +1156,7 @@ function getRemoteStatusPayload(role='admin'){
   // Extract song info from render state for the remote active-song indicator
   const songTitle = (liveType === 'song' && payload?.title) ? payload.title : '';
   const songSlide = (liveType === 'song' && payload?.sectionLabel != null) ? payload.sectionLabel : null;
+  const preview = buildRemotePreviewPayload();
   return {
     live: !!(currentRenderState?.module && currentRenderState.module !== 'clear'),
     verse: currentLiveVerse,
@@ -1166,7 +1167,28 @@ function getRemoteStatusPayload(role='admin'){
     liveModule: liveType,
     songTitle,
     songSlide,
+    preview,
   };
+}
+
+function buildRemotePreviewPayload(){
+  const mod = currentRenderState?.module || 'clear';
+  const p = currentRenderState?.payload || null;
+  if (mod === 'clear' || !p) return { type: 'clear' };
+  if (mod === 'scripture' || mod === 'verse') {
+    return { type: 'scripture', ref: p.ref || p.reference || '', text: p.text || '' };
+  }
+  if (mod === 'song') {
+    const lines = Array.isArray(p.lines) ? p.lines : [];
+    return { type: 'song', title: p.title || '', label: p.sectionLabel || '', lines };
+  }
+  if (mod === 'media') {
+    return { type: 'media', name: p.name || p.title || '', mediaType: p.type || '' };
+  }
+  if (mod === 'presentation') {
+    return { type: 'presentation', slide: p.slideIndex != null ? p.slideIndex + 1 : null };
+  }
+  return { type: mod };
 }
 
 function startHttpServer(port){
@@ -1549,6 +1571,25 @@ body{font-family:-apple-system,BlinkMacSystemFont,'Segoe UI',sans-serif;backgrou
 .status-icon{width:34px;height:34px;border-radius:50%;background:var(--surface);border:1px solid var(--border);display:flex;align-items:center;justify-content:center;font-size:15px;flex-shrink:0}
 .status-what{font-size:13px;font-weight:600;color:var(--text);white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
 .status-type{font-size:9px;color:var(--text-dim);letter-spacing:.07em;text-transform:uppercase;margin-top:2px}
+/* ── Projection Preview ── */
+.proj-card{margin:10px 14px 0;border-radius:var(--r);border:1px solid var(--border);overflow:hidden;background:var(--card)}
+.proj-hdr{display:flex;align-items:center;justify-content:space-between;padding:8px 12px;background:var(--surface);border-bottom:1px solid var(--border)}
+.proj-hdr-left{display:flex;align-items:center;gap:6px;font-size:9px;font-weight:700;color:var(--text-muted);letter-spacing:.12em;text-transform:uppercase}
+.proj-dot{width:6px;height:6px;border-radius:50%;background:var(--text-muted);flex-shrink:0}
+.proj-dot.on{background:var(--live);animation:pulse 1.4s infinite}
+.proj-clear-btn{padding:3px 10px;border-radius:4px;border:1px solid rgba(255,255,255,.08);background:rgba(255,255,255,.04);color:var(--text-muted);font-size:8px;font-weight:600;letter-spacing:.08em;text-transform:uppercase;cursor:pointer;font-family:inherit}
+.proj-clear-btn:active{background:rgba(255,255,255,.08)}
+.proj-screen{position:relative;min-height:140px;background:#05050A;display:flex;align-items:center;justify-content:center;padding:16px;overflow:hidden}
+.proj-empty{font-size:12px;color:var(--text-muted);opacity:.5}
+.proj-content{width:100%;text-align:center;animation:projFadeIn .25s ease}
+@keyframes projFadeIn{from{opacity:0;transform:scale(.97)}to{opacity:1;transform:scale(1)}}
+.proj-ref{font-size:11px;font-weight:700;color:var(--gold);letter-spacing:.06em;margin-bottom:6px}
+.proj-text{font-size:12px;color:var(--text);line-height:1.6;max-height:100px;overflow:hidden}
+.proj-song-title{font-size:9px;font-weight:600;color:var(--gold);letter-spacing:.08em;text-transform:uppercase;margin-bottom:2px}
+.proj-song-label{font-size:8px;color:var(--text-muted);margin-bottom:6px}
+.proj-song-lines{font-size:12px;color:var(--text);line-height:1.65;max-height:100px;overflow:hidden}
+.proj-media-icon{font-size:28px;margin-bottom:6px}
+.proj-media-name{font-size:12px;font-weight:600;color:var(--text)}
 /* ── Auth ── */
 .auth-card{margin:12px 14px 0;background:var(--card);border:1px solid var(--border-gold);border-radius:var(--r);padding:16px}
 .pin-row{display:flex;gap:8px;margin-top:10px}
@@ -1645,6 +1686,17 @@ body{font-family:-apple-system,BlinkMacSystemFont,'Segoe UI',sans-serif;backgrou
 <div class="status-bar">
   <div class="status-icon" id="statusIcon">📡</div>
   <div><div class="status-what" id="statusWhat">Connecting…</div><div class="status-type" id="statusType">Please wait</div></div>
+</div>
+
+<div class="proj-card" id="projCard">
+  <div class="proj-hdr">
+    <div class="proj-hdr-left"><div class="proj-dot" id="projDot"></div>Projection Screen</div>
+    <button class="proj-clear-btn" id="projClearBtn">Clear</button>
+  </div>
+  <div class="proj-screen" id="projScreen">
+    <div class="proj-empty" id="projEmpty">Nothing on screen</div>
+    <div class="proj-content" id="projContent" style="display:none"></div>
+  </div>
 </div>
 
 <div class="role-badge" id="roleBadge">👤 Admin</div>
@@ -1912,8 +1964,46 @@ function poll(){
         if(sl)sl.textContent=liveState.songSlide!=null?'Slide '+(liveState.songSlide+1):'';
       }else{bar.className='active-bar';}
     }
+    updateProjectionPreview(data.preview);
   });
 }
+
+var _lastPreviewKey='';
+function updateProjectionPreview(pv){
+  var dot=$('projDot'),empty=$('projEmpty'),content=$('projContent');
+  if(!dot||!content)return;
+  var isLive=liveState.live;
+  dot.className='proj-dot'+(isLive?' on':'');
+  if(!pv||pv.type==='clear'){
+    _lastPreviewKey='clear';
+    empty.style.display='';content.style.display='none';content.innerHTML='';
+    return;
+  }
+  var key=JSON.stringify(pv);
+  if(key===_lastPreviewKey)return;
+  _lastPreviewKey=key;
+  empty.style.display='none';content.style.display='';
+  var html='';
+  if(pv.type==='scripture'){
+    html='<div class="proj-ref">'+esc(pv.ref||'')+'</div>'
+        +'<div class="proj-text">'+esc(pv.text||'')+'</div>';
+  }else if(pv.type==='song'){
+    html='<div class="proj-song-title">'+esc(pv.title||'')+'</div>';
+    if(pv.label)html+='<div class="proj-song-label">'+esc(pv.label)+'</div>';
+    var lines=pv.lines||[];
+    html+='<div class="proj-song-lines">'+lines.map(function(l){return esc(l);}).join('<br>')+'</div>';
+  }else if(pv.type==='media'){
+    var ic=pv.mediaType==='video'?'\uD83C\uDFAC':pv.mediaType==='audio'?'\uD83C\uDFA7':'\uD83D\uDDBC';
+    html='<div class="proj-media-icon">'+ic+'</div><div class="proj-media-name">'+esc(pv.name||'Media')+'</div>';
+  }else if(pv.type==='presentation'){
+    var sn=pv.slide!=null?String(Math.trunc(+pv.slide)||''):'';
+    html='<div class="proj-media-icon">\uD83D\uDCD1</div><div class="proj-media-name">Slide '+esc(sn)+'</div>';
+  }else{
+    html='<div class="proj-media-name">'+esc(pv.type||'Content')+'</div>';
+  }
+  content.innerHTML=html;
+}
+function esc(s){var d=document.createElement('div');d.textContent=s;return d.innerHTML;}
 
 function loadLib(kind){
   xhr('GET','/api/library?type='+kind,null,function(status,data){
@@ -2032,6 +2122,7 @@ window.addEventListener('load',function(){
   $('prevBtn').onclick=function(){doNav(-1);};
   $('nextBtn').onclick=function(){doNav(1);};
   $('clearBtn').onclick=function(){cmd('clear',null,'\u2713 Display cleared');};
+  $('projClearBtn').onclick=function(){cmd('clear',null,'\u2713 Display cleared');};
 
   $('sendBtn').onclick=sendRef;
   $('refInput').addEventListener('keydown',function(e){if(e.key==='Enter'){e.preventDefault();sendRef();}});
