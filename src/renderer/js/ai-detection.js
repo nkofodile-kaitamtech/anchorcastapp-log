@@ -137,9 +137,32 @@ window.AIDetection = (() => {
       const chStr = m[2]?.trim();
       let vStr = m[3]?.trim();
       if (!bookStr || !chStr) continue;
-      const ch = wordsToNumber(chStr);
+      let ch = wordsToNumber(chStr);
       if (!ch) continue;
       let v = vStr ? wordsToNumber(vStr) : null;
+
+      // Smart number-splitting: when Whisper merges "7 9" into "79" and
+      // the book doesn't have that many chapters, try splitting the digits.
+      // e.g., "Job 79" → Job has 42 chapters → try ch=7, v=9.
+      if (!v && ch > 9 && String(ch).length >= 2) {
+        const chDigits = String(ch);
+        const testRef = window.BibleDB.parseReference?.(`${bookStr} ${ch}:1`);
+        const hasChapter = testRef && window.BibleDB.getVerse(testRef.book, ch, 1);
+        if (!hasChapter) {
+          for (let splitAt = 1; splitAt < chDigits.length; splitAt++) {
+            const tryC = parseInt(chDigits.slice(0, splitAt));
+            const tryV = parseInt(chDigits.slice(splitAt));
+            if (!tryC || !tryV) continue;
+            const splitRef = window.BibleDB.parseReference?.(`${bookStr} ${tryC}:${tryV}`);
+            if (splitRef && window.BibleDB.getVerse(splitRef.book, tryC, tryV)) {
+              ch = tryC;
+              v = tryV;
+              break;
+            }
+          }
+        }
+      }
+
       // If no verse found adjacent, look ahead on the same text for "verse N"
       // e.g., "John 1, I will live from verse one" → connects verse one to John 1
       if (!v) {

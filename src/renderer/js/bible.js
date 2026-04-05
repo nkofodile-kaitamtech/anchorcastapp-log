@@ -390,6 +390,30 @@ function detectReferences(text) {
         ref: `${book} ${m[2]}:${m[3]}`, confidence: 0.95, type: 'direct' });
     }
   }
+
+  const mergedPattern = /\b((?:\d\s?)?[A-Z][a-zA-Z]+(?:\s[A-Za-z]+)?)\s+(\d{2,3})\b/g;
+  let mm;
+  while ((mm = mergedPattern.exec(text)) !== null) {
+    const idx = bookNameToIndex(mm[1]);
+    if (idx === null) continue;
+    const book = indexToBookName(idx);
+    const num = mm[2];
+    const ch = +num;
+    if (getVerse(book, ch, 1)) continue;
+    for (let s = 1; s < num.length; s++) {
+      const tryC = parseInt(num.slice(0, s));
+      const tryV = parseInt(num.slice(s));
+      if (!tryC || !tryV) continue;
+      if (getVerse(book, tryC, tryV)) {
+        if (!results.some(r => r.book === book && r.chapter === tryC && r.verse === tryV)) {
+          results.push({ bookIdx: idx, book, chapter: tryC, verse: tryV,
+            ref: `${book} ${tryC}:${tryV}`, confidence: 0.93, type: 'direct' });
+        }
+        break;
+      }
+    }
+  }
+
   return results;
 }
 
