@@ -413,13 +413,13 @@ app.post('/api/control', (req, res) => {
     return res.status(400).json({ error: 'Invalid action' });
   }
   const cmd = { id: ++_controlCmdSeq, action, data: data || null };
-  pendingControlCommands.push(cmd);
-  if (pendingControlCommands.length > 50) pendingControlCommands = pendingControlCommands.slice(-50);
   console.log(`[Control] cmd#${cmd.id} ${action} → ${clients.size} SSE client(s)`);
   const SERVER_HANDLED = ['present-song','present-media','present-current','clear','next','prev'];
   if (SERVER_HANDLED.includes(action)) {
     _handleServerSideProjection(action, data);
   } else {
+    pendingControlCommands.push(cmd);
+    if (pendingControlCommands.length > 50) pendingControlCommands = pendingControlCommands.slice(-50);
     if (action === 'present' || action === 'present-verse') {
       const ref = data?.rawRef || data?.ref || '';
       if (ref) {
