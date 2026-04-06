@@ -2225,12 +2225,12 @@ function showNdiInfo(){
     type:'info',title:'External Output — AnchorCast',
     message:'External Output Setup',
     detail:
-      'AnchorCast supports native NDI via the official NDI SDK addon.\n\n'+
+      'AnchorCast supports NDI output via the NDI SDK.\n\n'+
       'Setup steps:\n'+
       '  1. Install the NDI Runtime from ndi.video/download\n'+
-      '  2. During Windows build, AnchorCast now attempts to run ndi-addon\\build-ndi.bat automatically\n'+
+      '  2. Build the NDI addon (see README for Windows/macOS instructions)\n'+
       '  3. If the SDK or build tools are missing, the app falls back to MJPEG browser output\n\n'+
-      'When native NDI is ready, the source appears as "AnchorCast" on your network.\n'+
+      'When NDI is ready, AnchorCast appears as an NDI source on your network.\n'+
       'In OBS: Add Source → NDI Source → AnchorCast\n\n'+
       `Your local IP: ${ip}`,
     buttons:['Open ndi.video','Close'],
@@ -2407,7 +2407,7 @@ function saveCustomThemes(themes){
 ipcMain.handle('open-projection',(_, id)=>{ createProjectionWindow(id); return{success:true}; });
 ipcMain.handle('close-projection',()=>{ if(projectionWindow)projectionWindow.close(); return{success:true}; });
 // ── NDI Engine ────────────────────────────────────────────────────────────────
-// Priority 1: Official NDI SDK via ndi-addon (native NDI — visible in OBS/vMix as NDI source)
+// Priority 1: NDI SDK via ndi-addon (AnchorCast appears as NDI source in OBS/vMix)
 // Priority 2: MJPEG HTTP stream (OBS Browser Source / vMix Web Browser)
 let ndiTimer      = null;
 let ndiStatus     = 'disabled';
@@ -2436,7 +2436,7 @@ function ndiAddonStatus(){
   if(!projectFilesPresent) return { state:'missing', label:'NDI addon files not found' };
   if(!built) return { state:'not-built', label:'NDI addon not compiled — run ndi-addon/build-ndi.bat' };
   const addon = tryLoadNdiAddon();
-  if(addon) return { state:'ready', label:'NDI SDK addon ready — native NDI output available' };
+  if(addon) return { state:'ready', label:'NDI ready — AnchorCast appears as NDI source' };
   return { state:'load-error', label:'NDI addon compiled but failed to load — check NDI Runtime on this PC' };
 }
 

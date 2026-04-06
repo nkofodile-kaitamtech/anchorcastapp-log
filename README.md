@@ -12,7 +12,7 @@ AnchorCast listens to your preacher in real time, automatically detects Bible ve
 - **🤖 AI Verse Detection** — Claude AI identifies Bible references as the preacher speaks
 - **📖 Full Bible Database** — KJV, NKJV, NIV, NLT, ESV, NASB, ASV + any custom translation
 - **📺 Live Projection** — Push verses to a second screen/projector instantly
-- **📡 External Output** — Native NDI (via NDI SDK) + MJPEG stream for OBS/vMix
+- **📡 External Output** — NDI output for OBS/vMix/Wirecast + MJPEG stream fallback
 - **🎨 Theme Designer** — Custom backgrounds, fonts, colors, image backgrounds, capitalisation
 - **📱 Phone Remote** — Control from any phone/tablet on the same WiFi
 - **📋 Queue** — Stage multiple verses in advance
@@ -40,17 +40,42 @@ Or run `data/download-bible.bat` (Windows) / `./data/download-bible.sh` (Mac/Lin
 
 ## 📡 NDI Output
 
-For native NDI visible in OBS/vMix as an NDI source:
+AnchorCast appears as an NDI source in OBS, vMix, Wirecast and any NDI-capable software on the same network.
+
+### Windows
+
+1. Install the **NDI 6 SDK** from [ndi.video/for-developers](https://ndi.video/for-developers/ndi-sdk/) (installs to `C:\Program Files\NDI\NDI 6 SDK\`)
+2. Install **Visual Studio Build Tools** with the C++ workload
+3. Build the addon:
 
 ```bash
 cd ndi-addon
 npm install --ignore-scripts
-node-gyp rebuild
+node-gyp rebuild --target=31.0.0 --arch=x64 --dist-url=https://electronjs.org/headers
 ```
 
-Requires: NDI 6 SDK from ndi.video/for-developers
+Or simply run `build-ndi.bat` — it auto-detects your Electron version.
 
-Without building the addon, AnchorCast streams via MJPEG:
+### macOS
+
+1. Install the **NDI SDK for Apple** from [ndi.video/for-developers](https://ndi.video/for-developers/ndi-sdk/) (installs to `/Library/NDI SDK for Apple/`)
+2. Install **Xcode Command Line Tools**: `xcode-select --install`
+3. Build the addon:
+
+```bash
+cd ndi-addon
+bash build-ndi.sh
+```
+
+The script auto-detects your Electron version and builds for the correct architecture (Intel or Apple Silicon).
+
+### Automated Build
+
+When running `npm run build:win` or `npm run build:mac`, the pre-build script automatically attempts to compile the NDI addon with the correct Electron headers. Set `SKIP_NDI_BUILD=1` to skip.
+
+### MJPEG Fallback
+
+Without the NDI addon, AnchorCast streams via MJPEG:
 - **OBS**: Add Source → Browser Source → `http://localhost:49876/stream`
 - **vMix**: Add Input → Web Browser → `http://[PC-IP]:49876/stream`
 

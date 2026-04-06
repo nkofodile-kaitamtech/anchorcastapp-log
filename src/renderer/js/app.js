@@ -6961,11 +6961,11 @@ function updateNdiPanel(info) {
 
   if (isActive) {
     if (ndiSdkActive) {
-      statusLabel.textContent = '🟢 NDI Output Running — native NDI (official SDK)';
+      statusLabel.textContent = '🟢 NDI Output Running';
       methodLabel.textContent = 'In OBS/vMix: look for "AnchorCast" in NDI Sources';
       if (activeInfo) {
         activeInfo.querySelector('div').innerHTML =
-          '✓ <strong>Native NDI active</strong> — AnchorCast appears as an NDI source in OBS, vMix, Wirecast etc.';
+          '✓ <strong>NDI active</strong> — AnchorCast appears as an NDI source in OBS, vMix, Wirecast etc.';
       }
     } else {
       statusLabel.textContent = `🟡 Live Stream Running — MJPEG (${clientCount || 0} receiver(s))`;
@@ -6973,15 +6973,15 @@ function updateNdiPanel(info) {
       if (activeInfo) {
         activeInfo.querySelector('div').innerHTML =
           '✓ <strong>MJPEG stream active</strong> — connect OBS or vMix using the URLs below. ' +
-          '<span style="color:var(--text-dim)">Build ndi-addon for native NDI instead.</span>';
+          '<span style="color:var(--text-dim)">Build ndi-addon for NDI output instead.</span>';
       }
     }
   } else {
     const addonReady = addonState === 'ready';
     statusLabel.textContent = 'External Output Off';
     methodLabel.textContent = addonReady
-      ? 'Click Start — native NDI SDK detected, will appear as NDI source'
-      : 'Click Start — MJPEG stream (build ndi-addon for native NDI)';
+      ? 'Click Start — NDI detected, will appear as NDI source'
+      : 'Click Start — MJPEG stream (build ndi-addon for NDI)';
   }
 
   if (startBtn) startBtn.style.display = isActive ? 'none' : '';
