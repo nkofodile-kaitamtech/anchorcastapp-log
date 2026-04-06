@@ -136,6 +136,7 @@ mark.help-mark{background:rgba(201,168,76,.18);color:var(--gold-b);padding:0 2px
       <div class="nav-item" data-section="ai-detection"><span class="nav-icon">🤖</span> AI Verse Detection</div>
       <div class="nav-item" data-section="bible-search"><span class="nav-icon">🔍</span> Bible Search</div>
       <div class="nav-item" data-section="display"><span class="nav-icon">📺</span> Display & Projection</div>
+      <div class="nav-item" data-section="overlay"><span class="nav-icon">🖼</span> Text Overlay on Media</div>
       <div class="nav-item" data-section="queue"><span class="nav-icon">📋</span> Queue & Schedule</div>
       <div class="nav-item" data-section="songs"><span class="nav-icon">🎵</span> Song Manager</div>
       <div class="nav-item" data-section="presentations"><span class="nav-icon">🖼</span> Presentation Editor</div>
@@ -535,6 +536,58 @@ mark.help-mark{background:rgba(201,168,76,.18);color:var(--gold-b);padding:0 2px
       <div class="tip">
         <div class="tip-icon">💡</div>
         <div class="tip-text"><strong>Translation change:</strong> Changing the translation dropdown while ON AIR immediately re-renders the current verse in the new translation on the projection screen.</div>
+      </div>
+    </div>
+
+    <!-- ═══════════════════════════════════════════════════════════════════ -->
+    <!-- TEXT OVERLAY ON MEDIA -->
+    <!-- ═══════════════════════════════════════════════════════════════════ -->
+    <div class="section" id="sec-overlay" data-topics="songs bible output themes">
+      <h1>Overlaying Songs & Scripture on Media</h1>
+      <p class="lead">AnchorCast can overlay song lyrics or Bible verses on top of a background video or image — perfect for worship backgrounds with lyrics, or displaying scripture over scenic footage.</p>
+
+      <h2>How It Works</h2>
+      <p>When a background media (video or image) is playing on the projection screen, you can layer song lyrics or scripture text on top of it. The background dims slightly so the text remains readable, and the congregation sees both the visual media and the text together.</p>
+
+      <h2>Setting Up a Media Overlay</h2>
+      <div class="steps">
+        <div class="step"><div class="step-num">1</div><div class="step-body"><div class="step-title">Add a background video or image</div><div class="step-desc">Go to the <strong>Media</strong> tab in the bottom panel. Click a video or image to load it into Program Preview, then present it live. This becomes your background.</div></div></div>
+        <div class="step"><div class="step-num">2</div><div class="step-body"><div class="step-title">Enable text overlay</div><div class="step-desc">Click the <strong>🖼+T</strong> button in the Program Preview toolbar. When active, it shows <strong>🖼+T On</strong>. This is the master toggle for all text overlays on media.</div></div></div>
+        <div class="step"><div class="step-num">3</div><div class="step-body"><div class="step-title">Choose what to overlay</div><div class="step-desc">Use the individual toggle buttons next to the master toggle:<br>
+          &bull; <strong>🎵+</strong> — Enable <strong>song lyrics</strong> overlay on media<br>
+          &bull; <strong>✝+</strong> — Enable <strong>scripture</strong> overlay on media<br>
+          You can enable one or both at the same time.</div></div></div>
+        <div class="step"><div class="step-num">4</div><div class="step-body"><div class="step-title">Present your song or verse</div><div class="step-desc">Now select a song from the <strong>Songs</strong> tab or a Bible verse from <strong>Bible</strong> search and present it. The text appears overlaid on the media background instead of a plain background.</div></div></div>
+      </div>
+
+      <h2>Overlay Controls</h2>
+      <p>The Program Preview toolbar provides four overlay buttons:</p>
+      <ul>
+        <li><strong>🖼+T (Master toggle)</strong> — Turns text-on-media overlay on or off. When off, songs and verses display on their own themed background as usual.</li>
+        <li><strong>🎵+ (Song toggle)</strong> — Controls whether song lyrics appear over the background media. Must be enabled along with the master toggle.</li>
+        <li><strong>✝+ (Scripture toggle)</strong> — Controls whether Bible verses appear over the background media. Must be enabled along with the master toggle.</li>
+        <li><strong>▁T (Lower-third mode)</strong> — When enabled, text appears as a lower-third bar at the bottom of the screen (like a TV news ticker) instead of centered. Great for keeping the background media visible while showing smaller text at the bottom.</li>
+      </ul>
+
+      <h2>Background Dimming</h2>
+      <p>When overlay is active, the background media dims automatically so text is readable. You can adjust the dim level under <strong>Settings → Overlay on Media → Background dim</strong> (default 35%). Higher values darken the background more for better text contrast; lower values keep the background brighter.</p>
+
+      <h2>Example: Worship Song Over a Video</h2>
+      <div class="steps">
+        <div class="step"><div class="step-num">1</div><div class="step-body"><div class="step-title">Present a worship background video</div><div class="step-desc">From the <strong>Media</strong> tab, click a looping worship video (e.g. clouds, water, abstract visuals) and present it live.</div></div></div>
+        <div class="step"><div class="step-num">2</div><div class="step-body"><div class="step-title">Turn on overlay</div><div class="step-desc">Click <strong>🖼+T</strong> to enable overlay, then click <strong>🎵+</strong> to enable song overlays.</div></div></div>
+        <div class="step"><div class="step-num">3</div><div class="step-body"><div class="step-title">Present a song</div><div class="step-desc">Switch to the <strong>Songs</strong> tab, select your worship song, and present it. The lyrics appear on top of the video background.</div></div></div>
+        <div class="step"><div class="step-num">4</div><div class="step-body"><div class="step-title">Navigate slides</div><div class="step-desc">Use <span class="kbd">→</span> / <span class="kbd">←</span> arrow keys to move through song slides. Each slide overlays on the same background video.</div></div></div>
+      </div>
+
+      <div class="tip">
+        <div class="tip-icon">💡</div>
+        <div class="tip-text"><strong>Mix and match:</strong> You can overlay scripture on media during the sermon (enable ✝+), then switch to song overlays (enable 🎵+) during worship — all on the same background video. The toggles are independent so you can switch without interrupting the media.</div>
+      </div>
+
+      <div class="tip">
+        <div class="tip-icon">💡</div>
+        <div class="tip-text"><strong>Lower-third for sermons:</strong> During scripture reading, enable <strong>▁T lower-third</strong> mode so the verse appears in a bar at the bottom of the screen, keeping the main visual area unobstructed. This works well when showing a speaker camera feed or scenic background.</div>
       </div>
     </div>
 
