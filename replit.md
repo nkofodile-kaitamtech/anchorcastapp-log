@@ -43,6 +43,14 @@ Biblical word corrections in app.js (`_BIBLICAL_FIXES`) fix common Whisper mishe
 - Auth: PIN-based with role-based access (admin, scripture, songs, media, monitor); rate-limit lockout at 15 failures / 15min window
 - Polls `/api/status` every 2.5s for live state + projection preview data; `/api/bootstrap` every 15s for auth/role refresh
 
+### Song Manager — Lyrics Search
+- "Search Lyrics" button in the Song Manager header opens a search overlay
+- Uses **Genius API** for search (returns song title, artist, album art thumbnails) and **lyrics.ovh** for lyrics fetching (free, reliable)
+- Server-side proxy endpoints: `/api/genius/search?q=...` and `/api/genius/lyrics?artist=...&title=...`
+- Flow: search → click result to preview lyrics → click "Add to Library" to import with auto-parsed slides
+- Race condition protection via token-based async guards; 10s/15s fetch timeouts; sanitized error responses
+- Requires `GENIUS_API_KEY` environment variable (free from genius.com/api-clients)
+
 ### Key Files
 - `server.js` — Express web server, serves static frontend + REST API
 - `src/renderer/` — Frontend HTML/CSS/JS files

@@ -112,6 +112,70 @@ app.post('/api/songs', (req, res) => {
   res.json({ ok: true });
 });
 
+// ── Genius Lyrics Search API ──────────────────────────────────────────────────
+const GENIUS_API_KEY = process.env.GENIUS_API_KEY || '';
+
+app.get('/api/genius/search', async (req, res) => {
+  const q = (req.query.q || '').trim();
+  if (!q) return res.json({ hits: [] });
+  if (!GENIUS_API_KEY) return res.status(500).json({ error: 'Genius API key not configured' });
+  try {
+    const url = `https://api.genius.com/search?q=${encodeURIComponent(q)}&per_page=10`;
+    const controller = new AbortController();
+    const timeout = setTimeout(() => controller.abort(), 10000);
+    const resp = await fetch(url, { headers: { 'Authorization': `Bearer ${GENIUS_API_KEY}` }, signal: controller.signal });
+    clearTimeout(timeout);
+    if (!resp.ok) return res.status(resp.status).json({ error: resp.status === 429 ? 'Rate limited — try again shortly' : 'Search service unavailable' });
+    const data = await resp.json();
+    const hits = (data.response?.hits || []).map(h => ({
+      id: h.result?.id,
+      title: h.result?.title || '',
+      artist: h.result?.primary_artist?.name || '',
+      thumbnail: h.result?.song_art_image_thumbnail_url || '',
+      url: h.result?.url || '',
+      path: h.result?.path || '',
+    }));
+    res.json({ hits });
+  } catch (e) {
+    res.status(500).json({ error: 'Search request failed' });
+  }
+});
+
+app.get('/api/genius/lyrics', async (req, res) => {
+  const artist = (req.query.artist || '').trim();
+  const title = (req.query.title || '').trim();
+  if (!artist || !title) return res.status(400).json({ error: 'Missing artist or title parameter' });
+  try {
+    const url = `https://api.lyrics.ovh/v1/${encodeURIComponent(artist)}/${encodeURIComponent(title)}`;
+    const controller = new AbortController();
+    const timeout = setTimeout(() => controller.abort(), 15000);
+    const resp = await fetch(url, { signal: controller.signal });
+    clearTimeout(timeout);
+    if (resp.status === 404) return res.status(404).json({ error: 'Lyrics not found for this song' });
+    if (resp.status === 429) return res.status(429).json({ error: 'Rate limited — try again shortly' });
+    if (!resp.ok) return res.status(502).json({ error: 'Lyrics service unavailable' });
+    const data = await resp.json();
+    let lyrics = (data.lyrics || '').trim();
+    if (!lyrics) return res.status(404).json({ error: 'No lyrics available' });
+    const lines = lyrics.split('\n').map(l => l.trim());
+    const cleaned = [];
+    let prevBlank = false;
+    for (const line of lines) {
+      if (!line) {
+        if (!prevBlank && cleaned.length) { cleaned.push(''); prevBlank = true; }
+      } else {
+        cleaned.push(line);
+        prevBlank = false;
+      }
+    }
+    while (cleaned.length && !cleaned[cleaned.length - 1]) cleaned.pop();
+    while (cleaned.length && !cleaned[0]) cleaned.shift();
+    res.json({ lyrics: cleaned.join('\n') });
+  } catch (e) {
+    res.status(500).json({ error: 'Lyrics request failed' });
+  }
+});
+
 app.get('/api/media', (req, res) => {
   res.json(readJSON(MEDIA_FILE, []));
 });
