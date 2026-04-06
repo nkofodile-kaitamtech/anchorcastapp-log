@@ -157,6 +157,25 @@
     saveDetectionFeedback: noop,
     saveDetectionPhrase: noop,
 
+    geniusSearch: async ({ query }) => {
+      if (!query || !query.trim()) return { results: [] };
+      try {
+        const data = await api('GET', `/api/genius/search?q=${encodeURIComponent(query.trim())}`);
+        return { results: data.hits || [] };
+      } catch (e) { return { error: e.message, results: [] }; }
+    },
+    geniusFetchLyrics: async ({ url, artist, title }) => {
+      if (!url && !artist) return { error: 'No URL provided' };
+      try {
+        let qs = '';
+        if (url) qs += `url=${encodeURIComponent(url)}`;
+        if (artist) qs += `${qs ? '&' : ''}artist=${encodeURIComponent(artist)}`;
+        if (title) qs += `${qs ? '&' : ''}title=${encodeURIComponent(title)}`;
+        const data = await api('GET', `/api/genius/fetch-lyrics?${qs}`);
+        return data;
+      } catch (e) { return { error: e.message }; }
+    },
+
     getSongs: () => api('GET', '/api/songs'),
     saveSongs: (songs) => api('POST', '/api/songs', songs),
     openSongManager: () => { window.open('/song-manager.html', '_blank'); return Promise.resolve(); },

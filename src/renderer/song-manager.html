@@ -1166,7 +1166,7 @@ async function _geniusSelectResult(idx) {
   loadingEl.style.display = 'flex';
 
   try {
-    const resp = await window.electronAPI.geniusFetchLyrics({ url: r.url });
+    const resp = await window.electronAPI.geniusFetchLyrics({ url: r.url, artist: r.artist, title: r.title });
     if (resp.error) {
       lyricsEl.textContent = `Could not load lyrics:\n${resp.error}`;
       lyricsEl.style.color = 'var(--text-dim)';
