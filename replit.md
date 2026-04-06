@@ -63,7 +63,7 @@ Biblical word corrections in app.js (`_BIBLICAL_FIXES`) fix common Whisper mishe
 - `src/renderer/` — Frontend HTML/CSS/JS files
 - `src/renderer/js/electron-shim.js` — Browser compatibility shim that maps `window.electronAPI` calls to REST API endpoints
 - `src/renderer/index.html` — Main operator dashboard
-- `src/renderer/projection.html` — Projection output window
+- `src/renderer/projection.html` — Projection output window (Electron: IPC events; Web: SSE from `/api/events` + initial state from `/api/render-state`)
 - `src/preload.js` — Original Electron preload (reference only, not used in web mode)
 - `src/main.js` — Original Electron main process (not used in web mode)
 - `data/kjv.json` — Bundled KJV Bible

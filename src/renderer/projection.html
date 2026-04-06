@@ -4,10 +4,11 @@
   <meta charset="UTF-8">
   <meta http-equiv="Content-Security-Policy"
     content="default-src 'self' https://fonts.googleapis.com https://fonts.gstatic.com;
+             connect-src 'self';
              script-src 'self' 'unsafe-inline';
              style-src 'self' 'unsafe-inline' https://fonts.googleapis.com;
-             img-src 'self' file: data: blob: media:;
-             media-src 'self' file: blob: media:;">
+             img-src 'self' file: data: blob: media: http: https:;
+             media-src 'self' file: blob: media: http: https:;">
   <title>AnchorCast — Projection</title>
   <link href="https://fonts.googleapis.com/css2?family=Cinzel:wght@400;500;600;700&family=Crimson+Pro:ital,wght@0,300;0,400;0,600;1,300;1,400&display=swap" rel="stylesheet">
   <style>
@@ -1209,6 +1210,17 @@ function showVerse(data, options = {}) {
       captionLayer.classList.toggle('active', !!data.text);
     });
     window.electronAPI.getCurrentRenderState?.().then(dispatchRenderState).catch(() => {});
+  } else {
+    fetch('/api/render-state').then(r => r.json()).then(state => {
+      if (state && state.module) dispatchRenderState(state);
+    }).catch(() => {});
+    const evtSource = new EventSource('/api/events');
+    evtSource.addEventListener('render-state', (e) => {
+      try {
+        const state = JSON.parse(e.data);
+        dispatchRenderState(state);
+      } catch (_) {}
+    });
   }
 </script>
 </body>

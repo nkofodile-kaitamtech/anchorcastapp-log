@@ -3084,12 +3084,22 @@ function clearLive() {
   if (liveEmpty) liveEmpty.style.display = 'flex';
 
   if (window.electronAPI) window.electronAPI.clearProjection();
+  else if (State.isProjectionOpen) _webPostRenderState('clear', null);
   toast('✕ Live display cleared');
   _syncRemoteLiveState();
 }
 
+function _webPostRenderState(module, payload) {
+  fetch('/api/render-state', {
+    method: 'POST',
+    headers: { 'Content-Type': 'application/json' },
+    body: JSON.stringify({ module, payload, updatedAt: Date.now() })
+  }).catch(() => {});
+}
+
 function syncProjection() {
-  if (State.liveContentType !== 'scripture' || !State.liveVerse || !window.electronAPI) return;
+  if (State.liveContentType !== 'scripture' || !State.liveVerse) return;
+  if (!window.electronAPI && !State.isProjectionOpen) return;
   const { book, chapter, verse, ref } = State.liveVerse;
 
   // Use the split part if available, else full text
@@ -3110,7 +3120,7 @@ function syncProjection() {
     if (mainBox) mainBox.text = text;
   }
 
-  window.electronAPI.projectVerse({
+  const versePayload = {
     book, chapter, verse, ref, text,
     translation: State.currentTranslation,
     theme: State.currentTheme,
@@ -3120,11 +3130,17 @@ function syncProjection() {
     scriptureRefPosition: State.settings?.scriptureRefPosition || 'top',
     scriptureTextTransform: _getScriptureTransform(),
     overlayOptions: getOverlayTextPrefs('scripture'),
-  });
+  };
+  if (window.electronAPI) {
+    window.electronAPI.projectVerse(versePayload);
+  } else {
+    _webPostRenderState('scripture', versePayload);
+  }
 }
 
 async function _syncCurrentProjection() {
-  if (!window.electronAPI || !State.isLive) return;
+  if (!State.isLive) return;
+  if (!window.electronAPI && !State.isProjectionOpen) return;
   try {
     if (State.liveContentType === 'scripture') {
       syncProjection();
@@ -3134,21 +3150,31 @@ async function _syncCurrentProjection() {
     } else if (State.liveContentType === 'media' && State.currentMediaId != null) {
       const item = (State.media || []).find(m => String(m.id) === String(State.currentMediaId));
       if (item) {
-        await window.electronAPI.projectMedia({
+        const mediaPayload = {
           id: item.id, name: item.title || item.name, path: item.path,
           type: item.type, loop: item.loop !== false, mute: item.mute === true,
           volume: Number.isFinite(Number(item.volume)) ? (Number(item.volume) > 2 ? Number(item.volume) / 100 : Number(item.volume)) : 1,
           aspectRatio: item.aspectRatio || 'contain'
-        });
+        };
+        if (window.electronAPI) await window.electronAPI.projectMedia(mediaPayload);
+        else _webPostRenderState('media', mediaPayload);
       }
     } else if (State.liveContentType === 'presentation') {
       const slide = (State.currentPresSlides || [])[State.currentPresSlideIdx ?? 0];
       const pres = State.presentations?.find(p => String(p.id) === String(State.currentPresId));
       if (slide) {
-        if (pres?.type === 'imported') {
-          await window.electronAPI.projectPresentationSlide({ imagePath: slide.imagePath });
+        if (window.electronAPI) {
+          if (pres?.type === 'imported') {
+            await window.electronAPI.projectPresentationSlide({ imagePath: slide.imagePath });
+          } else {
+            await window.electronAPI.projectCreatedSlide({ slide: slide.slide || {} });
+          }
         } else {
-          await window.electronAPI.projectCreatedSlide({ slide: slide.slide || {} });
+          if (pres?.type === 'imported') {
+            _webPostRenderState('presentation-slide', { imagePath: slide.imagePath });
+          } else {
+            _webPostRenderState('created-slide', { slide: slide.slide || {} });
+          }
         }
       }
     }
@@ -3321,6 +3347,7 @@ function toggleGoLive() {
     document.getElementById('liveDisplay').style.display = 'none';
     document.getElementById('liveEmpty').style.display = 'flex';
     if (window.electronAPI) window.electronAPI.clearProjection();
+    else if (State.isProjectionOpen) _webPostRenderState('clear', null);
     toast('⬛ Broadcast ended — screen cleared');
   }
 }
@@ -4603,19 +4630,22 @@ async function sendSongToProjection(song, idx) {
   const sec   = song.sections[idx];
   const lines = (sec.lines || []).filter(l => l.trim());
   const themeData = getActiveSongThemeData();
+  const songPayload = {
+    title:             song.title,
+    author:            song.author || '',
+    sectionLabel:      sec.label || '',
+    lines,
+    themeData,
+    theme:             State.currentSongTheme || 'song_sanctuary',
+    songVerticalAlign: State.settings?.songVerticalAlign || 'center',
+    showSongMetadata: State.settings?.showSongMetadata === true,
+    songTextTransform: _getSongTransform(themeData, sec),
+    overlayOptions: getOverlayTextPrefs('song'),
+  };
   if (window.electronAPI) {
-    await window.electronAPI.projectSong({
-      title:             song.title,
-      author:            song.author || '',
-      sectionLabel:      sec.label || '',
-      lines,
-      themeData,
-      theme:             State.currentSongTheme || 'song_sanctuary',
-      songVerticalAlign: State.settings?.songVerticalAlign || 'center',
-      showSongMetadata: State.settings?.showSongMetadata === true,
-      songTextTransform: _getSongTransform(themeData, sec),
-      overlayOptions: getOverlayTextPrefs('song'),
-    });
+    await window.electronAPI.projectSong(songPayload);
+  } else {
+    _webPostRenderState('song', songPayload);
   }
 }
 
@@ -5003,12 +5033,14 @@ async function presentMedia(item) {
     if (liveEmpty) liveEmpty.style.display = 'none';
   }
 
-  if (window.electronAPI && State.isLive) {
-    await window.electronAPI.projectMedia({
+  if (State.isLive) {
+    const mediaPayload = {
       id: item.id, name: item.title || item.name, path: item.path,
       type: item.type, loop: item.loop !== false, mute: item.mute === true,
       volume: Number.isFinite(Number(item.volume)) ? (Number(item.volume) > 2 ? Number(item.volume) / 100 : Number(item.volume)) : 1, aspectRatio: item.aspectRatio || 'contain'
-    });
+    };
+    if (window.electronAPI) await window.electronAPI.projectMedia(mediaPayload);
+    else if (State.isProjectionOpen) _webPostRenderState('media', mediaPayload);
   }
   const icons = { video:'🎬', audio:'🎵', image:'🖼' };
   toast(`${icons[item.type] || '🖼'} ${item.name}`);
@@ -5769,12 +5801,20 @@ async function presentPresSlide(idx, { silent = false } = {}) {
   State.liveContentType = 'presentation';
   const pres  = State.presentations.find(p => String(p.id) === String(State.currentPresId));
   const slide = (State.currentPresSlides || [])[idx];
-  if (!slide || !window.electronAPI) return;
+  if (!slide) return;
 
-  if (pres?.type === 'imported') {
-    await window.electronAPI.projectPresentationSlide({ imagePath: slide.imagePath });
-  } else {
-    await window.electronAPI.projectCreatedSlide({ slide: slide.slide || {} });
+  if (window.electronAPI) {
+    if (pres?.type === 'imported') {
+      await window.electronAPI.projectPresentationSlide({ imagePath: slide.imagePath });
+    } else {
+      await window.electronAPI.projectCreatedSlide({ slide: slide.slide || {} });
+    }
+  } else if (State.isProjectionOpen) {
+    if (pres?.type === 'imported') {
+      _webPostRenderState('presentation-slide', { imagePath: slide.imagePath });
+    } else {
+      _webPostRenderState('created-slide', { slide: slide.slide || {} });
+    }
   }
   if (!silent) toast(`📑 Slide ${idx + 1} of ${(State.currentPresSlides || []).length}`);
 }
@@ -6852,7 +6892,10 @@ async function openProjection() {
     else if (window.electronAPI?.clearProjection) await window.electronAPI.clearProjection();
     toast('⛶ Projection window opened');
   } else {
-    openFullscreenPreview();
+    window.open('/projection.html', 'anchorcast-projection', 'width=1280,height=720,menubar=no,toolbar=no,location=no,status=no');
+    State.isProjectionOpen = true;
+    toast('⛶ Projection window opened');
+    setTimeout(() => _syncCurrentProjection(), 500);
   }
 }
 
