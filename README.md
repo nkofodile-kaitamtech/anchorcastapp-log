@@ -1,46 +1,103 @@
 # ✝ AnchorCast v1.1.0
 
-**AI-powered live sermon transcript & Bible verse display for churches.**
+**AI-powered worship presentation, live sermon transcription, and Bible verse display for churches.**
 
-AnchorCast listens to your preacher in real time, automatically detects Bible verses being referenced, and displays them beautifully on a projection screen for the congregation.
+AnchorCast listens to your preacher in real time, automatically detects Bible verses being referenced, and displays them beautifully on a projection screen for the congregation. It also manages songs, media, presentations, and service planning — everything a church tech operator needs in one app.
+
+Runs as an **Electron desktop app** (Windows, macOS) or as a **web server** accessible from any browser.
 
 ---
 
 ## ✨ Features
 
-- **🎙 Live Transcription** — Real-time speech-to-text from microphone or audio interface
-- **🤖 AI Verse Detection** — Claude AI identifies Bible references as the preacher speaks
-- **📖 Full Bible Database** — KJV, NKJV, NIV, NLT, ESV, NASB, ASV + any custom translation
-- **📺 Live Projection** — Push verses to a second screen/projector instantly
+### Core
+- **🎙 Live Transcription** — Real-time speech-to-text from microphone or audio interface (local Whisper AI or cloud API)
+- **🤖 AI Verse Detection** — Automatically identifies Bible references as the preacher speaks (Claude AI online, rule-based offline)
+- **📖 Full Bible Database** — KJV bundled; supports NKJV, NIV, NLT, ESV, NASB, ASV, and any custom translation
+- **📺 Live Projection** — Push verses, songs, media, and presentations to a second screen or projector
 - **📡 External Output** — NDI output for OBS/vMix/Wirecast + MJPEG stream fallback
-- **🎨 Theme Designer** — Custom backgrounds, fonts, colors, image backgrounds, capitalisation
-- **📱 Phone Remote** — Control from any phone/tablet on the same WiFi
-- **📋 Queue** — Stage multiple verses in advance
-- **📝 Sermon History** — Auto-saves all sessions
-- **🔍 Context Search** — Find verses by topic using AI
-- **↔ Resizable Panels** — Drag to resize any panel
+- **📱 Phone Remote** — Control the entire service from any phone or tablet on the same WiFi
+
+### Worship Tools
+- **🎵 Song Manager** — Full song library with lyrics editor, slide formatting, and Genius lyrics search
+- **🎨 Theme Designer** — Custom backgrounds, fonts, colors, image/video backgrounds, per-category themes (Scripture, Songs, Presentations)
+- **🖼 Presentation Editor** — Canvas-based slide designer (1920x1080) with text, images, shapes, and backgrounds
+- **📋 Service Queue** — Drag-and-drop service planner to stage verses, songs, and media in advance
+
+### Intelligence
+- **🧠 Adaptive Memory** — Learns speaker vocabulary, accents, and correction patterns to improve transcription over time
+- **🔍 Verse Detection Review** — Approve, reject, or correct detected scriptures; teach trigger phrases for future detection
+- **📊 Sermon Intelligence** — AI-driven title suggestions, keywords, recurring verses, sermon structure analysis
+- **💡 Live Smart Suggestions** — Real-time scripture and song suggestions based on current transcript context
+- **📈 Analytics Dashboard** — Historical stats across services: most-used books, quoted verses, speaker patterns, keyword trends
+
+### Service Management
+- **🎛 Operator Command Center** — Compact real-time control panel during service (live status, next queue item, quick actions)
+- **📝 Post-Service Report** — Auto-generated summary with transcript lines, detection counts, and verse lists
+- **⏱ Service Replay Timeline** — Replayable timeline of transcript, detection, and presentation events with scrubber and autoplay
+- **📚 Service Archive** — Save, search, and browse past services by title, speaker, verses, or transcript content
+- **🗓 Auto Service Builder** — Suggests songs, scriptures, and service moments based on archived history
+- **🎬 Clip Generator** — Build clip packages from sermon highlights for downstream media and social workflows
+
+### General
+- **🔒 Offline-First** — Works entirely offline with local AI models and local Bible data
+- **↔ Resizable Panels** — Drag to resize any panel in the three-column layout
+- **💾 Auto Song Backup** — Automatic Sunday backups of the song library (full app backup is manual)
+- **🔑 PIN-Based Remote Auth** — Role-based access control in Electron mode (admin, scripture, songs, media, monitor)
 
 ---
 
 ## 🚀 Quick Start
 
-```bash
-# Windows
-double-click start.bat
+### Desktop (Electron)
 
-# Mac / Linux
+```bash
 npm install
 npm start
 ```
 
+Or on Windows, double-click `start.bat`.
+
+### Web Server
+
+```bash
+npm install
+npm run web
+```
+
+Opens on `http://localhost:5000`. Access from any browser on your network.
+
+---
+
 ## 📖 Bible Setup
 
-Go to **⚙ Settings → 📖 Bible Versions** and upload a Bible JSON file.  
-Or run `data/download-bible.bat` (Windows) / `./data/download-bible.sh` (Mac/Linux).
+Go to **Settings → Bible Versions** and upload a Bible JSON file.
+Or run the download script:
+
+```bash
+# Windows
+data\download-bible.bat
+
+# Mac / Linux
+./data/download-bible.sh
+```
+
+KJV is bundled by default. Additional versions (NKJV, NIV, ESV, NLT, NASB, ASV) can be downloaded or imported as JSON.
+
+---
+
+## 🎵 Song Manager
+
+- Create, edit, import, and export songs with title, artist, and key metadata
+- Lyrics editor with auto-slide formatting (2 lines = 1 slide) and rich text support
+- **Genius Lyrics Search** — search and import songs directly from Genius (requires `GENIUS_API_KEY`)
+- Import/export songs as JSON
+
+---
 
 ## 📡 NDI Output
 
-AnchorCast appears as an NDI source in OBS, vMix, Wirecast and any NDI-capable software on the same network.
+AnchorCast appears as an NDI source in OBS, vMix, Wirecast, and any NDI-capable software on the same network.
 
 ### Windows
 
@@ -54,7 +111,7 @@ npm install --ignore-scripts
 node-gyp rebuild --target=31.0.0 --arch=x64 --dist-url=https://electronjs.org/headers
 ```
 
-Or simply run `build-ndi.bat` — it auto-detects your Electron version.
+Or run `build-ndi.bat` — it auto-detects your Electron version.
 
 ### macOS
 
@@ -79,6 +136,36 @@ Without the NDI addon, AnchorCast streams via MJPEG:
 - **OBS**: Add Source → Browser Source → `http://localhost:49876/stream`
 - **vMix**: Add Input → Web Browser → `http://[PC-IP]:49876/stream`
 
+---
+
+## 🧠 Adaptive Intelligence
+
+AnchorCast learns from each service to improve transcription and verse detection over time.
+
+- **Speaker Profiles** — Per-speaker vocabulary and accent correction
+- **Custom Vocabulary** — Domain-specific terms (church names, recurring phrases)
+- **Correction Rules** — Direct text replacement rules learned from operator corrections
+- **Learning Suggestions** — Review and approve AI-generated correction candidates
+- **Import/Export** — Share adaptive data between AnchorCast installations
+
+Manage from **Settings → Audio & AI → Adaptive Intelligence Suite → Open Adaptive Management Window**.
+
+Data stored in `Data/adaptive/` and `Data/detection_review/` as portable JSON.
+
+---
+
+## 📱 Remote Control
+
+Access at `http://[your-ip]:5000/remote` from any phone or tablet on the same network.
+
+- Live projection screen preview
+- Mode tabs for Scripture, Songs, and Media
+- Search and quick-verse lookup
+- Prev/Next/Clear/Go Live controls
+- PIN-based authentication with role-based access
+
+---
+
 ## ⌨ Keyboard Shortcuts
 
 | Action | Shortcut |
@@ -91,245 +178,90 @@ Without the NDI addon, AnchorCast streams via MJPEG:
 | Open Settings | `Ctrl+,` |
 | Help | `F1` |
 
+---
+
 ## 🔨 Build Distributable
 
 ```bash
 npm run build:win    # → dist/AnchorCast Setup 1.1.0.exe
 npm run build:mac    # → dist/AnchorCast-1.1.0.dmg
+npm run build:linux  # → dist/AnchorCast-1.1.0.AppImage
 ```
 
 ---
 
-*Built with ❤ for churches everywhere.*
-
-
-## Offline-first tuning
-
-AnchorCast now includes stronger offline behavior for local users:
-- better local Whisper chunking with overlap + silence gating
-- transcript stitching to reduce repeated phrases
-- stronger offline verse detection with direct, verbal, and keyword matching
-- more Bible-book normalization for transcript text
-
-Recommended local models:
-- `base.en` for the best CPU balance
-- `tiny.en` for older low-power PCs
-- `small.en` for stronger accuracy on faster machines
-
-
-## Adaptive transcript memory
-
-This build adopts the richer adaptive transcript-memory workflow:
-
-- speaker profiles
-- custom vocabulary
-- direct correction rules
-- session/chunk persistence
-- correction event logging
-- review-and-approve learning suggestions
-
-Runtime storage lives under `Data/adaptive/` as JSON for portability in packaged builds.
-Reference SQL schema is included in `adaptive_schema.sql` for future SQLite migration.
-
-
-## Verse Detection Review panel
-
-This build adds a review workflow for detected scriptures:
-- approve detection
-- reject detection
-- replace with correct verse
-- teach source phrase for future offline detection
-
-Learned trigger phrases are stored locally under `Data/detection_review/`.
-
-
-## Adaptive Intelligence Suite
-
-This stage adds:
-- adaptive import / export
-- backup inclusion through the normal full-data backup path
-- learning dashboard
-- detection confidence controls
-- upgraded speaker profiles
-- adaptive testing mode
-- inline transcript suggestions
-
-Adaptive data:
-- `Data/adaptive/adaptive_memory.json`
-- `Data/adaptive/exports/*.json`
-- `Data/detection_review/learned_phrases.json`
-- `Data/detection_review/review_events.json`
-
-
-## Adaptive Management window
-
-A dedicated Adaptive Management window is available to manage:
-- speaker profiles
-- correction rules
-- vocabulary
-- learning suggestions
-- adaptive import / export tools
-
-Open it from Settings → Audio & AI → Adaptive Intelligence Suite → Open Adaptive Management Window.
-
-
-## Operator Command Center
-
-Adds a real-time control panel during service:
-- live item status
-- next queue item
-- transcript state
-- detection activity
-- remote connection status
-
-Includes quick actions:
-- Go Live
-- Stop
-- Clear detections
-
-
-## Post-Service Report
-
-Automatically generated after transcript stops:
-- total transcript lines
-- corrected lines
-- detections summary
-- approved/rejected detections
-- list of detected verses
-
-Triggered automatically or can be opened manually.
-
-
-## Service Replay Timeline
-
-Adds a replayable service timeline:
-- transcript-line events
-- verse detection events
-- present-verse events
-
-Includes:
-- timeline scrubber
-- next/previous stepping
-- autoplay replay
-- event list
-- transcript/live content snapshot per event
-
-
-## Service Archive + Search Center
-
-Adds an archive and search layer for services:
-- save current service as an archive record
-- search archived services by title, speaker, phrases, verses, and transcript content
-- preview archived transcript and detected verses
-- load archived replay timelines into the Service Replay Timeline
-
-Archive files:
-- `Data/service_archive/index.json`
-- `Data/service_archive/<service_id>.json`
-
-
-## Auto Service Builder
-
-Adds an automatic service planning layer based on archived services:
-- opening song suggestions
-- scripture suggestions
-- likely service moment suggestions
-- one-click auto service schedule builder
-
-Uses:
-- service archive history
-- speaker hint weighting
-- replay timeline summaries
-- detected scripture frequency
-
-
-## Live Smart Suggestions
-
-Adds a real-time smart suggestion engine during service:
-- scripture suggestions based on current transcript context
-- song suggestions based on service history
-- likely service moment suggestions based on archived patterns
-
-Features:
-- uses archive history plus current transcript seed
-- can weight suggestions by speaker and current Bible book
-- one-click scripture apply from the suggestion panel
-
-
-## Sermon Intelligence Engine
-
-Adds a sermon analysis layer for the current service:
-- title suggestions
-- top keywords
-- recurring verses
-- key sermon points
-- sermon structure:
-  - intro
-  - body
-  - closing
-- archive theme links
-
-Uses:
-- current transcript lines
-- current detected verses
-- archived service verse overlap
-
-
-## Analytics Dashboard
-
-Adds a historical analytics layer across archived services:
-- most used Bible books
-- most quoted verses
-- most used songs
-- speaker patterns
-- keyword frequency
-- recent service length trends
-
-Uses:
-- archived service transcripts
-- archived detections
-- replay timeline summaries
-
-
-## Clip Generator
-
-Adds a clip-package workflow for sermon highlights:
-- builds clip candidates from:
-  - detected verses
-  - transcript snippets
-  - replay events
-- previews selected clip content
-- saves clip packages as JSON for downstream media/social workflows
-
-Storage:
-- `Data/clip_exports/<clip_title>.json`
-
-
-## Patch 57 — Reviewed stabilization for changelogs 44 to 56
-
-This package consolidates the reviewed and stabilized fixes across patches 44 to 56, including:
-- Adaptive Management Window support
-- Detection review IPC restoration
-- Runtime startup fix
-- Operator Command Center accuracy and control fixes
-
-
-## Patch 58 — Default canvas startup fix
-
-Restores the required default first-launch canvas:
-- Bible tab active
-- Program Preview visible
-- Genesis 1 loaded by default
-- empty schedule on normal launch
-- projection/live off by default
-
-Also restores the normal **Clear** labels on the Bible and Songs search bars.
-
-
-## Patch 59 — Live Transcript footer layout
-
-Reworks the Live Transcript bottom controls so they stay visible on the default startup canvas:
-- Start Transcript button on its own row
-- utility buttons arranged in two rows of five
-- Export button on a separate row
-- tighter button spacing for smaller widths
+## 🗂 Project Structure
+
+```
+src/
+├── main.js              # Electron main process
+├── preload.js           # Electron preload (IPC bridge)
+└── renderer/
+    ├── index.html       # Main operator dashboard
+    ├── projection.html  # Projection output window
+    ├── song-manager.html
+    ├── bible-manager.html
+    ├── presentation-editor.html
+    ├── theme-designer.html
+    └── js/
+        ├── app.js           # Main app logic
+        ├── ai-detection.js  # Bible verse detection engine
+        ├── bible.js         # Bible database + n-gram indexes
+        └── electron-shim.js # Web-mode compatibility layer
+
+server.js                # Express web server (web mode)
+data/kjv.json            # Bundled KJV Bible
+ndi-addon/               # Native NDI SDK integration
+assets/                  # App icons, splash screen
+```
+
+---
+
+## 💻 Desktop vs Web Mode
+
+AnchorCast runs in two modes. Most features work in both, but some are desktop-only:
+
+| Feature | Desktop (Electron) | Web Server |
+|---|---|---|
+| Bible display + projection | Yes | Yes |
+| Song management + Genius search | Yes | Yes |
+| Theme designer | Yes | Yes |
+| Presentation editor | Yes | Yes |
+| Service queue | Yes | Yes |
+| Remote control | Yes (PIN auth + roles) | Yes (open access) |
+| NDI output | Yes | No |
+| Local Whisper transcription | Yes | No |
+| PPTX import | Yes | No |
+| Multiple display management | Yes | No |
+| Adaptive memory management | Yes | Limited |
+| Full app backup/restore | Yes | No |
+
+Web mode uses `server.js` with REST API endpoints that mirror the Electron IPC interface. The compatibility layer (`electron-shim.js`) maps `window.electronAPI` calls to fetch requests automatically.
+
+---
+
+## 📋 Requirements
+
+- **Node.js** 18+
+- **Electron** 31+ (desktop mode)
+- **Python 3.10+** (optional, for local Whisper transcription and PPTX import)
+- **NDI 6 SDK** (optional, for NDI output)
+
+### Environment Variables
+
+| Variable | Required | Description |
+|---|---|---|
+| `GENIUS_API_KEY` | Optional | Genius API key for song lyrics search ([genius.com/api-clients](https://genius.com/api-clients)) |
+| `SKIP_NDI_BUILD` | Optional | Set to `1` to skip NDI addon compilation during build |
+
+AI verse detection uses Claude API keys configured in the app's Settings UI, not via environment variables.
+
+---
+
+## 📄 License
+
+MIT
+
+---
+
+*Built with love for churches everywhere.*
