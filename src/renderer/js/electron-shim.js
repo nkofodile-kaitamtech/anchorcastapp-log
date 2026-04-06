@@ -92,6 +92,47 @@
   const noop = () => Promise.resolve(null);
   const noopFalse = () => Promise.resolve(false);
 
+  let _projectionWindow = null;
+
+  let _projClosePoller = null;
+
+  function _startClosePolling() {
+    if (_projClosePoller) return;
+    _projClosePoller = setInterval(() => {
+      if (!_projectionWindow || _projectionWindow.closed) {
+        clearInterval(_projClosePoller);
+        _projClosePoller = null;
+        _projectionWindow = null;
+        const cbs = _listeners['projection-closed'] || [];
+        cbs.forEach(cb => { try { cb({}); } catch(_){} });
+      }
+    }, 500);
+  }
+
+  function _openProjectionWindow() {
+    if (_projectionWindow && !_projectionWindow.closed) {
+      _projectionWindow.focus();
+      return Promise.resolve();
+    }
+    _projectionWindow = window.open(
+      '/projection.html',
+      'anchorcast-projection',
+      'width=1280,height=720,menubar=no,toolbar=no,location=no,status=no,resizable=yes'
+    );
+    if (!_projectionWindow) {
+      console.warn('[AnchorCast] Projection popup blocked — allow popups for this site');
+      return Promise.resolve();
+    }
+    _startClosePolling();
+    setTimeout(() => {
+      if (_projectionWindow && !_projectionWindow.closed) {
+        const cbs = _listeners['projection-opened'] || [];
+        cbs.forEach(cb => { try { cb({}); } catch(_){} });
+      }
+    }, 400);
+    return Promise.resolve();
+  }
+
   window.electronAPI = {
     platform: navigator.platform || 'web',
     isElectron: false,
@@ -158,8 +199,16 @@
     importTranslation: ({ abbrev, data }) => api('POST', '/api/bible/save', { translation: abbrev, data }),
     deleteTranslation: (trans) => api('DELETE', `/api/bible/${trans}`),
 
-    openProjection: noop,
-    closeProjection: noop,
+    openProjection: _openProjectionWindow,
+    closeProjection: () => {
+      if (_projectionWindow && !_projectionWindow.closed) {
+        _projectionWindow.close();
+        _projectionWindow = null;
+      }
+      const cbs = _listeners['projection-closed'] || [];
+      cbs.forEach(cb => { try { cb({}); } catch(_){} });
+      return Promise.resolve();
+    },
     projectVerse: (d) => api('POST', '/api/render-state', { module: 'verse', payload: d, updatedAt: Date.now() }),
     projectSong: (d) => api('POST', '/api/render-state', { module: 'song', payload: d, updatedAt: Date.now() }),
     projectMedia: (d) => api('POST', '/api/render-state', { module: 'media', payload: d, updatedAt: Date.now() }),

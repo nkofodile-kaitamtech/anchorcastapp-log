@@ -586,7 +586,7 @@ function wmAction(id) {
       break;
     case 'open-projection': openProjection(); break;
     case 'close-projection':
-      if (typeof projWin !== 'undefined' && projWin) projWin.close();
+      if (window.electronAPI?.closeProjection) window.electronAPI.closeProjection();
       break;
     case 'go-live':         toggleGoLive(); break;
     case 'next-item':       if (typeof nextActiveItem === 'function') nextActiveItem(); break;
@@ -6884,13 +6884,8 @@ async function openProjection() {
     const displays = await window.electronAPI.getDisplays();
     const secondDisplay = displays.find(d => !d.isPrimary);
     await window.electronAPI.openProjection(secondDisplay?.id || displays[0].id);
-    if (State.isLive && State.liveVerse) syncProjection();
-    else if (State.isLive && State.liveContentType === 'song' && State.currentSongId != null) {
-      const song = (State.songs || []).find(s => String(s.id) === String(State.currentSongId));
-      if (song) await sendSongToProjection(song, State.currentSongSlideIdx ?? 0);
-    }
-    else if (window.electronAPI?.clearProjection) await window.electronAPI.clearProjection();
     toast('⛶ Projection window opened');
+    setTimeout(() => _syncCurrentProjection(), 500);
   } else {
     window.open('/projection.html', 'anchorcast-projection', 'width=1280,height=720,menubar=no,toolbar=no,location=no,status=no');
     State.isProjectionOpen = true;
