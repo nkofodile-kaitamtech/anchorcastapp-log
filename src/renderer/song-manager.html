@@ -1076,6 +1076,17 @@ function closeGeniusPreview() {
   document.querySelectorAll('.gs-hit').forEach(el => el.classList.remove('selected'));
 }
 
+async function _geniusSearchApi(q) {
+  if (window.electronAPI?.geniusSearch) return await window.electronAPI.geniusSearch(q);
+  const resp = await fetch(`/api/genius/search?q=${encodeURIComponent(q)}`);
+  return await resp.json();
+}
+async function _geniusLyricsApi(artist, title) {
+  if (window.electronAPI?.geniusLyrics) return await window.electronAPI.geniusLyrics({ artist, title });
+  const resp = await fetch(`/api/genius/lyrics?artist=${encodeURIComponent(artist)}&title=${encodeURIComponent(title)}`);
+  return await resp.json();
+}
+
 async function doGeniusSearch() {
   const q = document.getElementById('geniusQuery').value.trim();
   if (!q) return;
@@ -1083,8 +1094,7 @@ async function doGeniusSearch() {
   results.innerHTML = '<div class="gs-status"><span class="gs-spinner"></span>&nbsp; Searching…</div>';
   closeGeniusPreview();
   try {
-    const resp = await fetch(`/api/genius/search?q=${encodeURIComponent(q)}`);
-    const data = await resp.json();
+    const data = await _geniusSearchApi(q);
     if (data.error) { results.innerHTML = `<div class="gs-status" style="color:var(--live)">${escHtml(data.error)}</div>`; return; }
     _geniusHits = data.hits || [];
     if (!_geniusHits.length) { results.innerHTML = '<div class="gs-status">No results found. Try different keywords.</div>'; return; }
@@ -1118,9 +1128,7 @@ async function previewGeniusHit(idx) {
   titleEl.textContent = `${hit.title} — ${hit.artist}`;
   lyricsEl.innerHTML = '<span class="gs-spinner"></span> Loading lyrics…';
   try {
-    const resp = await fetch(`/api/genius/lyrics?artist=${encodeURIComponent(hit.artist)}&title=${encodeURIComponent(hit.title)}`);
-    if (token !== _geniusPreviewToken) return;
-    const data = await resp.json();
+    const data = await _geniusLyricsApi(hit.artist, hit.title);
     if (token !== _geniusPreviewToken) return;
     if (data.error) { lyricsEl.textContent = `Could not load lyrics: ${data.error}`; return; }
     _geniusPreviewLyrics = data.lyrics || '';

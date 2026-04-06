@@ -73,6 +73,8 @@ contextBridge.exposeInMainWorld('electronAPI',{
   openSongManager: (opts)   => ipcRenderer.invoke('open-song-manager', opts || {}),
   importSongsFile:  (opts)   => ipcRenderer.invoke('import-songs-file', opts || {}),
   exportSongs:      (opts)   => ipcRenderer.invoke('export-songs', opts || {}),
+  geniusSearch:     (q)      => ipcRenderer.invoke('genius-search', q),
+  geniusLyrics:     (opts)   => ipcRenderer.invoke('genius-lyrics', opts),
   getSongLibraryInfo:()      => ipcRenderer.invoke('get-song-library-info'),
   backupSongLibrary:(opts)   => ipcRenderer.invoke('backup-song-library', opts || {}),
   importEasyworshipDataFolder: () => ipcRenderer.invoke('import-easyworship-data-folder'),

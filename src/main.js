@@ -5505,6 +5505,58 @@ ipcMain.handle('export-songs', async (_, { mode = 'easyworship-txt' } = {}) => {
 });
 
 
+// ── Genius Lyrics Search ──────────────────────────────────────────────────────
+const GENIUS_API_KEY = process.env.GENIUS_API_KEY || '';
+
+ipcMain.handle('genius-search', async (_, q) => {
+  if (!q) return { hits: [] };
+  if (!GENIUS_API_KEY) return { error: 'Genius API key not configured' };
+  try {
+    const url = `https://api.genius.com/search?q=${encodeURIComponent(q)}&per_page=10`;
+    const controller = new AbortController();
+    const timeout = setTimeout(() => controller.abort(), 10000);
+    const resp = await fetch(url, { headers: { 'Authorization': `Bearer ${GENIUS_API_KEY}` }, signal: controller.signal });
+    clearTimeout(timeout);
+    if (!resp.ok) return { error: resp.status === 429 ? 'Rate limited — try again shortly' : 'Search service unavailable' };
+    const data = await resp.json();
+    return { hits: (data.response?.hits || []).map(h => ({
+      id: h.result?.id,
+      title: h.result?.title || '',
+      artist: h.result?.primary_artist?.name || '',
+      thumbnail: h.result?.song_art_image_thumbnail_url || '',
+      url: h.result?.url || '',
+      path: h.result?.path || '',
+    })) };
+  } catch (e) { return { error: 'Search request failed' }; }
+});
+
+ipcMain.handle('genius-lyrics', async (_, { artist, title }) => {
+  if (!artist || !title) return { error: 'Missing artist or title' };
+  try {
+    const url = `https://api.lyrics.ovh/v1/${encodeURIComponent(artist)}/${encodeURIComponent(title)}`;
+    const controller = new AbortController();
+    const timeout = setTimeout(() => controller.abort(), 15000);
+    const resp = await fetch(url, { signal: controller.signal });
+    clearTimeout(timeout);
+    if (resp.status === 404) return { error: 'Lyrics not found for this song' };
+    if (resp.status === 429) return { error: 'Rate limited — try again shortly' };
+    if (!resp.ok) return { error: 'Lyrics service unavailable' };
+    const data = await resp.json();
+    let lyrics = (data.lyrics || '').trim();
+    if (!lyrics) return { error: 'No lyrics available' };
+    const lines = lyrics.split('\n').map(l => l.trim());
+    const cleaned = [];
+    let prevBlank = false;
+    for (const line of lines) {
+      if (!line) { if (!prevBlank && cleaned.length) { cleaned.push(''); prevBlank = true; } }
+      else { cleaned.push(line); prevBlank = false; }
+    }
+    while (cleaned.length && !cleaned[cleaned.length - 1]) cleaned.pop();
+    while (cleaned.length && !cleaned[0]) cleaned.shift();
+    return { lyrics: cleaned.join('\n') };
+  } catch (e) { return { error: 'Lyrics request failed' }; }
+});
+
 // ── Media ─────────────────────────────────────────────────────────────────────
 ipcMain.handle('get-media', () => {
   try{
