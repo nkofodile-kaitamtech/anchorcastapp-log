@@ -7087,7 +7087,6 @@ async function maybeShowGetStarted() {
       </button>
     </div>`;
   document.body.appendChild(overlay);
-  overlay.addEventListener('click', (e) => { if (e.target === overlay) closeGetStarted(overlay); });
   document.getElementById('getStartedCloseBtn').addEventListener('click', () => closeGetStarted(overlay));
   document.getElementById('getStartedOpenDocs').addEventListener('click', () => {
     if (window.electronAPI?.openHelpWindow) {
