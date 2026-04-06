@@ -136,9 +136,27 @@ mark.help-mark{background:rgba(201,168,76,.18);color:var(--gold-b);padding:0 2px
       <div class="nav-item" data-section="ai-detection"><span class="nav-icon">🤖</span> AI Verse Detection</div>
       <div class="nav-item" data-section="bible-search"><span class="nav-icon">🔍</span> Bible Search</div>
       <div class="nav-item" data-section="display"><span class="nav-icon">📺</span> Display & Projection</div>
-      <div class="nav-item" data-section="queue"><span class="nav-icon">📋</span> Queue</div>
+      <div class="nav-item" data-section="queue"><span class="nav-icon">📋</span> Queue & Schedule</div>
+      <div class="nav-item" data-section="songs"><span class="nav-icon">🎵</span> Song Manager</div>
+      <div class="nav-item" data-section="presentations"><span class="nav-icon">🖼</span> Presentation Editor</div>
       <div class="nav-item" data-section="themes"><span class="nav-icon">🎨</span> Themes</div>
       <div class="nav-item" data-section="remote"><span class="nav-icon">📱</span> Remote Control</div>
+      <div class="nav-item" data-section="ndi"><span class="nav-icon">📡</span> NDI & External Output</div>
+
+      <div class="nav-section">Intelligence</div>
+      <div class="nav-item" data-section="adaptive"><span class="nav-icon">🧠</span> Adaptive Memory</div>
+      <div class="nav-item" data-section="detection-review"><span class="nav-icon">✅</span> Detection Review</div>
+      <div class="nav-item" data-section="sermon-intel"><span class="nav-icon">📊</span> Sermon Intelligence</div>
+      <div class="nav-item" data-section="smart-suggestions"><span class="nav-icon">💡</span> Smart Suggestions</div>
+
+      <div class="nav-section">Service Tools</div>
+      <div class="nav-item" data-section="command-center"><span class="nav-icon">🎛</span> Command Center</div>
+      <div class="nav-item" data-section="post-service"><span class="nav-icon">📝</span> Post-Service Report</div>
+      <div class="nav-item" data-section="replay"><span class="nav-icon">⏱</span> Service Replay</div>
+      <div class="nav-item" data-section="archive"><span class="nav-icon">📚</span> Service Archive</div>
+      <div class="nav-item" data-section="auto-builder"><span class="nav-icon">🗓</span> Auto Service Builder</div>
+      <div class="nav-item" data-section="analytics"><span class="nav-icon">📈</span> Analytics Dashboard</div>
+      <div class="nav-item" data-section="clips"><span class="nav-icon">🎬</span> Clip Generator</div>
 
       <div class="nav-section">Reference</div>
       <div class="nav-item" data-section="shortcuts"><span class="nav-icon">⌨</span> Keyboard Shortcuts</div>
@@ -160,6 +178,9 @@ mark.help-mark{background:rgba(201,168,76,.18);color:var(--gold-b);padding:0 2px
       <button class="help-chip" data-filter="songs" type="button">Songs</button>
       <button class="help-chip" data-filter="themes" type="button">Themes</button>
       <button class="help-chip" data-filter="remote" type="button">Remote</button>
+      <button class="help-chip" data-filter="output" type="button">Output</button>
+      <button class="help-chip" data-filter="intelligence" type="button">Intelligence</button>
+      <button class="help-chip" data-filter="service" type="button">Service Tools</button>
       <button class="help-chip" data-filter="troubleshoot" type="button">Troubleshooting</button>
     </div>
     <div class="quick-actions">
@@ -178,46 +199,81 @@ mark.help-mark{background:rgba(201,168,76,.18);color:var(--gold-b);padding:0 2px
     </div>
     <div class="help-empty" id="helpEmpty">No help sections matched your search. Try a simpler word like <strong>bible</strong>, <strong>songs</strong>, <strong>theme</strong>, or <strong>backup</strong>.</div>
 
+    <!-- ═══════════════════════════════════════════════════════════════════ -->
     <!-- OVERVIEW -->
-    <div class="section active" id="sec-overview" data-topics="setup bible songs themes display remote">
+    <!-- ═══════════════════════════════════════════════════════════════════ -->
+    <div class="section active" id="sec-overview" data-topics="setup bible songs themes display remote output intelligence service">
       <h1>AnchorCast <span class="version-badge">v1.1.0</span></h1>
-      <div class="jump-links"><a href="#" onclick="showSection('quickstart');return false">Quick Start</a><a href="#" onclick="showSection('bible-search');return false">Bible Search</a><a href="#" onclick="showSection('themes');return false">Themes</a><a href="#" onclick="showSection('troubleshoot');return false">Troubleshooting</a></div><p class="lead">AI-powered live sermon display software for churches. AnchorCast listens to your preacher in real time, automatically detects Bible verses being referenced, and displays them on a projection screen for the congregation.</p>
+      <div class="jump-links"><a href="#" onclick="showSection('quickstart');return false">Quick Start</a><a href="#" onclick="showSection('songs');return false">Songs</a><a href="#" onclick="showSection('ndi');return false">NDI Output</a><a href="#" onclick="showSection('adaptive');return false">Adaptive AI</a><a href="#" onclick="showSection('archive');return false">Service Archive</a><a href="#" onclick="showSection('troubleshoot');return false">Troubleshooting</a></div>
+      <p class="lead">AI-powered worship presentation, live sermon transcription, and Bible verse display for churches. AnchorCast listens to your preacher in real time, automatically detects Bible verses being referenced, and displays them on a projection screen for the congregation.</p>
 
       <div class="card-grid">
         <div class="card">
           <div class="card-icon">🎙</div>
           <div class="card-title">Live Transcription</div>
-          <div class="card-desc">Real-time speech-to-text from your microphone or audio interface. Works online and offline.</div>
+          <div class="card-desc">Real-time speech-to-text from your microphone or audio interface. Works online (cloud) and offline (local Whisper).</div>
         </div>
         <div class="card">
           <div class="card-icon">🤖</div>
           <div class="card-title">AI Verse Detection</div>
-          <div class="card-desc">Claude AI identifies Bible references as the preacher speaks — even paraphrased ones.</div>
+          <div class="card-desc">Claude AI identifies Bible references as the preacher speaks — including paraphrases, partial quotes, and indirect references. Falls back to keyword matching offline.</div>
         </div>
         <div class="card">
           <div class="card-icon">📺</div>
           <div class="card-title">Live Projection</div>
-          <div class="card-desc">Push verses to a second screen or projector instantly. Supports multiple displays.</div>
+          <div class="card-desc">Push verses, songs, media, and presentations to a second screen or projector instantly.</div>
+        </div>
+        <div class="card">
+          <div class="card-icon">🎵</div>
+          <div class="card-title">Song Manager</div>
+          <div class="card-desc">Full song library with lyrics editor, auto-slide formatting, Genius lyrics search, and import/export.</div>
+        </div>
+        <div class="card">
+          <div class="card-icon">📡</div>
+          <div class="card-title">NDI & External Output</div>
+          <div class="card-desc">Broadcast to OBS, vMix, or Wirecast via NDI. MJPEG stream fallback when NDI is not available.</div>
         </div>
         <div class="card">
           <div class="card-icon">📱</div>
           <div class="card-title">Phone Remote</div>
-          <div class="card-desc">Control the display from any phone or tablet on the same WiFi network.</div>
+          <div class="card-desc">Control the entire service from any phone or tablet on the same WiFi network — no app needed.</div>
         </div>
         <div class="card">
           <div class="card-icon">🎨</div>
           <div class="card-title">Theme Designer</div>
-          <div class="card-desc">Create custom visual themes for how verses appear on the projection screen.</div>
+          <div class="card-desc">Custom visual themes with backgrounds, fonts, colours, and image/video backgrounds. Separate themes for Scripture, Songs, and Presentations.</div>
+        </div>
+        <div class="card">
+          <div class="card-icon">🧠</div>
+          <div class="card-title">Adaptive Intelligence</div>
+          <div class="card-desc">Learns speaker vocabulary, accents, and correction patterns over time. Improves transcription and detection with every service.</div>
         </div>
         <div class="card">
           <div class="card-icon">📖</div>
           <div class="card-title">Full Bible Database</div>
-          <div class="card-desc">Supports KJV, NKJV, NIV, NLT, ESV, NASB, ASV and any custom translation you upload.</div>
+          <div class="card-desc">KJV bundled. Supports NKJV, NIV, NLT, ESV, NASB, ASV, and any custom translation you upload.</div>
+        </div>
+        <div class="card">
+          <div class="card-icon">🖼</div>
+          <div class="card-title">Presentation Editor</div>
+          <div class="card-desc">Canvas-based slide designer for announcements, worship slides, and custom content with text, images, and shapes.</div>
+        </div>
+        <div class="card">
+          <div class="card-icon">📚</div>
+          <div class="card-title">Service Archive</div>
+          <div class="card-desc">Save, search, and browse past services. Replay timelines, view transcripts, and analyse sermon history.</div>
+        </div>
+        <div class="card">
+          <div class="card-icon">📈</div>
+          <div class="card-title">Analytics Dashboard</div>
+          <div class="card-desc">Historical stats across services: most-used books, quoted verses, speaker patterns, and keyword trends.</div>
         </div>
       </div>
     </div>
 
+    <!-- ═══════════════════════════════════════════════════════════════════ -->
     <!-- QUICK START -->
+    <!-- ═══════════════════════════════════════════════════════════════════ -->
     <div class="section" id="sec-quickstart" data-topics="setup bible display transcript">
       <h1>Quick Start</h1>
       <p class="lead">Get AnchorCast running in under 5 minutes.</p>
@@ -228,35 +284,35 @@ mark.help-mark{background:rgba(201,168,76,.18);color:var(--gold-b);padding:0 2px
           <div class="step-num">1</div>
           <div class="step-body">
             <div class="step-title">Upload the Bible database</div>
-            <div class="step-desc">Go to <strong>⚙ Settings → 📖 Bible Versions</strong>. Download <code>kjv.json</code> from the link shown, then click <strong>↑ Upload</strong> next to KJV. This loads all 31,102 verses. You can also run <code>data/download-bible.bat</code> (Windows) or <code>./data/download-bible.sh</code> (Mac/Linux).</div>
+            <div class="step-desc">Go to <strong>Settings → Bible Versions</strong>. Download <code>kjv.json</code> from the link shown, then click <strong>Upload</strong> next to KJV. This loads all 31,102 verses. You can also run <code>data/download-bible.bat</code> (Windows) or <code>./data/download-bible.sh</code> (Mac/Linux).</div>
           </div>
         </div>
         <div class="step">
           <div class="step-num">2</div>
           <div class="step-body">
             <div class="step-title">Add your Claude API key (for AI detection)</div>
-            <div class="step-desc">Go to <strong>⚙ Settings → ⚙ General</strong> and paste your Claude API key. Get one free at <strong>console.anthropic.com</strong>. Without a key, AnchorCast uses keyword matching instead of AI.</div>
+            <div class="step-desc">Go to <strong>Settings → General</strong> and paste your Claude API key. Get one free at <strong>console.anthropic.com</strong>. Without a key, AnchorCast uses keyword matching instead of AI.</div>
           </div>
         </div>
         <div class="step">
           <div class="step-num">3</div>
           <div class="step-body">
             <div class="step-title">Open the projection window</div>
-            <div class="step-desc">Click <strong>⛶ Projection</strong> in the top bar, or press <span class="kbd">Ctrl+P</span>. Drag the projection window to your second screen or projector and make it fullscreen.</div>
+            <div class="step-desc">Click <strong>Projection</strong> in the top bar, or press <span class="kbd">Ctrl+P</span>. Drag the projection window to your second screen or projector and make it fullscreen.</div>
           </div>
         </div>
         <div class="step">
           <div class="step-num">4</div>
           <div class="step-body">
             <div class="step-title">Start the transcript</div>
-            <div class="step-desc">Click <strong>▶ Start Transcript</strong> at the bottom of the Live Transcript panel. Allow microphone access when prompted. The app will begin transcribing and detecting verses automatically.</div>
+            <div class="step-desc">Click <strong>Start Transcript</strong> at the bottom of the Live Transcript panel. Allow microphone access when prompted. The app will begin transcribing and detecting verses automatically.</div>
           </div>
         </div>
         <div class="step">
           <div class="step-num">5</div>
           <div class="step-body">
             <div class="step-title">Go Live and present verses</div>
-            <div class="step-desc">Click <strong>🔴 Go Live</strong> in the top-right corner. When a verse appears in AI Detections, click <strong>▶ Present</strong>. It instantly appears on the projection screen.</div>
+            <div class="step-desc">Click <strong>Go Live</strong> in the top-right corner. When a verse appears in AI Detections, click <strong>Present</strong>. It instantly appears on the projection screen.</div>
           </div>
         </div>
       </div>
@@ -267,15 +323,17 @@ mark.help-mark{background:rgba(201,168,76,.18);color:var(--gold-b);padding:0 2px
       </div>
     </div>
 
+    <!-- ═══════════════════════════════════════════════════════════════════ -->
     <!-- BIBLE SETUP -->
+    <!-- ═══════════════════════════════════════════════════════════════════ -->
     <div class="section" id="sec-bible-setup" data-topics="setup bible">
       <h1>Bible Setup</h1>
       <p class="lead">AnchorCast comes with 223 built-in key verses but requires a full Bible JSON file for complete access to all 31,102 verses.</p>
 
       <h2>Installing a Translation</h2>
       <ol>
-        <li>Open <strong>⚙ Settings → 📖 Bible Versions</strong></li>
-        <li>Click <strong>↑ Upload</strong> next to any translation (e.g. KJV)</li>
+        <li>Open <strong>Settings → Bible Versions</strong></li>
+        <li>Click <strong>Upload</strong> next to any translation (e.g. KJV)</li>
         <li>Select the JSON file from your computer</li>
         <li>Restart AnchorCast — the translation loads automatically</li>
       </ol>
@@ -286,7 +344,7 @@ mark.help-mark{background:rgba(201,168,76,.18);color:var(--gold-b);padding:0 2px
         <li><strong>Windows:</strong> Double-click <code>download-bible.bat</code></li>
         <li><strong>Mac/Linux:</strong> Run <code>./download-bible.sh</code> in Terminal</li>
       </ul>
-      <p>Or download manually from <strong>github.com/scrollmapper/bible_databases</strong> → <code>json/t_kjv.json</code></p>
+      <p>Or download manually from <strong>github.com/scrollmapper/bible_databases</strong></p>
 
       <h2>Supported Translations</h2>
       <p>AnchorCast accepts <strong>any translation</strong> — not just the ones listed. To upload a custom translation:</p>
@@ -304,18 +362,28 @@ mark.help-mark{background:rgba(201,168,76,.18);color:var(--gold-b);padding:0 2px
       <p>Where: <strong>b</strong> = book (1–66) · <strong>c</strong> = chapter · <strong>v</strong> = verse · <strong>t</strong> = text</p>
     </div>
 
+    <!-- ═══════════════════════════════════════════════════════════════════ -->
     <!-- LIVE TRANSCRIPT -->
-    <div class="section" id="sec-transcript" data-topics="setup transcript">
+    <!-- ═══════════════════════════════════════════════════════════════════ -->
+    <div class="section" id="sec-transcript" data-topics="setup transcript intelligence">
       <h1>Live Transcript</h1>
       <p class="lead">The Live Transcript panel shows real-time speech-to-text from your microphone. As the preacher speaks, AnchorCast transcribes every word and passes it to the AI for verse detection.</p>
 
       <h2>Starting Transcription</h2>
-      <p>Click <strong>▶ Start Transcript</strong>. If a microphone is not found, AnchorCast enters <strong>Demo Mode</strong> — it plays a pre-recorded sample sermon so you can see how the app works.</p>
+      <p>Click <strong>Start Transcript</strong>. If a microphone is not found, AnchorCast enters <strong>Demo Mode</strong> — it plays a pre-recorded sample sermon so you can see how the app works.</p>
+
+      <h2>Audio Sources</h2>
+      <p>Toggle between three source modes in the transcript panel header:</p>
+      <ul>
+        <li><strong>LIVE</strong> — Browser microphone (Web Speech API)</li>
+        <li><strong>LOCAL</strong> — Local Whisper AI transcription (desktop only, requires Python)</li>
+        <li><strong>CLOUD</strong> — Cloud-based transcription service</li>
+      </ul>
 
       <h2>Audio Setup Tips</h2>
       <ul>
         <li>For best results, connect a <strong>USB audio interface</strong> to the mixing board's aux/monitor output</li>
-        <li>Select your audio device in <strong>⚙ Settings → 🎙 Audio</strong></li>
+        <li>Select your audio device in <strong>Settings → Audio</strong></li>
         <li>The mic level bars in the panel header animate when audio is being received</li>
       </ul>
 
@@ -327,16 +395,18 @@ mark.help-mark{background:rgba(201,168,76,.18);color:var(--gold-b);padding:0 2px
       </ul>
 
       <h2>Saving Transcripts</h2>
-      <p>When you stop transcription, the session is automatically saved to <strong>📝 History</strong>. You can browse, export, and search past sermons there.</p>
+      <p>When you stop transcription, the session is automatically saved to <strong>History</strong>. You can browse, export, and search past sermons there.</p>
 
       <div class="tip">
         <div class="tip-icon">💡</div>
-        <div class="tip-text"><strong>Export:</strong> Click the <strong>↓</strong> button in the transcript footer to save the current transcript as a text file.</div>
+        <div class="tip-text"><strong>Export:</strong> Click the export button in the transcript footer to save the current transcript as a text file.</div>
       </div>
     </div>
 
+    <!-- ═══════════════════════════════════════════════════════════════════ -->
     <!-- AI DETECTION -->
-    <div class="section" id="sec-ai-detection" data-topics="transcript troubleshoot">
+    <!-- ═══════════════════════════════════════════════════════════════════ -->
+    <div class="section" id="sec-ai-detection" data-topics="transcript intelligence troubleshoot">
       <h1>AI Verse Detection</h1>
       <p class="lead">As the preacher speaks, AnchorCast's AI engine identifies Bible verses being referenced — including paraphrases, partial quotes, and indirect references.</p>
 
@@ -345,8 +415,23 @@ mark.help-mark{background:rgba(201,168,76,.18);color:var(--gold-b);padding:0 2px
         <li>Speech is transcribed in real time</li>
         <li>The transcript is sent to Claude AI (or local keyword matching in offline mode)</li>
         <li>Detected verses appear in the <strong>AI Detections</strong> panel with a confidence score</li>
-        <li>Click <strong>▶ Present</strong> to show the verse, or <strong>+ Queue</strong> to stage it for later</li>
+        <li>Click <strong>Present</strong> to show the verse, or <strong>+ Queue</strong> to stage it for later</li>
       </ol>
+
+      <h2>Detection Methods</h2>
+      <h3>Online mode (API key + internet)</h3>
+      <ul>
+        <li><strong>Direct regex</strong> — Exact citations like "John 3:16" (always active)</li>
+        <li><strong>Learned phrases</strong> — User-curated phrase-to-verse mappings (always active)</li>
+        <li><strong>Claude AI</strong> — Understands paraphrases, quotes, and contextual references</li>
+      </ul>
+      <h3>Offline mode (no API key or no internet)</h3>
+      <ul>
+        <li><strong>Direct regex</strong> + <strong>Learned phrases</strong> (same as online)</li>
+        <li><strong>Verbal cues</strong> — Recognises spoken patterns like "turn to", "the bible says in", "as David said"</li>
+        <li><strong>Keyword signatures</strong> — ~80 regex patterns for famous verse phrases</li>
+        <li><strong>Content search</strong> — Fuzzy n-gram matching against the Bible database</li>
+      </ul>
 
       <h2>Confidence Scores</h2>
       <ul>
@@ -356,7 +441,7 @@ mark.help-mark{background:rgba(201,168,76,.18);color:var(--gold-b);padding:0 2px
       </ul>
 
       <h2>Present from Detections</h2>
-      <p>When you click <strong>▶ Present</strong> on a detected verse:</p>
+      <p>When you click <strong>Present</strong> on a detected verse:</p>
       <ul>
         <li>The verse is shown in <strong>Program Preview</strong></li>
         <li>If <strong>Go Live</strong> is ON, it also appears on the projection screen immediately</li>
@@ -368,11 +453,13 @@ mark.help-mark{background:rgba(201,168,76,.18);color:var(--gold-b);padding:0 2px
 
       <div class="tip">
         <div class="tip-icon">💡</div>
-        <div class="tip-text"><strong>Confidence threshold:</strong> Adjust in <strong>⚙ Settings → General → Confidence Threshold</strong>. Higher = fewer results but more accurate. Lower = more results but some may be wrong.</div>
+        <div class="tip-text"><strong>Confidence threshold:</strong> Adjust in <strong>Settings → General → Confidence Threshold</strong>. Higher = fewer results but more accurate. Lower = more results but some may be wrong.</div>
       </div>
     </div>
 
+    <!-- ═══════════════════════════════════════════════════════════════════ -->
     <!-- BIBLE SEARCH -->
+    <!-- ═══════════════════════════════════════════════════════════════════ -->
     <div class="section" id="sec-bible-search" data-topics="bible">
       <h1>Bible Search</h1>
       <p class="lead">The Bible Search panel lets you manually find and present any verse from any installed translation.</p>
@@ -387,13 +474,13 @@ mark.help-mark{background:rgba(201,168,76,.18);color:var(--gold-b);padding:0 2px
       </ul>
 
       <h2>Context Search</h2>
-      <p>Click the <strong>🔍 Context Search</strong> tab and type a topic or phrase (e.g. "strength", "God's love", "salvation"). If an API key is set, Claude finds the most relevant verses. Otherwise, local keyword matching is used.</p>
+      <p>Click the <strong>Context Search</strong> tab and type a topic or phrase (e.g. "strength", "God's love", "salvation"). If an API key is set, Claude finds the most relevant verses. Otherwise, local keyword matching is used.</p>
 
       <h2>Presenting Verses</h2>
       <ul>
         <li><strong>Single click</strong> a verse row → shows it in Program Preview</li>
         <li><strong>Double click</strong> → sends directly to Live Display</li>
-        <li><strong>▶ button</strong> → Preview only</li>
+        <li><strong>Present button</strong> → Preview only</li>
         <li><strong>+ button</strong> → Adds to Queue</li>
       </ul>
 
@@ -409,16 +496,18 @@ mark.help-mark{background:rgba(201,168,76,.18);color:var(--gold-b);padding:0 2px
       <p>Use the <strong>‹ ›</strong> buttons to move to the previous or next chapter. The chapter/book cycles through the entire Bible.</p>
     </div>
 
+    <!-- ═══════════════════════════════════════════════════════════════════ -->
     <!-- DISPLAY & PROJECTION -->
-    <div class="section" id="sec-display" data-topics="display themes">
+    <!-- ═══════════════════════════════════════════════════════════════════ -->
+    <div class="section" id="sec-display" data-topics="display themes output">
       <h1>Display & Projection</h1>
       <p class="lead">AnchorCast drives two display areas: Program Preview (what you see) and Live Display (what the congregation sees).</p>
 
       <h2>Program Preview</h2>
-      <p>Shows what verse is staged and ready. The congregation does NOT see this. Use it to check a verse before pushing it live.</p>
+      <p>Shows what verse, song, or media is staged and ready. The congregation does NOT see this. Use it to check content before pushing it live. Switch between <strong>List</strong> view and <strong>Slides</strong> view using the toggle.</p>
 
       <h2>Live Display</h2>
-      <p>The verse currently showing to the congregation. When <strong>Go Live</strong> is ON:</p>
+      <p>The content currently showing to the congregation. When <strong>Go Live</strong> is ON:</p>
       <ul>
         <li>Clicking any verse in Bible Search immediately pushes it to Live Display</li>
         <li>The projection screen updates instantly</li>
@@ -426,16 +515,22 @@ mark.help-mark{background:rgba(201,168,76,.18);color:var(--gold-b);padding:0 2px
 
       <h2>Go Live Toggle</h2>
       <ul>
-        <li><strong>OFF (Go Live)</strong> — You can stage verses in Preview without affecting the projection screen</li>
-        <li><strong>ON (On Air)</strong> — Every verse click goes straight to the projection screen. A red <strong>ON AIR</strong> tag appears on the Live Display.</li>
+        <li><strong>OFF (Go Live)</strong> — You can stage content in Preview without affecting the projection screen</li>
+        <li><strong>ON (On Air)</strong> — Every selection goes straight to the projection screen. A red <strong>ON AIR</strong> tag appears on the Live Display.</li>
         <li>Pressing <strong>Go Live → OFF</strong> blanks the projection screen immediately</li>
       </ul>
 
       <h2>Projection Window</h2>
-      <p>Click <strong>⛶ Projection</strong> or press <span class="kbd">Ctrl+P</span> to open the projection window. Drag it to your second screen and press <span class="kbd">F11</span> (Windows/Linux) or use the View menu to make it fullscreen.</p>
+      <p>Click <strong>Projection</strong> or press <span class="kbd">Ctrl+P</span> to open the projection window. Drag it to your second screen and press <span class="kbd">F11</span> (Windows/Linux) to make it fullscreen.</p>
 
-      <h2>Themes</h2>
-      <p>The projection background and text style is controlled by the active theme. Switch themes using the swatches in the titlebar, or open the <strong>🎨 Theme Designer</strong> to create custom ones.</p>
+      <h2>Content Types</h2>
+      <p>The projection screen can display:</p>
+      <ul>
+        <li><strong>Scripture</strong> — Bible verses with translation reference</li>
+        <li><strong>Songs</strong> — Lyrics slides with slide-by-slide navigation</li>
+        <li><strong>Media</strong> — Images and video backgrounds</li>
+        <li><strong>Presentations</strong> — Custom slides from the Presentation Editor</li>
+      </ul>
 
       <div class="tip">
         <div class="tip-icon">💡</div>
@@ -443,34 +538,141 @@ mark.help-mark{background:rgba(201,168,76,.18);color:var(--gold-b);padding:0 2px
       </div>
     </div>
 
-    <!-- QUEUE -->
-    <div class="section" id="sec-queue" data-topics="songs bible presentations">
-      <h1>Queue</h1>
-      <p class="lead">The Queue panel lets you stage multiple verses in advance and navigate through them in order — great for planned scripture readings.</p>
+    <!-- ═══════════════════════════════════════════════════════════════════ -->
+    <!-- QUEUE & SCHEDULE -->
+    <!-- ═══════════════════════════════════════════════════════════════════ -->
+    <div class="section" id="sec-queue" data-topics="songs bible display service">
+      <h1>Queue & Schedule</h1>
+      <p class="lead">The Schedule panel (middle column) lets you build a service order and stage multiple items in advance — verses, songs, media, and presentations.</p>
 
-      <h2>Adding to Queue</h2>
+      <h2>Adding to the Schedule</h2>
       <ul>
         <li>Click <strong>+ Queue</strong> on any verse in Bible Search or AI Detections</li>
-        <li>Click the <strong>+ button</strong> on a queue item to move it up</li>
+        <li>Drag songs from the Song Library tab into the schedule</li>
+        <li>Drag media or presentations from their library tabs</li>
+        <li>Items can be reordered by dragging within the schedule</li>
       </ul>
 
-      <h2>Presenting from Queue</h2>
+      <h2>Presenting from Schedule</h2>
       <ul>
-        <li>Click <strong>▶</strong> on any queue item to present it</li>
-        <li>Press <span class="kbd">→</span> / <span class="kbd">↓</span> to go to the next queued verse</li>
-        <li>Press <span class="kbd">←</span> / <span class="kbd">↑</span> to go to the previous queued verse</li>
+        <li>Click <strong>Present</strong> on any schedule item to present it</li>
+        <li>Press <span class="kbd">→</span> / <span class="kbd">↓</span> to go to the next item</li>
+        <li>Press <span class="kbd">←</span> / <span class="kbd">↑</span> to go to the previous item</li>
       </ul>
+
+      <h2>Saving & Loading Schedules</h2>
+      <p>Schedules can be saved for reuse. Use <strong>File → Save Schedule</strong> and <strong>File → Open Schedule</strong> to manage saved service orders.</p>
 
       <div class="tip">
         <div class="tip-icon">💡</div>
-        <div class="tip-text"><strong>Keyboard flow:</strong> Arrow keys first navigate within Bible Search results. If no search results are active, they navigate the Queue instead — allowing completely hands-free operation.</div>
+        <div class="tip-text"><strong>Keyboard flow:</strong> Arrow keys first navigate within Bible Search results. If no search results are active, they navigate the Schedule instead — allowing completely hands-free operation.</div>
       </div>
     </div>
 
+    <!-- ═══════════════════════════════════════════════════════════════════ -->
+    <!-- SONG MANAGER -->
+    <!-- ═══════════════════════════════════════════════════════════════════ -->
+    <div class="section" id="sec-songs" data-topics="songs display">
+      <h1>Song Manager</h1>
+      <p class="lead">Manage your church's full song library — create, edit, import, and search songs with automatic slide formatting.</p>
+
+      <h2>Opening the Song Manager</h2>
+      <p>Open from <strong>Tools → Song Manager</strong> or click the Songs button in the titlebar.</p>
+
+      <h2>Creating a Song</h2>
+      <ol>
+        <li>Click <strong>+ New Song</strong></li>
+        <li>Enter the song title, artist, and key</li>
+        <li>Type or paste lyrics in the editor</li>
+        <li>Use blank lines between sections to create separate slides (2 lines = 1 slide)</li>
+        <li>Click <strong>Save</strong></li>
+      </ol>
+
+      <h2>Slide Formatting</h2>
+      <p>AnchorCast automatically splits lyrics into slides. Each pair of lines becomes one slide. To control slide breaks:</p>
+      <ul>
+        <li>Leave a blank line between sections (Verse 1, Chorus, etc.)</li>
+        <li>Add section labels like <code>[Verse 1]</code>, <code>[Chorus]</code>, <code>[Bridge]</code></li>
+        <li>The rich text editor supports <strong>bold</strong>, <em>italics</em>, and lists for individual slides</li>
+      </ul>
+
+      <h2>Genius Lyrics Search</h2>
+      <p>Click <strong>Search Lyrics</strong> in the Song Manager header to open the lyrics search overlay:</p>
+      <ol>
+        <li>Type a song name or artist</li>
+        <li>Results appear from Genius with song title, artist, and album art</li>
+        <li>Click a result to preview the lyrics</li>
+        <li>Click <strong>Add to Library</strong> to import with auto-parsed slides</li>
+      </ol>
+
+      <div class="tip">
+        <div class="tip-icon">💡</div>
+        <div class="tip-text"><strong>Genius API key:</strong> Lyrics search requires a Genius API key. Get one free at <strong>genius.com/api-clients</strong> and add it in your environment variables or settings.</div>
+      </div>
+
+      <h2>Importing & Exporting</h2>
+      <ul>
+        <li><strong>Import JSON</strong> — Import songs from AnchorCast JSON format</li>
+        <li><strong>Import TXT</strong> — Import plain text lyrics files</li>
+        <li><strong>Export JSON</strong> — Export your entire song library</li>
+      </ul>
+
+      <h2>Presenting Songs</h2>
+      <p>From the main dashboard, use the <strong>Songs</strong> tab in the bottom panel to browse your library. Click a song to load it into the Preview, then use <strong>Go Live</strong> or the Present button. Navigate slides with arrow keys.</p>
+    </div>
+
+    <!-- ═══════════════════════════════════════════════════════════════════ -->
+    <!-- PRESENTATION EDITOR -->
+    <!-- ═══════════════════════════════════════════════════════════════════ -->
+    <div class="section" id="sec-presentations" data-topics="display themes">
+      <h1>Presentation Editor</h1>
+      <p class="lead">Create custom announcement slides, worship backgrounds, and visual content with the built-in canvas editor.</p>
+
+      <h2>Opening the Editor</h2>
+      <p>Open from <strong>Tools → Presentation Editor</strong> or from the Presentations tab in the bottom panel.</p>
+
+      <h2>Canvas Tools</h2>
+      <p>The editor provides a 1920x1080 canvas with these tools:</p>
+      <ul>
+        <li><strong>Text</strong> — Add titles and body text with font, size, and colour controls</li>
+        <li><strong>Images</strong> — Insert photos, logos, and graphics</li>
+        <li><strong>Shapes</strong> — Banners, speech bubbles, crosses, and basic shapes</li>
+        <li><strong>Background</strong> — Set a solid colour or image background for each slide</li>
+      </ul>
+
+      <h2>Managing Slides</h2>
+      <ul>
+        <li>The sidebar shows all slides in order</li>
+        <li>Drag slides to reorder them</li>
+        <li>Click <strong>+</strong> to add a new slide</li>
+        <li>Right-click a slide for duplicate/delete options</li>
+      </ul>
+
+      <h2>Saving & Presenting</h2>
+      <p>Click <strong>Save</strong> to save the presentation. It appears in the Presentations tab on the main dashboard. Click it to load into Preview, then present with Go Live.</p>
+
+      <h2>Import & Export</h2>
+      <ul>
+        <li><strong>Export</strong> — Save as AnchorCast presentation JSON</li>
+        <li><strong>Import</strong> — Load from JSON file</li>
+        <li><strong>PPTX Import</strong> — Import PowerPoint files (desktop only, requires Python)</li>
+      </ul>
+    </div>
+
+    <!-- ═══════════════════════════════════════════════════════════════════ -->
     <!-- THEMES -->
-    <div class="section" id="sec-themes" data-topics="themes bible songs presentations">
+    <!-- ═══════════════════════════════════════════════════════════════════ -->
+    <div class="section" id="sec-themes" data-topics="themes bible songs display">
       <h1>Theme Designer</h1>
-      <p class="lead">Customise how Bible verses look on the projection screen with built-in themes or your own designs.</p>
+      <p class="lead">Customise how content looks on the projection screen with built-in themes or your own designs.</p>
+
+      <h2>Theme Categories</h2>
+      <p>AnchorCast supports separate themes for different content types:</p>
+      <ul>
+        <li><strong>Scripture</strong> — How Bible verses appear on screen</li>
+        <li><strong>Songs</strong> — How song lyrics appear</li>
+        <li><strong>Presentations</strong> — Backgrounds for presentation slides</li>
+      </ul>
 
       <h2>Built-in Themes</h2>
       <ul>
@@ -482,41 +684,73 @@ mark.help-mark{background:rgba(201,168,76,.18);color:var(--gold-b);padding:0 2px
 
       <h2>Creating a Custom Theme</h2>
       <ol>
-        <li>Open <strong>🎨 Themes</strong> from the titlebar</li>
+        <li>Open <strong>Themes</strong> from the titlebar</li>
         <li>Click <strong>+ New</strong> — a copy of the current theme is created</li>
         <li>Type a name in the rename field that appears in the sidebar</li>
         <li>Adjust Text, Background, and Layout settings in the properties panel</li>
-        <li>Click <strong>✓ Save</strong> to save your theme</li>
+        <li>Click <strong>Save</strong> to save your theme</li>
       </ol>
 
-      <h2>Deleting a Theme</h2>
-      <p>Select a custom theme in the sidebar. A <strong>🗑</strong> (delete) button appears next to the rename field. Click it and confirm to delete. Built-in themes cannot be deleted.</p>
+      <h2>Theme Properties</h2>
+      <ul>
+        <li><strong>Font</strong> — Choose from Cinzel, DM Sans, Crimson Pro, and more</li>
+        <li><strong>Text size, alignment, and shadow</strong></li>
+        <li><strong>Background colour</strong> — Solid or gradient</li>
+        <li><strong>Background image</strong> — Upload a custom image</li>
+        <li><strong>Background video</strong> — Use a looping video behind text</li>
+        <li><strong>Overlay</strong> — Add a colour overlay on top of background media</li>
+      </ul>
 
-      <h2>Applying to Live Display</h2>
-      <p>Click <strong>✓ Apply Theme to Live Display</strong> in the Layout tab to set a theme as the active one for projection.</p>
+      <h2>Quick Theme Switching</h2>
+      <p>Use the theme swatches in the titlebar to instantly switch between saved themes during a live service — no need to open the Theme Designer.</p>
+
+      <h2>Deleting a Theme</h2>
+      <p>Select a custom theme in the sidebar. A delete button appears next to the rename field. Click it and confirm to delete. Built-in themes cannot be deleted.</p>
     </div>
 
+    <!-- ═══════════════════════════════════════════════════════════════════ -->
     <!-- REMOTE CONTROL -->
+    <!-- ═══════════════════════════════════════════════════════════════════ -->
     <div class="section" id="sec-remote" data-topics="remote display">
       <h1>Remote Control</h1>
       <p class="lead">Control AnchorCast from any phone or tablet on the same WiFi network — no app installation required.</p>
 
       <h2>Setup</h2>
       <ol>
-        <li>Make sure the remote server is <strong>ON</strong> (green) in the <strong>📱 Remote</strong> button popover</li>
+        <li>Make sure the remote server is <strong>ON</strong> (green) in the <strong>Remote</strong> button popover</li>
         <li>On your phone, open a browser and go to the URL shown — e.g. <code>http://192.168.1.5:8080/remote</code></li>
         <li>The mobile remote page loads in the browser — no app install needed</li>
       </ol>
+
+      <h2>Remote Features</h2>
+      <ul>
+        <li>Live projection screen preview on the phone</li>
+        <li>Mode tabs for <strong>Scripture</strong>, <strong>Songs</strong>, and <strong>Media</strong></li>
+        <li>Search and quick-verse lookup</li>
+        <li>Song and media library browsing</li>
+        <li>Prev/Next/Clear/Go Live controls</li>
+      </ul>
 
       <h2>Remote Actions</h2>
       <ul>
         <li><strong>Go Live / Off Air</strong> — Toggle the projection on/off</li>
         <li><strong>Next / Previous</strong> — Navigate the queue</li>
         <li><strong>Clear</strong> — Blank the projection screen</li>
+        <li><strong>Present</strong> — Send selected content to projection</li>
+      </ul>
+
+      <h2>Authentication (Desktop)</h2>
+      <p>In Electron desktop mode, the remote control uses PIN-based authentication with role-based access:</p>
+      <ul>
+        <li><strong>Admin</strong> — Full control over all features</li>
+        <li><strong>Scripture</strong> — Can present Bible verses only</li>
+        <li><strong>Songs</strong> — Can present songs only</li>
+        <li><strong>Media</strong> — Can present media only</li>
+        <li><strong>Monitor</strong> — View-only access (can see the projection but not control it)</li>
       </ul>
 
       <h2>Enabling / Disabling</h2>
-      <p>Click <strong>📱 Remote</strong> in the titlebar to open the remote popover. Use the toggle switch to enable or disable the server. You can also toggle it in <strong>⚙ Settings → 🎙 Audio</strong>.</p>
+      <p>Click <strong>Remote</strong> in the titlebar to open the remote popover. Use the toggle switch to enable or disable the server. You can also toggle it in <strong>Settings → Audio</strong>.</p>
 
       <div class="warn">
         <div class="warn-icon">⚠️</div>
@@ -527,7 +761,365 @@ mark.help-mark{background:rgba(201,168,76,.18);color:var(--gold-b);padding:0 2px
       <p>If the IP shown is incorrect (e.g. a VPN address), check that your device is connected to the correct WiFi network. AnchorCast automatically picks the best available network adapter, preferring real Ethernet/WiFi over VPN or virtual adapters.</p>
     </div>
 
-    <!-- SHORTCUTS -->
+    <!-- ═══════════════════════════════════════════════════════════════════ -->
+    <!-- NDI & EXTERNAL OUTPUT -->
+    <!-- ═══════════════════════════════════════════════════════════════════ -->
+    <div class="section" id="sec-ndi" data-topics="output display setup">
+      <h1>NDI & External Output</h1>
+      <p class="lead">Send AnchorCast's projection output directly to OBS, vMix, Wirecast, or any NDI-capable software on the same network. Desktop only.</p>
+
+      <h2>How NDI Works</h2>
+      <p>When NDI is active, AnchorCast appears as an NDI source called <strong>"AnchorCast"</strong> on your network. In OBS, simply add an NDI Source and select AnchorCast. No URL configuration needed — it's automatic network discovery.</p>
+
+      <h2>Setting Up NDI</h2>
+      <div class="steps">
+        <div class="step">
+          <div class="step-num">1</div>
+          <div class="step-body">
+            <div class="step-title">Install the NDI SDK</div>
+            <div class="step-desc"><strong>Windows:</strong> NDI 6 SDK from ndi.video → installs to <code>C:\Program Files\NDI\NDI 6 SDK</code>. <strong>macOS:</strong> NDI SDK for Apple → installs to <code>/Library/NDI SDK for Apple/</code>.</div>
+          </div>
+        </div>
+        <div class="step">
+          <div class="step-num">2</div>
+          <div class="step-body">
+            <div class="step-title">Build the NDI addon</div>
+            <div class="step-desc"><strong>Windows:</strong> Run <code>ndi-addon\build-ndi.bat</code> (requires Visual Studio Build Tools). <strong>macOS:</strong> Run <code>bash ndi-addon/build-ndi.sh</code> (requires Xcode Command Line Tools).</div>
+          </div>
+        </div>
+        <div class="step">
+          <div class="step-num">3</div>
+          <div class="step-body">
+            <div class="step-title">Start NDI output</div>
+            <div class="step-desc">In AnchorCast, go to the External Output panel (from the menu or popover). Click <strong>Start</strong>. When NDI is ready, the status shows "NDI active".</div>
+          </div>
+        </div>
+      </div>
+
+      <h2>Using in OBS</h2>
+      <ul>
+        <li>Add Source → <strong>NDI Source</strong> → select <strong>AnchorCast</strong></li>
+        <li>The feed shows whatever is on the projection screen in real time</li>
+        <li>Works across machines on the same network</li>
+      </ul>
+
+      <h2>Using in vMix</h2>
+      <ul>
+        <li>Add Input → <strong>NDI / Desktop Capture</strong> → select <strong>AnchorCast</strong></li>
+      </ul>
+
+      <h2>MJPEG Fallback</h2>
+      <p>If the NDI addon is not built, AnchorCast falls back to an MJPEG HTTP stream:</p>
+      <ul>
+        <li><strong>OBS:</strong> Add Source → Browser Source → <code>http://localhost:49876/stream</code></li>
+        <li><strong>vMix:</strong> Add Input → Web Browser → <code>http://[PC-IP]:49876/stream</code></li>
+      </ul>
+
+      <div class="tip">
+        <div class="tip-icon">💡</div>
+        <div class="tip-text"><strong>Automated build:</strong> When running <code>npm run build:win</code> or <code>npm run build:mac</code>, the pre-build script automatically attempts to compile the NDI addon. Set <code>SKIP_NDI_BUILD=1</code> to skip.</div>
+      </div>
+    </div>
+
+    <!-- ═══════════════════════════════════════════════════════════════════ -->
+    <!-- ADAPTIVE MEMORY -->
+    <!-- ═══════════════════════════════════════════════════════════════════ -->
+    <div class="section" id="sec-adaptive" data-topics="intelligence transcript">
+      <h1>Adaptive Memory</h1>
+      <p class="lead">AnchorCast learns from each service to improve transcription accuracy and verse detection over time.</p>
+
+      <h2>What It Learns</h2>
+      <ul>
+        <li><strong>Speaker Profiles</strong> — Vocabulary and pronunciation patterns for each speaker</li>
+        <li><strong>Custom Vocabulary</strong> — Church-specific terms, names, and recurring phrases</li>
+        <li><strong>Correction Rules</strong> — Direct text replacement rules (e.g. "holly spirit" → "Holy Spirit")</li>
+        <li><strong>Biblical Word Fixes</strong> — Common Whisper mishearings like "resolutions" → "Revelation"</li>
+      </ul>
+
+      <h2>Learning Suggestions</h2>
+      <p>After each service, AnchorCast suggests corrections based on patterns it observed. You can review and approve these in the Adaptive Management window — only approved suggestions become active rules.</p>
+
+      <h2>Adaptive Management Window</h2>
+      <p>Open from <strong>Settings → Audio & AI → Adaptive Intelligence Suite → Open Adaptive Management Window</strong>. From here you can:</p>
+      <ul>
+        <li>View and edit speaker profiles</li>
+        <li>Manage correction rules and vocabulary</li>
+        <li>Review and approve learning suggestions</li>
+        <li>Import/export adaptive data to share between installations</li>
+      </ul>
+
+      <h2>Data Storage</h2>
+      <p>Adaptive data is stored locally as portable JSON files:</p>
+      <ul>
+        <li><code>Data/adaptive/adaptive_memory.json</code></li>
+        <li><code>Data/adaptive/exports/*.json</code></li>
+        <li><code>Data/detection_review/learned_phrases.json</code></li>
+      </ul>
+
+      <div class="tip">
+        <div class="tip-icon">💡</div>
+        <div class="tip-text"><strong>Inline suggestions:</strong> During transcription, AnchorCast can show inline correction suggestions in the transcript panel. These help you spot and fix recognition errors in real time.</div>
+      </div>
+    </div>
+
+    <!-- ═══════════════════════════════════════════════════════════════════ -->
+    <!-- DETECTION REVIEW -->
+    <!-- ═══════════════════════════════════════════════════════════════════ -->
+    <div class="section" id="sec-detection-review" data-topics="intelligence transcript bible">
+      <h1>Verse Detection Review</h1>
+      <p class="lead">Review and improve verse detections to teach AnchorCast what your preacher's speaking patterns mean.</p>
+
+      <h2>Review Actions</h2>
+      <p>When a verse is detected, you can:</p>
+      <ul>
+        <li><strong>Approve</strong> — Confirm the detection was correct</li>
+        <li><strong>Reject</strong> — Mark it as a false positive</li>
+        <li><strong>Replace</strong> — The detection was close but the wrong verse — select the correct one</li>
+        <li><strong>Teach</strong> — Save the source phrase so AnchorCast recognises it next time (adds to learned phrases)</li>
+      </ul>
+
+      <h2>Learned Trigger Phrases</h2>
+      <p>When you teach a phrase, AnchorCast saves the mapping (e.g. "the Lord is my shepherd" → Psalm 23:1). Next time the preacher says it, the verse is detected instantly without needing AI — even in offline mode.</p>
+
+      <h2>Data Storage</h2>
+      <p>Review events and learned phrases are stored in:</p>
+      <ul>
+        <li><code>Data/detection_review/learned_phrases.json</code></li>
+        <li><code>Data/detection_review/review_events.json</code></li>
+      </ul>
+    </div>
+
+    <!-- ═══════════════════════════════════════════════════════════════════ -->
+    <!-- SERMON INTELLIGENCE -->
+    <!-- ═══════════════════════════════════════════════════════════════════ -->
+    <div class="section" id="sec-sermon-intel" data-topics="intelligence transcript service">
+      <h1>Sermon Intelligence</h1>
+      <p class="lead">AI-powered analysis of the current sermon, generating insights and structure in real time.</p>
+
+      <h2>What It Generates</h2>
+      <ul>
+        <li><strong>Title Suggestions</strong> — AI-suggested sermon titles based on transcript content</li>
+        <li><strong>Top Keywords</strong> — Most frequently used terms and themes</li>
+        <li><strong>Recurring Verses</strong> — Scriptures referenced multiple times</li>
+        <li><strong>Key Sermon Points</strong> — Main arguments and themes extracted from the transcript</li>
+        <li><strong>Sermon Structure</strong> — Introduction, body, and closing sections identified</li>
+        <li><strong>Archive Theme Links</strong> — Connections to past sermons with similar topics</li>
+      </ul>
+
+      <h2>Accessing Sermon Intelligence</h2>
+      <p>Open from <strong>Tools → Sermon Intelligence</strong> during or after a service. The analysis updates as the transcript progresses.</p>
+    </div>
+
+    <!-- ═══════════════════════════════════════════════════════════════════ -->
+    <!-- SMART SUGGESTIONS -->
+    <!-- ═══════════════════════════════════════════════════════════════════ -->
+    <div class="section" id="sec-smart-suggestions" data-topics="intelligence transcript bible songs">
+      <h1>Live Smart Suggestions</h1>
+      <p class="lead">Real-time suggestions during service based on what the preacher is currently saying.</p>
+
+      <h2>Suggestion Types</h2>
+      <ul>
+        <li><strong>Scripture Suggestions</strong> — Verses related to the current transcript context</li>
+        <li><strong>Song Suggestions</strong> — Songs from your library that match the current theme</li>
+        <li><strong>Service Moment Suggestions</strong> — Based on patterns from archived past services</li>
+      </ul>
+
+      <h2>How It Works</h2>
+      <p>The suggestion engine combines:</p>
+      <ul>
+        <li>Current transcript content as a seed</li>
+        <li>Service archive history for pattern matching</li>
+        <li>Speaker and Bible book weighting</li>
+      </ul>
+
+      <h2>One-Click Apply</h2>
+      <p>Click any scripture suggestion to immediately load it into Program Preview. If Go Live is active, it goes straight to the projection screen.</p>
+    </div>
+
+    <!-- ═══════════════════════════════════════════════════════════════════ -->
+    <!-- OPERATOR COMMAND CENTER -->
+    <!-- ═══════════════════════════════════════════════════════════════════ -->
+    <div class="section" id="sec-command-center" data-topics="service display remote">
+      <h1>Operator Command Center</h1>
+      <p class="lead">A compact real-time control panel for managing the live service with minimal screen space.</p>
+
+      <h2>What It Shows</h2>
+      <ul>
+        <li><strong>Live Item Status</strong> — What's currently on screen (verse, song, or media)</li>
+        <li><strong>Next Queue Item</strong> — What's coming up next in the schedule</li>
+        <li><strong>Transcript State</strong> — Whether transcription is active and current line count</li>
+        <li><strong>Detection Activity</strong> — Recent verse detections and their confidence</li>
+        <li><strong>Remote Connection Status</strong> — How many remote devices are connected</li>
+      </ul>
+
+      <h2>Quick Actions</h2>
+      <ul>
+        <li><strong>Go Live</strong> — Toggle projection on/off</li>
+        <li><strong>Stop</strong> — Stop the current presentation</li>
+        <li><strong>Clear Detections</strong> — Clear the detection queue</li>
+      </ul>
+
+      <h2>Opening the Command Center</h2>
+      <p>Open from <strong>Tools → Operator Command Center</strong> or use the menu bar.</p>
+    </div>
+
+    <!-- ═══════════════════════════════════════════════════════════════════ -->
+    <!-- POST-SERVICE REPORT -->
+    <!-- ═══════════════════════════════════════════════════════════════════ -->
+    <div class="section" id="sec-post-service" data-topics="service transcript intelligence">
+      <h1>Post-Service Report</h1>
+      <p class="lead">Automatically generated summary after each service with key stats and insights.</p>
+
+      <h2>Report Contents</h2>
+      <ul>
+        <li><strong>Total transcript lines</strong> — How much was spoken</li>
+        <li><strong>Corrected lines</strong> — Lines that needed correction</li>
+        <li><strong>Detections summary</strong> — Total verses detected</li>
+        <li><strong>Approved/Rejected detections</strong> — Review stats</li>
+        <li><strong>List of detected verses</strong> — All scriptures identified during the service</li>
+      </ul>
+
+      <h2>When It Appears</h2>
+      <p>The report is triggered automatically when you stop the transcript. It can also be opened manually from the Tools menu.</p>
+    </div>
+
+    <!-- ═══════════════════════════════════════════════════════════════════ -->
+    <!-- SERVICE REPLAY -->
+    <!-- ═══════════════════════════════════════════════════════════════════ -->
+    <div class="section" id="sec-replay" data-topics="service transcript">
+      <h1>Service Replay Timeline</h1>
+      <p class="lead">Replay any past service event by event — see what was said, what was detected, and what was presented.</p>
+
+      <h2>Timeline Events</h2>
+      <ul>
+        <li><strong>Transcript lines</strong> — Each line of speech as it was transcribed</li>
+        <li><strong>Verse detections</strong> — When each verse was identified</li>
+        <li><strong>Present events</strong> — When content was sent to the projection screen</li>
+      </ul>
+
+      <h2>Replay Controls</h2>
+      <ul>
+        <li><strong>Timeline scrubber</strong> — Drag to jump to any point in the service</li>
+        <li><strong>Next/Previous</strong> — Step through events one at a time</li>
+        <li><strong>Autoplay</strong> — Replay the service in real time</li>
+        <li><strong>Event list</strong> — Scrollable list of all events with timestamps</li>
+      </ul>
+
+      <p>Each event shows a snapshot of the transcript and live content at that moment.</p>
+    </div>
+
+    <!-- ═══════════════════════════════════════════════════════════════════ -->
+    <!-- SERVICE ARCHIVE -->
+    <!-- ═══════════════════════════════════════════════════════════════════ -->
+    <div class="section" id="sec-archive" data-topics="service transcript intelligence">
+      <h1>Service Archive</h1>
+      <p class="lead">Save, search, and browse all your past services in one place.</p>
+
+      <h2>Saving a Service</h2>
+      <p>After a service, click <strong>Save to Archive</strong> to preserve the full record — transcript, detections, timeline, and metadata.</p>
+
+      <h2>Searching the Archive</h2>
+      <p>Search by:</p>
+      <ul>
+        <li><strong>Title</strong> — Service or sermon title</li>
+        <li><strong>Speaker</strong> — Who preached</li>
+        <li><strong>Phrases</strong> — Specific words or phrases from the transcript</li>
+        <li><strong>Verses</strong> — Find services that referenced specific scriptures</li>
+        <li><strong>Transcript content</strong> — Full-text search across all transcripts</li>
+      </ul>
+
+      <h2>What You Can Do</h2>
+      <ul>
+        <li>Preview archived transcripts and detected verses</li>
+        <li>Load archived replay timelines into the Service Replay Timeline</li>
+        <li>Compare services over time</li>
+      </ul>
+
+      <h2>Data Storage</h2>
+      <ul>
+        <li><code>Data/service_archive/index.json</code> — Archive index</li>
+        <li><code>Data/service_archive/&lt;service_id&gt;.json</code> — Individual service records</li>
+      </ul>
+    </div>
+
+    <!-- ═══════════════════════════════════════════════════════════════════ -->
+    <!-- AUTO SERVICE BUILDER -->
+    <!-- ═══════════════════════════════════════════════════════════════════ -->
+    <div class="section" id="sec-auto-builder" data-topics="service songs bible intelligence">
+      <h1>Auto Service Builder</h1>
+      <p class="lead">Automatically generate a service plan based on your church's history and patterns.</p>
+
+      <h2>What It Suggests</h2>
+      <ul>
+        <li><strong>Opening song suggestions</strong> — Based on past service patterns</li>
+        <li><strong>Scripture suggestions</strong> — Verses that complement the service theme</li>
+        <li><strong>Service moment suggestions</strong> — Likely flow based on archived services</li>
+      </ul>
+
+      <h2>How It Works</h2>
+      <p>The builder analyses:</p>
+      <ul>
+        <li>Service archive history</li>
+        <li>Speaker hint weighting</li>
+        <li>Replay timeline summaries</li>
+        <li>Detected scripture frequency across past services</li>
+      </ul>
+
+      <h2>One-Click Build</h2>
+      <p>Click <strong>Auto-Build Schedule</strong> to generate a complete service order. Review and adjust before the service begins.</p>
+    </div>
+
+    <!-- ═══════════════════════════════════════════════════════════════════ -->
+    <!-- ANALYTICS DASHBOARD -->
+    <!-- ═══════════════════════════════════════════════════════════════════ -->
+    <div class="section" id="sec-analytics" data-topics="intelligence service">
+      <h1>Analytics Dashboard</h1>
+      <p class="lead">Historical statistics across all your archived services.</p>
+
+      <h2>Available Analytics</h2>
+      <ul>
+        <li><strong>Most Used Bible Books</strong> — Which books are referenced most often</li>
+        <li><strong>Most Quoted Verses</strong> — Individual verses that come up repeatedly</li>
+        <li><strong>Most Used Songs</strong> — Songs played most frequently</li>
+        <li><strong>Speaker Patterns</strong> — Which speakers reference which books/themes</li>
+        <li><strong>Keyword Frequency</strong> — Common words and phrases across sermons</li>
+        <li><strong>Service Length Trends</strong> — How long recent services have been</li>
+      </ul>
+
+      <h2>Data Sources</h2>
+      <p>Analytics are built from archived service transcripts, detection records, and replay timeline summaries. The more services you archive, the more useful the analytics become.</p>
+    </div>
+
+    <!-- ═══════════════════════════════════════════════════════════════════ -->
+    <!-- CLIP GENERATOR -->
+    <!-- ═══════════════════════════════════════════════════════════════════ -->
+    <div class="section" id="sec-clips" data-topics="service transcript">
+      <h1>Clip Generator</h1>
+      <p class="lead">Create shareable clip packages from sermon highlights for social media, websites, and ministry outreach.</p>
+
+      <h2>Building Clips</h2>
+      <p>Clip candidates are built from:</p>
+      <ul>
+        <li><strong>Detected verses</strong> — Scripture moments from the service</li>
+        <li><strong>Transcript snippets</strong> — Key quotes and statements</li>
+        <li><strong>Replay events</strong> — Significant moments from the service timeline</li>
+      </ul>
+
+      <h2>Clip Workflow</h2>
+      <ol>
+        <li>After a service, open the Clip Generator</li>
+        <li>Browse clip candidates</li>
+        <li>Preview selected clip content</li>
+        <li>Save clip packages as JSON for downstream media/social workflows</li>
+      </ol>
+
+      <h2>Data Storage</h2>
+      <p>Clip packages are saved to <code>Data/clip_exports/&lt;clip_title&gt;.json</code></p>
+    </div>
+
+    <!-- ═══════════════════════════════════════════════════════════════════ -->
+    <!-- KEYBOARD SHORTCUTS -->
+    <!-- ═══════════════════════════════════════════════════════════════════ -->
     <div class="section" id="sec-shortcuts" data-topics="troubleshoot setup">
       <h1>Keyboard Shortcuts</h1>
       <p class="lead">Master these shortcuts for fast, smooth operation during live services.</p>
@@ -550,6 +1142,7 @@ mark.help-mark{background:rgba(201,168,76,.18);color:var(--gold-b);padding:0 2px
         <tbody>
           <tr><td>Toggle Bible / Context Search</td><td><span class="kbd">Tab</span></td></tr>
           <tr><td>Close overlay / modal</td><td><span class="kbd">Esc</span></td></tr>
+          <tr><td>Search in Help</td><td><span class="kbd">Ctrl+F</span></td></tr>
         </tbody>
       </table>
 
@@ -561,17 +1154,21 @@ mark.help-mark{background:rgba(201,168,76,.18);color:var(--gold-b);padding:0 2px
           <tr><td>Open Theme Designer</td><td><span class="kbd">Ctrl+T</span></td></tr>
           <tr><td>Open Sermon History</td><td><span class="kbd">Ctrl+H</span></td></tr>
           <tr><td>Open Settings</td><td><span class="kbd">Ctrl+,</span></td></tr>
+          <tr><td>Open Help</td><td><span class="kbd">F1</span></td></tr>
+          <tr><td>Toggle Fullscreen</td><td><span class="kbd">F11</span></td></tr>
         </tbody>
       </table>
 
       <div class="tip">
         <div class="tip-icon">💡</div>
-        <div class="tip-text">Arrow key navigation is <strong>smart</strong> — if the search panel has results, arrows move through them. Once you reach the end or there are no results, arrows fall back to navigating the Queue.</div>
+        <div class="tip-text">Arrow key navigation is <strong>smart</strong> — if the search panel has results, arrows move through them. Once you reach the end or there are no results, arrows fall back to navigating the Queue/Schedule.</div>
       </div>
     </div>
 
+    <!-- ═══════════════════════════════════════════════════════════════════ -->
     <!-- SETTINGS -->
-    <div class="section" id="sec-settings" data-topics="setup bible songs themes remote">
+    <!-- ═══════════════════════════════════════════════════════════════════ -->
+    <div class="section" id="sec-settings" data-topics="setup bible songs themes remote output intelligence">
       <h1>Settings</h1>
       <p class="lead">Open settings with <span class="kbd">Ctrl+,</span> or via the top menu.</p>
 
@@ -592,35 +1189,50 @@ mark.help-mark{background:rgba(201,168,76,.18);color:var(--gold-b);padding:0 2px
         <li>Any translation abbreviation is accepted (ASV, YLT, WEB, GNT, etc.)</li>
       </ul>
 
-      <h2>Audio Tab</h2>
+      <h2>Audio & AI Tab</h2>
       <ul>
         <li><strong>Microphone</strong> — Select your audio input device</li>
+        <li><strong>Whisper model</strong> — Choose the local AI model size (tiny, base, small)</li>
+        <li><strong>Adaptive Intelligence Suite</strong> — Access adaptive memory settings and management window</li>
         <li><strong>Remote Control Server</strong> — Enable/disable the phone remote, see your IP address</li>
         <li><strong>Remote Control Port</strong> — Change the port (default 8080). Restart required after changing.</li>
       </ul>
+
+      <h2>Presentation Tab</h2>
+      <ul>
+        <li><strong>Scripture reference location</strong> — Where to show the verse reference (top, bottom, or hidden)</li>
+        <li><strong>Show copyright</strong> — Display translation copyright on screen</li>
+        <li><strong>CCLI number</strong> — Your church's CCLI licence number for display</li>
+        <li><strong>Transition style</strong> — Animation when changing slides</li>
+        <li><strong>Auto-advance</strong> — Automatically advance slides on a timer</li>
+      </ul>
     </div>
 
+    <!-- ═══════════════════════════════════════════════════════════════════ -->
     <!-- TROUBLESHOOTING -->
-    <div class="section" id="sec-troubleshoot" data-topics="troubleshoot bible songs themes remote transcript">
+    <!-- ═══════════════════════════════════════════════════════════════════ -->
+    <div class="section" id="sec-troubleshoot" data-topics="troubleshoot bible songs themes remote transcript output">
       <h1>Troubleshooting</h1>
+
       <div class="acc open">
         <button class="acc-btn" type="button">Most common live-service problems <span class="acc-caret">▾</span></button>
         <div class="acc-panel">
           <ul>
-            <li>No Bible text on screen, check Bible Versions and confirm KJV or your chosen translation is loaded.</li>
-            <li>Nothing appears on projection, confirm content is previewed first and Go Live is enabled.</li>
-            <li>Song import looks wrong, use the dedicated import flow for EasyWorship or ProPresenter songs.</li>
-            <li>Remote control fails, confirm phone and PC are on the same network.</li>
+            <li>No Bible text on screen — check Bible Versions and confirm KJV or your chosen translation is loaded.</li>
+            <li>Nothing appears on projection — confirm content is previewed first and Go Live is enabled.</li>
+            <li>Song import looks wrong — use the dedicated import flow for song files.</li>
+            <li>Remote control fails — confirm phone and PC are on the same network.</li>
+            <li>NDI not appearing in OBS — check that the NDI addon is built and the NDI Runtime is installed.</li>
           </ul>
         </div>
       </div>
 
       <h2>Verses show placeholder text instead of Bible text</h2>
-      <p>The full Bible database has not been loaded. Go to <strong>⚙ Settings → 📖 Bible Versions</strong> and upload a <code>kjv.json</code> file. See <a href="#" onclick="showSection('bible-setup');return false" style="color:var(--gold)">Bible Setup</a> for instructions.</p>
+      <p>The full Bible database has not been loaded. Go to <strong>Settings → Bible Versions</strong> and upload a <code>kjv.json</code> file. See <a href="#" onclick="showSection('bible-setup');return false" style="color:var(--gold)">Bible Setup</a> for instructions.</p>
 
       <h2>Transcription not working / no microphone</h2>
       <ul>
-        <li>Check that your microphone is connected and selected in <strong>⚙ Settings → 🎙 Audio</strong></li>
+        <li>Check that your microphone is connected and selected in <strong>Settings → Audio</strong></li>
         <li>Allow microphone permissions when the browser security prompt appears</li>
         <li>If no microphone is found, AnchorCast runs in Demo Mode with a simulated sermon</li>
         <li>On Windows, check that microphone privacy settings allow desktop apps</li>
@@ -628,7 +1240,7 @@ mark.help-mark{background:rgba(201,168,76,.18);color:var(--gold-b);padding:0 2px
 
       <h2>AI detection not working</h2>
       <ul>
-        <li>Check your Claude API key in <strong>⚙ Settings → General</strong></li>
+        <li>Check your Claude API key in <strong>Settings → General</strong></li>
         <li>Make sure <strong>Online</strong> mode is selected in the titlebar</li>
         <li>If the API key is valid but detection is slow, switch to <strong>Offline</strong> mode for faster local keyword matching</li>
       </ul>
@@ -636,11 +1248,27 @@ mark.help-mark{background:rgba(201,168,76,.18);color:var(--gold-b);padding:0 2px
       <h2>Projection window shows blank screen after Go Live</h2>
       <p>Make sure a verse is loaded in <strong>Program Preview</strong> before turning Go Live ON. The projection only clears when Go Live is turned OFF — this is intentional to blank the screen cleanly.</p>
 
+      <h2>NDI not working</h2>
+      <ul>
+        <li>Make sure the NDI 6 SDK is installed (Windows: <code>C:\Program Files\NDI\NDI 6 SDK</code>, macOS: <code>/Library/NDI SDK for Apple/</code>)</li>
+        <li>Build the addon: run <code>build-ndi.bat</code> (Windows) or <code>bash build-ndi.sh</code> (macOS) in the ndi-addon folder</li>
+        <li>Check that the NDI Runtime is installed on the receiving machine (OBS/vMix PC)</li>
+        <li>Both machines must be on the same network</li>
+        <li>If NDI fails, AnchorCast automatically falls back to MJPEG streaming</li>
+      </ul>
+
+      <h2>Genius lyrics search not finding results</h2>
+      <ul>
+        <li>A Genius API key is required — get one free at <strong>genius.com/api-clients</strong></li>
+        <li>Make sure the key is set in your environment variables</li>
+        <li>Try searching with just the song title or just the artist name</li>
+      </ul>
+
       <h2>Remote control shows wrong IP address</h2>
       <ul>
         <li>Ensure your PC is connected to the same WiFi network as the phone</li>
         <li>If you have a VPN active, disable it — AnchorCast prefers real network adapters but a VPN can interfere</li>
-        <li>Check the IP shown in <strong>📱 Remote</strong> popover matches your machine's actual LAN IP (check in Windows Settings → Network)</li>
+        <li>Check the IP shown in <strong>Remote</strong> popover matches your machine's actual LAN IP</li>
       </ul>
 
       <h2>Settings window won't open</h2>
@@ -651,6 +1279,13 @@ mark.help-mark{background:rgba(201,168,76,.18);color:var(--gold-b);padding:0 2px
         <li>Restart the app — transcript history is auto-saved</li>
         <li>Check that <code>node_modules</code> folder exists. If not, run <code>npm install</code> in the AnchorCast folder</li>
         <li>Make sure Electron version is compatible: run <code>npx electron --version</code></li>
+      </ul>
+
+      <h2>Songs not displaying correctly</h2>
+      <ul>
+        <li>Check slide formatting — use blank lines between sections for slide breaks</li>
+        <li>Long lines may wrap differently on the projection screen depending on the theme's font size</li>
+        <li>Try switching to Slides view in Program Preview to check the layout before presenting</li>
       </ul>
     </div>
 
@@ -700,6 +1335,13 @@ function applyMarks(root, query){
 }
 
 function showSection(id){
+  const target = document.getElementById('sec-' + id);
+  if (target && target.classList.contains('hidden-by-search')) {
+    if (searchInput) searchInput.value = '';
+    chips.forEach(ch => ch.classList.toggle('active', ch.dataset.filter === 'all'));
+    sections.forEach(s => { clearMarks(s); s.classList.remove('hidden-by-search'); });
+    if (emptyState) emptyState.style.display = 'none';
+  }
   navItems.forEach(n => n.classList.toggle('active', n.dataset.section === id));
   sections.forEach(s => s.classList.toggle('active', s.id === 'sec-' + id));
   if (contentEl) contentEl.scrollTop = 0;
@@ -761,7 +1403,6 @@ document.querySelectorAll('.acc').forEach(acc => {
   });
 });
 
-// Keyboard helpers
 document.addEventListener('keydown', (e) => {
   if ((e.ctrlKey || e.metaKey) && e.key.toLowerCase() === 'f') {
     e.preventDefault();
@@ -774,7 +1415,6 @@ document.addEventListener('keydown', (e) => {
   }
 });
 
-// Start clean
 showSection('overview');
 setChipFilter('all');
 </script>
