@@ -139,7 +139,7 @@
 
     getSettings: () => api('GET', '/api/settings'),
     saveSettings: (s) => api('POST', '/api/settings', s),
-    openSettings: () => { window.open('/bible-manager.html', '_blank'); return Promise.resolve(); },
+    openSettings: () => { window.open('/settings.html', '_blank'); return Promise.resolve(); },
     getSettingsOpenParams: () => Promise.resolve({}),
 
     getThemes: () => api('GET', '/api/themes'),
