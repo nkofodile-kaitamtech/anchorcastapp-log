@@ -21,6 +21,7 @@ window.AIDetection = (() => {
   // When the preacher says "John 11" and later "verse 43", the orphan
   // "verse 43" is connected back to John 11 → John 11:43.
   let lastBookChapter = null;  // { book, chapter, timestamp }
+  let lastEmittedVerse = null;  // { book, chapter, verse, timestamp }
   const LAST_CONTEXT_TTL = 90000; // 90s — context expires after this
 
 
@@ -49,6 +50,9 @@ window.AIDetection = (() => {
     if (now - last < cooldownMs) return;
     recentEmits.set(key, now);
     if (recentEmits.size > 150) recentEmits.delete(recentEmits.keys().next().value);
+    if (det.book && det.chapter && det.verse) {
+      lastEmittedVerse = { book: det.book, chapter: det.chapter, verse: det.verse, timestamp: now };
+    }
     onDetection(det);
   }
 
@@ -578,6 +582,32 @@ Return [] if nothing detected. No markdown, no extra text.`;
       }
     }
 
+    // ── "Next verse" / "previous verse" detection ────────────────────────
+    // When the preacher says "next verse", "the following verse", "read on",
+    // etc., advance from the last emitted verse to the next one.
+    if (lastEmittedVerse && (Date.now() - lastEmittedVerse.timestamp) < LAST_CONTEXT_TTL) {
+      const lower = cleanLine.toLowerCase().replace(/[^a-z0-9\s]/g, ' ').replace(/\s+/g, ' ').trim();
+      const nextPat = /\b(?:next verse|the next verse|following verse|the following verse|verse after|read on|let us read on|lets read on|continue reading|read the next|and the next verse|move to the next verse|go to the next verse|look at the next verse)\b/i;
+      const prevPat = /\b(?:previous verse|the previous verse|verse before|go back a verse|back a verse|the verse before)\b/i;
+      const nextMatch = nextPat.test(lower);
+      const prevMatch = !nextMatch && prevPat.test(lower);
+      if (nextMatch || prevMatch) {
+        const delta = nextMatch ? 1 : -1;
+        const newVerse = lastEmittedVerse.verse + delta;
+        if (newVerse >= 1) {
+          const verseText = window.BibleDB?.getVerse(lastEmittedVerse.book, lastEmittedVerse.chapter, newVerse);
+          if (verseText) {
+            emit({
+              book: lastEmittedVerse.book, chapter: lastEmittedVerse.chapter, verse: newVerse,
+              ref: `${lastEmittedVerse.book} ${lastEmittedVerse.chapter}:${newVerse}`,
+              text: verseText, type: 'verbal', confidence: 0.93,
+            });
+            lastBookChapter = { book: lastEmittedVerse.book, chapter: lastEmittedVerse.chapter, timestamp: Date.now() };
+          }
+        }
+      }
+    }
+
     // Learned phrases always run — user-curated, low false-positive risk
     const windowHash = windowText.length + ':' + windowText.slice(-80);
     if (windowHash !== lastWindowHash) {
@@ -627,6 +657,7 @@ Return [] if nothing detected. No markdown, no extra text.`;
     recentLines   = [];
     lastWindowHash = '';
     lastBookChapter = null;
+    lastEmittedVerse = null;
   }
 
   async function generateSermonNotes(transcript, title = '') {

@@ -32,6 +32,13 @@ Multi-layer Bible verse detection from live sermon transcript. Two distinct mode
 - Lower threshold (score ≥12) since the trigger phrase signals high likelihood of a Bible quote
 - Runs alongside Claude (online) or content search (offline)
 
+**Sequential navigation** — "next verse" / "previous verse" detection:
+- Tracks `lastEmittedVerse` (book, chapter, verse, timestamp) across all detection types
+- When preacher says "next verse", "the following verse", "read on", "continue reading", etc., emits the next verse from the last detected one
+- Also supports "previous verse", "go back a verse", "the verse before"
+- 90s TTL — context expires if no verse was detected recently
+- Updates `lastBookChapter` context so orphan "verse N" references continue to work
+
 Rolling window: 6 lines (~18s context); emit cooldowns: 10s direct, 45s others; min confidence: 0.55
 Cross-method dedup: cooldown keyed on ref only (not type)
 Biblical word corrections in app.js (`_BIBLICAL_FIXES`) fix common Whisper mishearings before detection, including: "resolutions/revolution" → "Revelation" (only when followed by chapter/number), "releasing" → "risen", "green" → "grave", KJV archaic forms, "Holy Ghost" variants, "Lamb of God" variants
