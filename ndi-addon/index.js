@@ -10,13 +10,32 @@ let _addon     = null;
 let _available = false;
 let _error     = null;
 
+function ensureDylibPath() {
+  if (process.platform !== 'darwin') return;
+  const dylibCandidates = [
+    path.join(__dirname, 'build', 'Release'),
+    process.resourcesPath || '',
+    '/Library/NDI SDK for Apple/lib/macOS',
+  ];
+  for (const dir of dylibCandidates) {
+    const dylib = path.join(dir, 'libndi.dylib');
+    try {
+      if (fs.existsSync(dylib)) {
+        const current = process.env.DYLD_LIBRARY_PATH || '';
+        if (!current.includes(dir)) {
+          process.env.DYLD_LIBRARY_PATH = dir + (current ? ':' + current : '');
+        }
+        return;
+      }
+    } catch (_) {}
+  }
+}
+
 function tryLoad() {
+  ensureDylibPath();
   const candidates = [
-    // Development: ndi-addon/build/Release/ndi_sender.node
     path.join(__dirname, 'build', 'Release', 'ndi_sender.node'),
-    // Packaged app: resources/ndi_sender.node (electron-builder extraResources)
     path.join(process.resourcesPath || '', 'ndi_sender.node'),
-    // Same directory as this file
     path.join(__dirname, 'ndi_sender.node'),
   ];
 

@@ -44,18 +44,35 @@ function ensureWhisperPrepared() {
 }
 
 function ensureNdiBuilt() {
-  if (!isWin || process.env.SKIP_NDI_BUILD === '1') return true;
-  const nodeFile = path.join(root, 'ndi-addon', 'build', 'Release', 'ndi_sender.node');
-  const dllFile  = path.join(root, 'ndi-addon', 'build', 'Release', 'Processing.NDI.Lib.x64.dll');
-  if (exists(nodeFile) && exists(dllFile)) {
-    console.log('[prepare-build] NDI addon already built.');
-    return true;
-  }
-
+  if (process.env.SKIP_NDI_BUILD === '1') return true;
+  const isMac = process.platform === 'darwin' || process.argv.includes('--mac');
   const ndiAddonDir = path.join(root, 'ndi-addon');
-  const sdkHeader = 'C:\\Program Files\\NDI\\NDI 6 SDK\\Include\\Processing.NDI.Lib.h';
-  if (!exists(sdkHeader)) {
-    console.warn('[prepare-build] NDI 6 SDK not found. Skipping NDI build (MJPEG fallback only).');
+  const nodeFile = path.join(ndiAddonDir, 'build', 'Release', 'ndi_sender.node');
+
+  if (isWin) {
+    const dllFile = path.join(ndiAddonDir, 'build', 'Release', 'Processing.NDI.Lib.x64.dll');
+    if (exists(nodeFile) && exists(dllFile)) {
+      console.log('[prepare-build] NDI addon already built.');
+      return true;
+    }
+    const sdkHeader = 'C:\\Program Files\\NDI\\NDI 6 SDK\\Include\\Processing.NDI.Lib.h';
+    if (!exists(sdkHeader)) {
+      console.warn('[prepare-build] NDI 6 SDK not found. Skipping NDI build (MJPEG fallback only).');
+      return true;
+    }
+  } else if (isMac) {
+    const dylibFile = path.join(ndiAddonDir, 'build', 'Release', 'libndi.dylib');
+    if (exists(nodeFile)) {
+      console.log('[prepare-build] NDI addon already built.');
+      return true;
+    }
+    const sdkHeader = '/Library/NDI SDK for Apple/include/Processing.NDI.Lib.h';
+    if (!exists(sdkHeader)) {
+      console.warn('[prepare-build] NDI SDK for Apple not found. Skipping NDI build (MJPEG fallback only).');
+      return true;
+    }
+  } else {
+    console.log('[prepare-build] NDI addon build not configured for this platform, skipping.');
     return true;
   }
 
@@ -68,9 +85,10 @@ function ensureNdiBuilt() {
   console.log('[prepare-build] Installing ndi-addon dependencies...');
   run('npm', ['install', '--ignore-scripts'], { cwd: ndiAddonDir });
 
+  const arch = isMac ? (process.arch || 'x64') : 'x64';
   if (electronVer) {
-    console.log(`[prepare-build] Building NDI addon for Electron ${electronVer}...`);
-    const res = run('node-gyp', ['rebuild', `--target=${electronVer}`, '--arch=x64', '--dist-url=https://electronjs.org/headers'], { cwd: ndiAddonDir });
+    console.log(`[prepare-build] Building NDI addon for Electron ${electronVer} (${arch})...`);
+    const res = run('node-gyp', ['rebuild', `--target=${electronVer}`, `--arch=${arch}`, '--dist-url=https://electronjs.org/headers'], { cwd: ndiAddonDir });
     if (!res.ok) {
       console.warn('[prepare-build] NDI addon build (Electron target) failed. Trying system Node fallback...');
       const res2 = run('node-gyp', ['rebuild'], { cwd: ndiAddonDir });
@@ -81,15 +99,16 @@ function ensureNdiBuilt() {
     }
   } else {
     console.log('[prepare-build] Building NDI addon for system Node.js...');
-    const buildBat = path.join(ndiAddonDir, 'build-ndi.bat');
-    if (!exists(buildBat)) {
-      console.warn('[prepare-build] build-ndi.bat not found, skipping NDI prep.');
-      return true;
-    }
-    const res = run('cmd.exe', ['/c', buildBat], { cwd: ndiAddonDir });
-    if (!res.ok) {
-      console.warn('[prepare-build] NDI addon build failed. Build will continue with MJPEG fallback only.');
-      return false;
+    if (isWin) {
+      const buildBat = path.join(ndiAddonDir, 'build-ndi.bat');
+      if (!exists(buildBat)) { console.warn('[prepare-build] build-ndi.bat not found, skipping.'); return true; }
+      const res = run('cmd.exe', ['/c', buildBat], { cwd: ndiAddonDir });
+      if (!res.ok) { console.warn('[prepare-build] NDI build failed. MJPEG fallback only.'); return false; }
+    } else {
+      const buildSh = path.join(ndiAddonDir, 'build-ndi.sh');
+      if (!exists(buildSh)) { console.warn('[prepare-build] build-ndi.sh not found, skipping.'); return true; }
+      const res = run('bash', [buildSh], { cwd: ndiAddonDir });
+      if (!res.ok) { console.warn('[prepare-build] NDI build failed. MJPEG fallback only.'); return false; }
     }
   }
   return true;

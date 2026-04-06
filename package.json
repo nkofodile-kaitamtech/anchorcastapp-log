@@ -15,7 +15,9 @@
     "build": "electron-builder --win --mac",
     "pack": "electron-builder --dir",
     "prepare:build:win": "node scripts/prepare-build.js --win",
+    "prepare:build:mac": "node scripts/prepare-build.js --mac",
     "prebuild:win": "npm run prepare:build:win",
+    "prebuild:mac": "npm run prepare:build:mac",
     "prepack": "node scripts/prepare-build.js"
   },
   "dependencies": {
@@ -36,7 +38,8 @@
       "ndi-addon/index.js",
       "ndi-addon/package.json",
       "ndi-addon/build/Release/ndi_sender.node",
-      "ndi-addon/build/Release/Processing.NDI.Lib.x64.dll"
+      "ndi-addon/build/Release/Processing.NDI.Lib.x64.dll",
+      "ndi-addon/build/Release/libndi.dylib"
     ],
     "win": {
       "target": [
@@ -103,6 +106,10 @@
       {
         "from": "ndi-addon/build/Release/Processing.NDI.Lib.x64.dll",
         "to": "Processing.NDI.Lib.x64.dll"
+      },
+      {
+        "from": "ndi-addon/build/Release/libndi.dylib",
+        "to": "libndi.dylib"
       }
     ],
     "asarUnpack": [
