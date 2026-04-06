@@ -461,15 +461,22 @@ let rendererPort  = 0;
 async function startRendererServer() {
   return new Promise((resolve) => {
     const rendererDir = path.join(__dirname, 'renderer');
+    const assetsDir = path.join(__dirname, '..', 'assets');
     rendererServer = http.createServer((req, res) => {
-      // Simple static file server for the renderer
       let urlPath;
       try { urlPath = decodeURIComponent((req.url || '/').split('?')[0]); }
       catch(_) { res.writeHead(400); res.end('Bad Request'); return; }
-      let filePath = path.resolve(path.join(rendererDir, urlPath === '/' ? 'index.html' : urlPath));
-      // Prevent path traversal
-      if (!filePath.startsWith(rendererDir + path.sep) && filePath !== rendererDir) {
-        res.writeHead(403); res.end(); return;
+      let filePath;
+      if (urlPath.startsWith('/assets/')) {
+        filePath = path.resolve(path.join(assetsDir, urlPath.slice(8)));
+        if (!filePath.startsWith(assetsDir + path.sep) && filePath !== assetsDir) {
+          res.writeHead(403); res.end(); return;
+        }
+      } else {
+        filePath = path.resolve(path.join(rendererDir, urlPath === '/' ? 'index.html' : urlPath));
+        if (!filePath.startsWith(rendererDir + path.sep) && filePath !== rendererDir) {
+          res.writeHead(403); res.end(); return;
+        }
       }
       fs.readFile(filePath, (err, data) => {
         if (err) { res.writeHead(404); res.end(); return; }
@@ -502,7 +509,11 @@ function createSplashWindow(){
     icon: APP_ICON,
     webPreferences:{ nodeIntegration:false, contextIsolation:true, backgroundThrottling:false }
   });
-  splashWindow.loadFile(path.join(__dirname,'renderer','splash.html'));
+  if (rendererPort) {
+    splashWindow.loadURL(`http://127.0.0.1:${rendererPort}/splash.html`);
+  } else {
+    splashWindow.loadFile(path.join(__dirname,'renderer','splash.html'));
+  }
   splashWindow.once('ready-to-show', ()=>{ try{ if(splashWindow && !splashWindow.isDestroyed()) splashWindow.show(); }catch(e){} });
   splashWindow.setMenu(null);
   splashWindow.on('closed',()=>{ splashWindow=null; });
