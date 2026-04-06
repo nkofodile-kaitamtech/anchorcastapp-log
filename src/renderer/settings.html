@@ -8,6 +8,7 @@
              style-src 'self' 'unsafe-inline' https://fonts.googleapis.com;
              img-src 'self' data: blob: https:;">
   <title>AnchorCast Options</title>
+  <script src="js/electron-shim.js"></script>
   <link href="https://fonts.googleapis.com/css2?family=Cinzel:wght@400;600&family=DM+Sans:wght@300;400;500;600&display=swap" rel="stylesheet">
   <link rel="stylesheet" href="css/app.css">
   <link rel="stylesheet" href="css/anchorcast-theme.css">
@@ -725,7 +726,7 @@
 <div class="bottom-bar">
   <div class="version" id="versionInfo">AnchorCast v1.1.0</div>
   <div class="bottom-sp"></div>
-  <button class="btn-cancel" onclick="window.close()">Cancel</button>
+  <button class="btn-cancel" onclick="if(window.electronAPI?.isWeb){if(window.opener)window.close();else window.location.href='/';}else window.close();">Cancel</button>
   <button class="btn-save" onclick="saveAndClose()">Save Settings</button>
 </div>
 
@@ -1601,7 +1602,19 @@ async function saveAndClose() {
       await window.electronAPI.startWhisper(resolved);
     }
   } catch (_) {}
-  window.close();
+  if (window.electronAPI?.isWeb) {
+    const bar = document.querySelector('.bottom-bar');
+    if (bar) {
+      const msg = document.createElement('span');
+      msg.textContent = '✓ Settings saved';
+      msg.style.cssText = 'color:#2ecc71;font-size:12px;font-weight:600;margin-right:8px';
+      bar.insertBefore(msg, bar.querySelector('.btn-cancel'));
+      setTimeout(() => msg.remove(), 3000);
+    }
+    try { window.close(); } catch(_) {}
+  } else {
+    window.close();
+  }
 }
 
 
