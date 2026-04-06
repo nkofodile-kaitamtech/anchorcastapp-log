@@ -2355,6 +2355,7 @@ function defaultSettings(){
     overlayTextOnMediaLowerThird:false,
     overlayTextOnMediaDim:35,
     hideGetStarted:false,
+    geniusApiKey:'',
     ndiSourceName:'AnchorCast',
     httpPort:8080,remoteEnabled:true,ndiEnabled:false,
     remoteRequireAuth:true,
@@ -5466,11 +5467,21 @@ ipcMain.handle('get-song-library-info', () => {
 
 // ── Genius Lyrics Search ───────────────────────────────────────────────────────
 // Runs in main process: no CORS, API key never sent to renderer.
-const GENIUS_API_KEY = process.env.GENIUS_API_KEY || '';
+function _getGeniusApiKey() {
+  if (process.env.GENIUS_API_KEY) return process.env.GENIUS_API_KEY;
+  try {
+    if (fs.existsSync(SETTINGS_FILE)) {
+      const s = JSON.parse(fs.readFileSync(SETTINGS_FILE, 'utf-8'));
+      if (s.geniusApiKey) return s.geniusApiKey;
+    }
+  } catch (_) {}
+  return '';
+}
 
 ipcMain.handle('genius-search', async (_, { query }) => {
   if (!query || !query.trim()) return { results: [] };
-  if (!GENIUS_API_KEY) return { error: 'GENIUS_API_KEY not configured', results: [] };
+  const GENIUS_API_KEY = _getGeniusApiKey();
+  if (!GENIUS_API_KEY) return { error: 'Genius API key not configured. Add it in Settings → AI & Transcription.', results: [] };
   try {
     const url = `https://api.genius.com/search?q=${encodeURIComponent(query.trim())}&per_page=10`;
     const data = await new Promise((resolve, reject) => {

@@ -54,6 +54,7 @@ Biblical word corrections in app.js (`_BIBLICAL_FIXES`) fix common Whisper mishe
 - "Search Lyrics" button in the Song Manager header opens a search overlay
 - Uses **Genius API** for search (returns song title, artist, album art thumbnails) and **lyrics.ovh** for lyrics fetching (free, reliable)
 - Server-side proxy endpoints: `/api/genius/search?q=...` and `/api/genius/lyrics?artist=...&title=...`
+- **Genius API Key**: Configurable in Settings → Audio & AI → "Genius API Key" field. Also reads from `process.env.GENIUS_API_KEY` as a higher-priority fallback. Saved as `geniusApiKey` in settings.json.
 - Flow: search → click result to preview lyrics → click "Add to Library" to import with auto-parsed slides
 - Race condition protection via token-based async guards; 10s/15s fetch timeouts; sanitized error responses
 - Requires `GENIUS_API_KEY` environment variable (free from genius.com/api-clients)

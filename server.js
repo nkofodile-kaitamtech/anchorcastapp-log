@@ -58,6 +58,7 @@ app.get('/api/settings', (req, res) => {
     presTheme: null,
     claudeApiKey: '',
     deepgramApiKey: '',
+    geniusApiKey: '',
     hideGetStarted: false,
   };
   const settings = Object.assign({}, defaults, readJSON(SETTINGS_FILE));
@@ -114,12 +115,20 @@ app.post('/api/songs', (req, res) => {
 });
 
 // ── Genius Lyrics Search API ──────────────────────────────────────────────────
-const GENIUS_API_KEY = process.env.GENIUS_API_KEY || '';
+function getGeniusApiKey() {
+  if (process.env.GENIUS_API_KEY) return process.env.GENIUS_API_KEY;
+  try {
+    const s = readJSON(SETTINGS_FILE, {});
+    if (s.geniusApiKey) return s.geniusApiKey;
+  } catch (_) {}
+  return '';
+}
 
 app.get('/api/genius/search', async (req, res) => {
   const q = (req.query.q || '').trim();
   if (!q) return res.json({ hits: [] });
-  if (!GENIUS_API_KEY) return res.status(500).json({ error: 'Genius API key not configured' });
+  const GENIUS_API_KEY = getGeniusApiKey();
+  if (!GENIUS_API_KEY) return res.status(500).json({ error: 'Genius API key not configured. Add it in Settings → AI & Transcription.' });
   try {
     const url = `https://api.genius.com/search?q=${encodeURIComponent(q)}&per_page=10`;
     const controller = new AbortController();
