@@ -1351,6 +1351,7 @@ function setChipFilter(filter){
   chips.forEach(ch => ch.classList.toggle('active', ch.dataset.filter === filter));
   const query = (searchInput?.value || '').trim().toLowerCase();
   let visibleCount = 0;
+  const visibleSectionIds = new Set();
   sections.forEach(section => {
     clearMarks(section);
     const text = section.innerText.toLowerCase();
@@ -1361,8 +1362,23 @@ function setChipFilter(filter){
     section.classList.toggle('hidden-by-search', !visible);
     if (visible) {
       visibleCount += 1;
+      visibleSectionIds.add(section.id.replace(/^sec-/, ''));
       if (query) applyMarks(section, query);
     }
+  });
+  navItems.forEach(nav => {
+    const sectionId = nav.dataset.section;
+    const match = visibleSectionIds.has(sectionId);
+    nav.style.display = match ? '' : 'none';
+  });
+  document.querySelectorAll('.nav-section').forEach(heading => {
+    let sibling = heading.nextElementSibling;
+    let anyVisible = false;
+    while (sibling && !sibling.classList.contains('nav-section')) {
+      if (sibling.classList.contains('nav-item') && sibling.style.display !== 'none') anyVisible = true;
+      sibling = sibling.nextElementSibling;
+    }
+    heading.style.display = anyVisible ? '' : 'none';
   });
   if (emptyState) emptyState.style.display = visibleCount ? 'none' : 'block';
 
