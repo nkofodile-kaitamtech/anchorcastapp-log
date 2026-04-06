@@ -31,8 +31,16 @@ if %errorlevel% neq 0 (
     exit /b 1
 )
 
-echo   Building native addon...
-node-gyp rebuild
+echo   Detecting Electron version...
+for /f "tokens=*" %%i in ('node -e "try{console.log(require('../node_modules/electron/package.json').version)}catch(e){console.log('')}"') do set ELECTRON_VER=%%i
+
+if defined ELECTRON_VER if not "%ELECTRON_VER%"=="" (
+    echo   Building native addon for Electron %ELECTRON_VER%...
+    node-gyp rebuild --target=%ELECTRON_VER% --arch=x64 --dist-url=https://electronjs.org/headers
+) else (
+    echo   Building native addon for system Node.js...
+    node-gyp rebuild
+)
 if %errorlevel% neq 0 (
     echo.
     echo   Build failed. Common fixes:

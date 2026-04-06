@@ -51,16 +51,46 @@ function ensureNdiBuilt() {
     console.log('[prepare-build] NDI addon already built.');
     return true;
   }
-  const buildBat = path.join(root, 'ndi-addon', 'build-ndi.bat');
-  if (!exists(buildBat)) {
-    console.warn('[prepare-build] build-ndi.bat not found, skipping NDI prep.');
+
+  const ndiAddonDir = path.join(root, 'ndi-addon');
+  const sdkHeader = 'C:\\Program Files\\NDI\\NDI 6 SDK\\Include\\Processing.NDI.Lib.h';
+  if (!exists(sdkHeader)) {
+    console.warn('[prepare-build] NDI 6 SDK not found. Skipping NDI build (MJPEG fallback only).');
     return true;
   }
-  console.log('[prepare-build] Running official NDI addon build...');
-  const res = run('cmd.exe', ['/c', buildBat], { cwd: path.join(root, 'ndi-addon') });
-  if (!res.ok) {
-    console.warn('[prepare-build] NDI addon build failed. Build will continue with MJPEG fallback only.');
-    return false;
+
+  let electronVer = '';
+  try {
+    const epkg = path.join(root, 'node_modules', 'electron', 'package.json');
+    if (exists(epkg)) electronVer = JSON.parse(fs.readFileSync(epkg, 'utf8')).version || '';
+  } catch (_) {}
+
+  console.log('[prepare-build] Installing ndi-addon dependencies...');
+  run('npm', ['install', '--ignore-scripts'], { cwd: ndiAddonDir });
+
+  if (electronVer) {
+    console.log(`[prepare-build] Building NDI addon for Electron ${electronVer}...`);
+    const res = run('node-gyp', ['rebuild', `--target=${electronVer}`, '--arch=x64', '--dist-url=https://electronjs.org/headers'], { cwd: ndiAddonDir });
+    if (!res.ok) {
+      console.warn('[prepare-build] NDI addon build (Electron target) failed. Trying system Node fallback...');
+      const res2 = run('node-gyp', ['rebuild'], { cwd: ndiAddonDir });
+      if (!res2.ok) {
+        console.warn('[prepare-build] NDI addon build failed entirely. Build will continue with MJPEG fallback only.');
+        return false;
+      }
+    }
+  } else {
+    console.log('[prepare-build] Building NDI addon for system Node.js...');
+    const buildBat = path.join(ndiAddonDir, 'build-ndi.bat');
+    if (!exists(buildBat)) {
+      console.warn('[prepare-build] build-ndi.bat not found, skipping NDI prep.');
+      return true;
+    }
+    const res = run('cmd.exe', ['/c', buildBat], { cwd: ndiAddonDir });
+    if (!res.ok) {
+      console.warn('[prepare-build] NDI addon build failed. Build will continue with MJPEG fallback only.');
+      return false;
+    }
   }
   return true;
 }
