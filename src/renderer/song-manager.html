@@ -86,7 +86,7 @@ body{background:var(--void);font-family:'DM Sans',sans-serif;color:var(--text)}
 /* ── Genius search overlay ── */
 .genius-overlay{position:fixed;inset:0;background:rgba(0,0,0,.75);z-index:200;display:none;align-items:center;justify-content:center}
 .genius-overlay.open{display:flex}
-.genius-box{background:var(--panel);border:1px solid var(--border-lit);border-radius:12px;width:680px;max-height:88vh;display:flex;flex-direction:column;box-shadow:0 24px 64px rgba(0,0,0,.6)}
+.genius-box{background:var(--panel);border:1px solid var(--border-lit);border-radius:12px;width:780px;height:82vh;max-height:720px;display:flex;flex-direction:column;box-shadow:0 24px 64px rgba(0,0,0,.6)}
 .genius-hdr{padding:13px 16px;border-bottom:1px solid var(--border);display:flex;align-items:center;justify-content:space-between;flex-shrink:0}
 .genius-title{font-family:'Cinzel',serif;font-size:13px;color:var(--gold-bright);display:flex;align-items:center;gap:8px}
 .genius-body{display:flex;flex:1;min-height:0}
@@ -126,10 +126,9 @@ body{background:var(--void);font-family:'DM Sans',sans-serif;color:var(--text)}
 <div class="hdr">
   <button class="btn-sm" onclick="if(window.electronAPI?.isWeb){if(window.opener)window.close();else window.location.href='/';}else window.close();" style="padding:5px 10px;margin-right:4px" title="Back to app">← Back</button>
   <div class="hdr-title">🎵 Song Manager</div>
-  <button class="btn-sm" onclick="openImport()">↑ Paste / Import</button>
   <button class="btn-sm" onclick="openGeniusSearch()" style="border-color:rgba(201,168,76,.4);color:var(--gold)">🔍 Search Lyrics</button>
+  <button class="btn-sm" onclick="openImport()">↑ Paste / Import</button>
   <button class="btn-sm" onclick="importSongsFile()">⇪ Import Files</button>
-  <button class="btn-sm" onclick="exportSongsTxt()">⇩ Export EasyWorship TXT</button>
   <button class="btn-sm" onclick="exportSongsJson()">⇩ Export JSON</button>
   <button class="btn-save" onclick="saveSongs()" style="padding:5px 14px">✓ Save All</button>
 </div>
@@ -832,30 +831,6 @@ async function importSongsFile() {
   }
 }
 
-async function exportSongsTxt() {
-  if (window.electronAPI?.isWeb) {
-    const txt = songs.map(s => {
-      const header = s.title + (s.author ? ' - ' + s.author : '');
-      const body = (s.sections || []).map(sec => {
-        const label = sec.label ? '[' + sec.label + ']\n' : '';
-        return label + (sec.lines || []).join('\n');
-      }).join('\n\n');
-      return header + '\n\n' + body;
-    }).join('\n\n---\n\n');
-    const blob = new Blob([txt], { type: 'text/plain' });
-    const a = document.createElement('a');
-    a.href = URL.createObjectURL(blob);
-    a.download = 'anchorcast-songs.txt';
-    a.click();
-    URL.revokeObjectURL(a.href);
-    showToast(`✓ Exported ${songs.length} song(s)`);
-    return;
-  }
-  if (!window.electronAPI?.exportSongs) { showToast('⚠ Export not available'); return; }
-  const res = await window.electronAPI.exportSongs({ mode: 'easyworship-txt' });
-  if (res?.success) showToast(`✓ Exported ${res.count || 0} song(s)`);
-  else if (!res?.canceled) showToast(`⚠ ${res?.error || 'Export failed'}`);
-}
 
 async function exportSongsJson() {
   if (window.electronAPI?.isWeb) {
