@@ -5530,20 +5530,71 @@ ipcMain.handle('genius-search', async (_, q) => {
   } catch (e) { return { error: 'Search request failed' }; }
 });
 
-ipcMain.handle('genius-lyrics', async (_, { artist, title }) => {
-  if (!artist || !title) return { error: 'Missing artist or title' };
+function _cleanGeniusHtml(html) {
+  let text = html
+    .replace(/<br\s*\/?>/gi, '\n')
+    .replace(/<\/p>/gi, '\n\n')
+    .replace(/<\/div>/gi, '\n')
+    .replace(/<[^>]+>/g, '')
+    .replace(/&#x27;/g, "'").replace(/&amp;/g, '&').replace(/&lt;/g, '<').replace(/&gt;/g, '>').replace(/&quot;/g, '"').replace(/&#(\d+);/g, (_, n) => String.fromCharCode(+n))
+    .replace(/\[([^\]]+)\]/g, '\n[$1]\n');
+  const lines = text.split('\n').map(l => l.trim());
+  const cleaned = [];
+  let prevBlank = false;
+  for (const line of lines) {
+    if (!line) { if (!prevBlank && cleaned.length) { cleaned.push(''); prevBlank = true; } }
+    else { cleaned.push(line); prevBlank = false; }
+  }
+  while (cleaned.length && !cleaned[cleaned.length - 1]) cleaned.pop();
+  while (cleaned.length && !cleaned[0]) cleaned.shift();
+  return cleaned.join('\n');
+}
+
+async function _fetchGeniusLyricsDirect(pageUrl) {
+  if (!pageUrl) return null;
+  try {
+    const parsed = new URL(pageUrl);
+    if (parsed.protocol !== 'https:' || !['genius.com', 'www.genius.com'].includes(parsed.hostname)) return null;
+    const controller = new AbortController();
+    const timeout = setTimeout(() => controller.abort(), 15000);
+    const resp = await fetch(pageUrl, {
+      headers: { 'User-Agent': 'Mozilla/5.0 (Windows NT 10.0; Win64; x64) AppleWebKit/537.36 (KHTML, like Gecko) Chrome/120.0.0.0 Safari/537.36' },
+      signal: controller.signal
+    });
+    clearTimeout(timeout);
+    if (!resp.ok) return null;
+    const html = await resp.text();
+    const containerMatch = html.match(/data-lyrics-container="true"[^>]*>([\s\S]*?)<\/div>/gi);
+    if (containerMatch && containerMatch.length) {
+      const raw = containerMatch.map(m => m.replace(/^[^>]*>/, '').replace(/<\/div>$/i, '')).join('\n');
+      const lyrics = _cleanGeniusHtml(raw);
+      if (lyrics.length > 40) return lyrics;
+    }
+    const jsonMatch = html.match(/"lyrics":\s*\{[^}]*"plain":\s*"((?:[^"\\]|\\.)*)"/);
+    if (jsonMatch) {
+      const lyrics = JSON.parse('"' + jsonMatch[1] + '"').trim();
+      if (lyrics.length > 40) return lyrics;
+    }
+    const ogMatch = html.match(/<meta\s+property="og:description"\s+content="([^"]+)"/i);
+    if (ogMatch) {
+      const lyrics = ogMatch[1].replace(/\\n/g, '\n').trim();
+      if (lyrics.length > 40) return lyrics;
+    }
+    return null;
+  } catch (_) { return null; }
+}
+
+async function _fetchLyricsOvh(artist, title) {
   try {
     const url = `https://api.lyrics.ovh/v1/${encodeURIComponent(artist)}/${encodeURIComponent(title)}`;
     const controller = new AbortController();
     const timeout = setTimeout(() => controller.abort(), 15000);
     const resp = await fetch(url, { signal: controller.signal });
     clearTimeout(timeout);
-    if (resp.status === 404) return { error: 'Lyrics not found for this song' };
-    if (resp.status === 429) return { error: 'Rate limited — try again shortly' };
-    if (!resp.ok) return { error: 'Lyrics service unavailable' };
+    if (!resp.ok) return null;
     const data = await resp.json();
     let lyrics = (data.lyrics || '').trim();
-    if (!lyrics) return { error: 'No lyrics available' };
+    if (!lyrics) return null;
     const lines = lyrics.split('\n').map(l => l.trim());
     const cleaned = [];
     let prevBlank = false;
@@ -5553,8 +5604,16 @@ ipcMain.handle('genius-lyrics', async (_, { artist, title }) => {
     }
     while (cleaned.length && !cleaned[cleaned.length - 1]) cleaned.pop();
     while (cleaned.length && !cleaned[0]) cleaned.shift();
-    return { lyrics: cleaned.join('\n') };
-  } catch (e) { return { error: 'Lyrics request failed' }; }
+    return cleaned.join('\n');
+  } catch (_) { return null; }
+}
+
+ipcMain.handle('genius-fetch-lyrics', async (_, { artist, title, url }) => {
+  if (!artist && !title) return { error: 'Missing artist or title' };
+  let lyrics = await _fetchGeniusLyricsDirect(url);
+  if (!lyrics) lyrics = await _fetchLyricsOvh(artist, title);
+  if (!lyrics) return { error: 'Lyrics not found for this song' };
+  return { lyrics };
 });
 
 // ── Media ─────────────────────────────────────────────────────────────────────

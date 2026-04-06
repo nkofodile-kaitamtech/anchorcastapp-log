@@ -1081,8 +1081,8 @@ async function _geniusSearchApi(q) {
   const resp = await fetch(`/api/genius/search?q=${encodeURIComponent(q)}`);
   return await resp.json();
 }
-async function _geniusLyricsApi(artist, title) {
-  if (window.electronAPI?.geniusLyrics) return await window.electronAPI.geniusLyrics({ artist, title });
+async function _geniusLyricsApi(artist, title, url) {
+  if (window.electronAPI?.geniusFetchLyrics) return await window.electronAPI.geniusFetchLyrics({ artist, title, url });
   const resp = await fetch(`/api/genius/lyrics?artist=${encodeURIComponent(artist)}&title=${encodeURIComponent(title)}`);
   return await resp.json();
 }
@@ -1128,7 +1128,7 @@ async function previewGeniusHit(idx) {
   titleEl.textContent = `${hit.title} — ${hit.artist}`;
   lyricsEl.innerHTML = '<span class="gs-spinner"></span> Loading lyrics…';
   try {
-    const data = await _geniusLyricsApi(hit.artist, hit.title);
+    const data = await _geniusLyricsApi(hit.artist, hit.title, hit.url);
     if (token !== _geniusPreviewToken) return;
     if (data.error) { lyricsEl.textContent = `Could not load lyrics: ${data.error}`; return; }
     _geniusPreviewLyrics = data.lyrics || '';

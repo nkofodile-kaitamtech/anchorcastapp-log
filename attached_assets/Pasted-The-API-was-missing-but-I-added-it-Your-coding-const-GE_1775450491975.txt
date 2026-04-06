@@ -1,0 +1,22 @@
+The API was missing but I added it
+Your coding: const GENIUS_API_KEY = process.env.GENIUS_API_KEY || '';
+Mine : const GENIUS_API_KEY = 'ZhVIj9x8Sb0o2DdGZ9_g2AhsWx37-6lNv3AATSUGKIjQCdgaG7qAUoAcOdjMFPM2';
+
+and it works. 
+
+I have achieved this task using this approach
+
+The plan:
+
+main.js — Add genius-search and genius-fetch-lyrics IPC handlers that call Genius API from the main process (no CORS issues, key stays server-side)
+preload.js — Expose geniusSearch and geniusFetchLyrics
+song-manager.html — Add a "🔍 Search Lyrics" button that opens a Genius search overlay with live search results, preview pane, and one-click "Add to Library"
+
+
+Architecture — 3 files changed
+main.js — 2 new IPC handlers + 4 helper functions
+genius-search: Calls api.genius.com/search with your API key from the main process. The key never touches the renderer — no CORS, no key exposure. Returns up to 10 results with title, artist, thumbnail URL, and the Genius song page URL.
+genius-fetch-lyrics: Fetches the Genius song HTML page (also from main process, so no CORS). Extracts lyrics using a 3-strategy parser — first tries data-lyrics-container="true" divs (current Genius format), falls back to embedded JSON state, then falls back to the og:description meta tag. _cleanGeniusHtml() strips all HTML tags, converts <br> to newlines, decodes entities, and reformats [Verse 1] / [Chorus] markers onto their own lines so parseLyrics() picks them up correctly.
+preload.js — 2 new entries expose geniusSearch and geniusFetchLyrics to the renderer.
+song-manager.html — overlay + JS
+The overlay is a two-column modal: left panel has the search input and scrollable results list with thumbnails; right panel shows the selected song's full lyrics in a scrollable pre-formatted view. Once lyrics are loaded, ✚ Add to Library becomes enabled. Clicking it calls parseLyrics() with the fetched text (which auto-detects [Verse 1], [Chorus] etc. and splits into slides), calls ensureSongSchema(), prepends to the songs array, saves, and closes the overlay — exactly the same flow as the existing paste import
