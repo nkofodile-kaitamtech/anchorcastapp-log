@@ -2270,7 +2270,7 @@ function showShortcuts(){
 function showAbout(){
   dialog.showMessageBox(mainWindow,{
     type:'info',title:'AnchorCast',message:'AnchorCast v1.1.0',
-    detail:'AI-powered live sermon transcript & Bible verse display.\n\nFeatures: Live Transcription · AI Verse Detection · Remote Control (HTTP) · External Output · Theme Designer · Sermon History · 6 Translations\n\nBuilt for churches everywhere.',
+    detail:'AI-powered worship presentation, live sermon transcription & Bible verse display.\n\nFeatures: Live Transcription · AI Verse Detection · Song Manager · Presentation Editor · NDI Output · Remote Control · Theme Designer · Sermon Intelligence · Analytics\n\nDeveloped by Godbless Keku & NK Ofodile\n\nFree & open source\nhttps://github.com/gbkeku/anchorcastapp\n\nBuilt for churches everywhere.',
     buttons:['OK'],
   });
 }
