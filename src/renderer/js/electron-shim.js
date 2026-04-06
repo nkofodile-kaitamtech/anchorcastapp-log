@@ -93,7 +93,6 @@
   const noopFalse = () => Promise.resolve(false);
 
   let _projectionWindow = null;
-
   let _projClosePoller = null;
 
   function _startClosePolling() {
@@ -157,23 +156,38 @@
     saveDetectionFeedback: noop,
     saveDetectionPhrase: noop,
 
-    geniusSearch: async ({ query }) => {
+    geniusSearch: async ({ query } = {}) => {
       if (!query || !query.trim()) return { results: [] };
       try {
-        const data = await api('GET', `/api/genius/search?q=${encodeURIComponent(query.trim())}`);
-        return { results: data.hits || [] };
-      } catch (e) { return { error: e.message, results: [] }; }
+        const r = await fetch('/api/genius/search?q=' + encodeURIComponent(query.trim()));
+        const data = await r.json();
+        if (data.error) return { error: data.error, results: [] };
+        const results = (data.hits || []).map(h => ({
+          id:        h.id,
+          title:     h.title     || '',
+          artist:    h.artist    || '',
+          thumbnail: h.thumbnail || '',
+          url:       h.url       || '',
+          path:      h.path      || '',
+          fullTitle: h.title && h.artist ? `${h.title} by ${h.artist}` : (h.title || ''),
+        }));
+        return { results };
+      } catch (e) {
+        return { error: e.message || 'Search failed', results: [] };
+      }
     },
-    geniusFetchLyrics: async ({ url, artist, title }) => {
-      if (!url && !artist) return { error: 'No URL provided' };
+
+    geniusFetchLyrics: async ({ url, artist, title } = {}) => {
+      if (!artist || !title) return { error: 'Song artist and title required' };
       try {
-        let qs = '';
-        if (url) qs += `url=${encodeURIComponent(url)}`;
-        if (artist) qs += `${qs ? '&' : ''}artist=${encodeURIComponent(artist)}`;
-        if (title) qs += `${qs ? '&' : ''}title=${encodeURIComponent(title)}`;
-        const data = await api('GET', `/api/genius/fetch-lyrics?${qs}`);
-        return data;
-      } catch (e) { return { error: e.message }; }
+        const params = new URLSearchParams({ artist: artist.trim(), title: title.trim() });
+        const r = await fetch('/api/genius/lyrics?' + params.toString());
+        const data = await r.json();
+        if (data.error) return { error: data.error };
+        return { lyrics: data.lyrics || '' };
+      } catch (e) {
+        return { error: e.message || 'Lyrics fetch failed' };
+      }
     },
 
     getSongs: () => api('GET', '/api/songs'),
@@ -224,6 +238,7 @@
         _projectionWindow.close();
         _projectionWindow = null;
       }
+      if (_projClosePoller) { clearInterval(_projClosePoller); _projClosePoller = null; }
       const cbs = _listeners['projection-closed'] || [];
       cbs.forEach(cb => { try { cb({}); } catch(_){} });
       return Promise.resolve();
