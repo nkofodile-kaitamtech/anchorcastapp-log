@@ -167,6 +167,11 @@ async function init() {
     try { await loadBibleData(); } catch (_) {}
     if (!BibleDB?.translations?.[State.currentTranslation]) State.currentTranslation = 'KJV';
     await loadDefaultBibleReference();
+  } else {
+    try {
+      const r = await fetch('/api/settings');
+      if (r.ok) State.settings = await r.json();
+    } catch (_) {}
   }
 
   // Load themes into State so custom theme data is available for projection
@@ -207,6 +212,8 @@ async function init() {
   initializeDefaultStartupCanvas();
 
   setTimeout(() => { _checkPendingScheduleLaunch(); }, 150);
+
+  setTimeout(() => maybeShowGetStarted(), 600);
 
   console.log('[AnchorCast] Ready');
 }
@@ -7033,6 +7040,82 @@ function showAboutModal() {
     </div>`;
   overlay.addEventListener('click', (e) => { if (e.target === overlay) overlay.classList.remove('show'); });
   document.body.appendChild(overlay);
+}
+
+// ─── GET STARTED (first-run) ──────────────────────────────────────────────────
+async function maybeShowGetStarted() {
+  const s = State.settings || {};
+  if (s.hideGetStarted) return;
+  if (document.getElementById('getStartedOverlay')) return;
+  const overlay = document.createElement('div');
+  overlay.id = 'getStartedOverlay';
+  overlay.className = 'modal-overlay show';
+  overlay.style.cssText = 'position:fixed;inset:0;background:rgba(0,0,0,.75);display:flex;align-items:center;justify-content:center;z-index:9999;';
+  overlay.innerHTML = `
+    <div style="background:#1a1a2e;border:1px solid #333;border-radius:14px;padding:40px 44px;max-width:520px;width:92%;color:#e0e0e0;font-family:inherit;text-align:center;box-shadow:0 8px 40px rgba(0,0,0,.6);position:relative;">
+      <div style="font-size:40px;margin-bottom:8px;">✝</div>
+      <h2 style="margin:0 0 4px;font-size:26px;color:#fff;font-weight:700;">Welcome to AnchorCast</h2>
+      <div style="font-size:13px;color:#888;margin-bottom:20px;">AI-powered worship presentation for churches</div>
+      <p style="font-size:14px;line-height:1.8;color:#bbb;margin:0 0 22px;text-align:left;">
+        Here are a few things to get started:
+      </p>
+      <div style="text-align:left;margin-bottom:24px;">
+        <div style="display:flex;align-items:flex-start;gap:10px;margin-bottom:14px;">
+          <span style="color:#c9a84c;font-size:18px;flex-shrink:0;">1.</span>
+          <span style="font-size:14px;color:#ccc;line-height:1.6;"><strong style="color:#e0e0e0;">Set up your Bible</strong> — Go to <strong>Settings → Bible Versions</strong> and upload a Bible translation file (KJV is bundled by default).</span>
+        </div>
+        <div style="display:flex;align-items:flex-start;gap:10px;margin-bottom:14px;">
+          <span style="color:#c9a84c;font-size:18px;flex-shrink:0;">2.</span>
+          <span style="font-size:14px;color:#ccc;line-height:1.6;"><strong style="color:#e0e0e0;">Choose your microphone</strong> — Select your audio input in <strong>Settings → Audio</strong> for live transcription.</span>
+        </div>
+        <div style="display:flex;align-items:flex-start;gap:10px;margin-bottom:14px;">
+          <span style="color:#c9a84c;font-size:18px;flex-shrink:0;">3.</span>
+          <span style="font-size:14px;color:#ccc;line-height:1.6;"><strong style="color:#e0e0e0;">Open the projection window</strong> — Press <kbd style="background:#333;padding:2px 6px;border-radius:3px;font-size:12px;">Ctrl+P</kbd> and drag it to your second screen.</span>
+        </div>
+      </div>
+      <div style="margin-bottom:22px;">
+        <button id="getStartedOpenDocs" style="background:linear-gradient(135deg,#c9a84c,#a88a30);color:#000;border:none;padding:10px 28px;border-radius:8px;cursor:pointer;font-size:14px;font-weight:600;letter-spacing:.3px;">
+          Open Full Documentation
+        </button>
+      </div>
+      <label style="display:flex;align-items:center;justify-content:center;gap:8px;cursor:pointer;font-size:13px;color:#888;margin-bottom:18px;">
+        <input type="checkbox" id="getStartedHideCheck" style="accent-color:#c9a84c;width:16px;height:16px;cursor:pointer;">
+        Don\u2019t show this again
+      </label>
+      <button id="getStartedCloseBtn" style="background:#333;color:#fff;border:none;padding:8px 32px;border-radius:6px;cursor:pointer;font-size:13px;">
+        Get Started
+      </button>
+    </div>`;
+  document.body.appendChild(overlay);
+  overlay.addEventListener('click', (e) => { if (e.target === overlay) closeGetStarted(overlay); });
+  document.getElementById('getStartedCloseBtn').addEventListener('click', () => closeGetStarted(overlay));
+  document.getElementById('getStartedOpenDocs').addEventListener('click', () => {
+    if (window.electronAPI?.openHelpWindow) {
+      window.electronAPI.openHelpWindow();
+    } else {
+      window.open('/help.html', '_blank');
+    }
+  });
+}
+async function closeGetStarted(overlay) {
+  const hide = document.getElementById('getStartedHideCheck')?.checked;
+  overlay.classList.remove('show');
+  setTimeout(() => overlay.remove(), 300);
+  if (hide) {
+    try {
+      if (window.electronAPI?.saveSettings) {
+        const s = await window.electronAPI.getSettings();
+        await window.electronAPI.saveSettings({ ...s, hideGetStarted: true });
+        State.settings = { ...State.settings, hideGetStarted: true };
+      } else {
+        const r = await fetch('/api/settings');
+        if (!r.ok) return;
+        const s = await r.json();
+        await fetch('/api/settings', { method: 'POST', headers: { 'Content-Type': 'application/json' }, body: JSON.stringify({ ...s, hideGetStarted: true }) });
+        State.settings = { ...State.settings, hideGetStarted: true };
+      }
+    } catch (e) { console.warn('[GetStarted] Could not save preference', e); }
+  }
 }
 
 // ─── MODAL HELPERS ────────────────────────────────────────────────────────────

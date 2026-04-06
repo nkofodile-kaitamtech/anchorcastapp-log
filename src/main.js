@@ -691,6 +691,8 @@ function createHelpWindow(){
   return win;
 }
 
+ipcMain.handle('open-help-window', () => { createHelpWindow(); });
+
 let songManagerWindow = null;
 function createSongManagerWindow(){
   if(songManagerWindow && !songManagerWindow.isDestroyed()){
@@ -2352,6 +2354,7 @@ function defaultSettings(){
     overlayTextOnMediaScripture:true,
     overlayTextOnMediaLowerThird:false,
     overlayTextOnMediaDim:35,
+    hideGetStarted:false,
     ndiSourceName:'AnchorCast',
     httpPort:8080,remoteEnabled:true,ndiEnabled:false,
     remoteRequireAuth:true,

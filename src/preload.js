@@ -70,6 +70,7 @@ contextBridge.exposeInMainWorld('electronAPI',{
   // Songs
   getSongs:        ()       => ipcRenderer.invoke('get-songs'),
   saveSongs:       (songs)  => ipcRenderer.invoke('save-songs', songs),
+  openHelpWindow:  ()       => ipcRenderer.invoke('open-help-window'),
   openSongManager: (opts)   => ipcRenderer.invoke('open-song-manager', opts || {}),
   importSongsFile:  (opts)   => ipcRenderer.invoke('import-songs-file', opts || {}),
   exportSongs:      (opts)   => ipcRenderer.invoke('export-songs', opts || {}),

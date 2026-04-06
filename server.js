@@ -58,6 +58,7 @@ app.get('/api/settings', (req, res) => {
     presTheme: null,
     claudeApiKey: '',
     deepgramApiKey: '',
+    hideGetStarted: false,
   };
   const settings = Object.assign({}, defaults, readJSON(SETTINGS_FILE));
   res.json(settings);
