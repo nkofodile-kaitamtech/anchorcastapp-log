@@ -96,6 +96,12 @@ The remote control page is served at `/remote` from `server.js`. Architecture:
 - Renderer static server (`startRendererServer`) uses `decodeURIComponent` + `path.resolve` + strict `startsWith` check to prevent path traversal
 - `delete-schedule` uses `path.basename` + resolved path check to prevent directory traversal
 - `pres-bible-search` uses `getBibleSearchDirs()` to find translations in all search dirs (not just hardcoded legacy path)
+- Genius API key read from `process.env.GENIUS_API_KEY` (not hardcoded); `genius-search` handler returns clear error if key is missing
+
+### Code Quality (main.js)
+- All IPC handlers are top-level peers (no nested/interleaved handlers inside for-loops)
+- Shared helpers: `nodeToWeb()` (Node→Web ReadableStream), `STOPWORDS` set — defined once at module level
+- Top-level `require`: `https`, `crypto`, `os`, `fs`, `path`, `http`, `child_process` — no inline requires in hot paths
 
 ### Desktop-only features (unavailable in web mode)
 - NDI video output (requires native C++ addon)

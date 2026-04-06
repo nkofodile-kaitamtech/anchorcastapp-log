@@ -8,6 +8,20 @@ const { spawnSync } = require('child_process');
 const os=require('os');
 const {spawn}=require('child_process');
 const crypto = require('crypto');
+const https = require('https');
+
+function nodeToWeb(nodeStream) {
+  return new ReadableStream({
+    start(ctrl) {
+      nodeStream.on('data',  chunk => ctrl.enqueue(chunk));
+      nodeStream.on('end',   ()    => ctrl.close());
+      nodeStream.on('error', err   => ctrl.error(err));
+    },
+    cancel() { nodeStream.destroy(); }
+  });
+}
+
+const STOPWORDS = new Set(['the','and','for','that','with','this','have','from','your','will','shall','unto','into','about','there','their','them','they','were','been','being','than','then','what','when','where','which','while','would','could','should','because','through','after','before','those','these','also','upon','very','more','most','some','such','only','just','over','under','again','said','says','say','lord','jesus','christ','god','bible','verse','chapter','book','turn','with','unto','from','into','ours','ourselves','yourself','yourselves','pastor']);
 
 // ── Register media:// protocol ────────────────────────────────────────────────
 // Allows renderer (running on localhost) to load local media files safely
@@ -373,15 +387,6 @@ app.whenReady().then(async ()=>{
         const chunkSize = end - start + 1;
 
         const stream = fs.createReadStream(filePath, { start, end });
-        const { Readable } = require('stream');
-        const nodeToWeb = (nodeStream) => new ReadableStream({
-          start(ctrl) {
-            nodeStream.on('data',  chunk => ctrl.enqueue(chunk));
-            nodeStream.on('end',   ()    => ctrl.close());
-            nodeStream.on('error', err   => ctrl.error(err));
-          },
-          cancel() { nodeStream.destroy(); }
-        });
 
         return new Response(nodeToWeb(stream), {
           status: 206,
@@ -396,15 +401,6 @@ app.whenReady().then(async ()=>{
 
       // No range header — serve full file
       const stream = fs.createReadStream(filePath);
-      const { Readable } = require('stream');
-      const nodeToWeb = (nodeStream) => new ReadableStream({
-        start(ctrl) {
-          nodeStream.on('data',  chunk => ctrl.enqueue(chunk));
-          nodeStream.on('end',   ()    => ctrl.close());
-          nodeStream.on('error', err   => ctrl.error(err));
-        },
-        cancel() { nodeStream.destroy(); }
-      });
 
       return new Response(nodeToWeb(stream), {
         status: 200,
@@ -3284,6 +3280,20 @@ ipcMain.handle('build-auto-service-schedule', async (_, payload = {}) => {
         ref: verse.value,
         meta: { source: 'auto-service-builder', count: verse.count }
       });
+    }
+
+    return {
+      success:true,
+      schedule: {
+        id: `auto_schedule_${Date.now()}`,
+        name: serviceTitle,
+        speaker,
+        createdAt: now.toISOString(),
+        items
+      }
+    };
+  }catch(e){ return { success:false, error:e.message }; }
+});
 
 ipcMain.handle('get-live-smart-suggestions', async (_, payload = {}) => {
   try{
@@ -3370,10 +3380,9 @@ ipcMain.handle('generate-sermon-intelligence', async (_, payload = {}) => {
     const rawText = transcriptLines.map(x => String(x?.text || x?.raw || '')).join(' ');
     const text = rawText.replace(/\s+/g, ' ').trim();
     const words = text.toLowerCase().match(/[a-z0-9']+/g) || [];
-    const stop = new Set(['the','and','for','that','with','this','have','from','your','will','shall','unto','into','about','there','their','them','they','were','been','being','than','then','what','when','where','which','while','would','could','should','because','through','after','before','those','these','also','upon','very','more','most','some','such','only','just','over','under','again','said','says','say','lord','jesus','christ','god','bible','verse','chapter','book','turn','with','unto','from','into','ours','ourselves','yourself','yourselves','pastor']);
     const freq = new Map();
     for (const w of words) {
-      if (!w || w.length < 4 || stop.has(w)) continue;
+      if (!w || w.length < 4 || STOPWORDS.has(w)) continue;
       freq.set(w, (freq.get(w) || 0) + 1);
     }
     const topKeywords = [...freq.entries()].sort((a,b)=>b[1]-a[1]).slice(0, 12).map(([word,count]) => ({ word, count }));
@@ -3465,7 +3474,6 @@ ipcMain.handle('get-analytics-dashboard', async (_, payload = {}) => {
     const keywordMap = new Map();
     const serviceLengths = [];
     const detectionStats = [];
-    const stop = new Set(['the','and','for','that','with','this','have','from','your','will','shall','unto','into','about','there','their','them','they','were','been','being','than','then','what','when','where','which','while','would','could','should','because','through','after','before','those','these','also','upon','very','more','most','some','such','only','just','over','under','again','said','says','say','lord','jesus','christ','god','bible','verse','chapter','book','turn','with','unto','from','into','ours','ourselves','yourself','yourselves','pastor']);
 
     for (const item of items) {
       if (!item?.file || !fs.existsSync(item.file)) continue;
@@ -3484,27 +3492,6 @@ ipcMain.handle('get-analytics-dashboard', async (_, payload = {}) => {
           replayEvents: replay.length,
           serviceDate: doc.serviceDate || doc.savedAt || item.savedAt || null
         });
-
-ipcMain.handle('save-clip-package', async (_, payload = {}) => {
-  try{
-    ensureClipExportDir();
-    const stamp = new Date().toISOString().replace(/[:.]/g,'-');
-    const title = String(payload.title || `clip_${stamp}`).replace(/[^\w\- ]+/g,'').trim().replace(/\s+/g,'_') || `clip_${stamp}`;
-    const outPath = path.join(CLIP_EXPORT_DIR, `${title}.json`);
-    const doc = {
-      id: payload.id || `clip_${Date.now()}_${Math.random().toString(36).slice(2,6)}`,
-      createdAt: new Date().toISOString(),
-      title: payload.title || title,
-      transcriptSnippet: payload.transcriptSnippet || '',
-      verseRefs: Array.isArray(payload.verseRefs) ? payload.verseRefs : [],
-      replayEvents: Array.isArray(payload.replayEvents) ? payload.replayEvents : [],
-      notes: payload.notes || '',
-      source: payload.source || 'clip-generator'
-    };
-    fs.writeFileSync(outPath, JSON.stringify(doc, null, 2));
-    return { success:true, file: outPath, id: doc.id };
-  }catch(e){ return { success:false, error:e.message }; }
-});
 
         const approved = detections.filter(d => d.status === 'approved').length;
         const rejected = detections.filter(d => d.status === 'rejected').length;
@@ -3531,7 +3518,7 @@ ipcMain.handle('save-clip-package', async (_, payload = {}) => {
         const text = transcript.map(x => String(x?.text || x?.raw || '')).join(' ').toLowerCase();
         const words = text.match(/[a-z0-9']+/g) || [];
         for (const w of words) {
-          if (!w || w.length < 4 || stop.has(w)) continue;
+          if (!w || w.length < 4 || STOPWORDS.has(w)) continue;
           keywordMap.set(w, (keywordMap.get(w) || 0) + 1);
         }
       }catch(_){}
@@ -3561,18 +3548,25 @@ ipcMain.handle('save-clip-package', async (_, payload = {}) => {
     };
   }catch(e){ return { success:false, error:e.message }; }
 });
-    }
 
-    return {
-      success:true,
-      schedule: {
-        id: `auto_schedule_${Date.now()}`,
-        name: serviceTitle,
-        speaker,
-        createdAt: now.toISOString(),
-        items
-      }
+ipcMain.handle('save-clip-package', async (_, payload = {}) => {
+  try{
+    ensureClipExportDir();
+    const stamp = new Date().toISOString().replace(/[:.]/g,'-');
+    const title = String(payload.title || `clip_${stamp}`).replace(/[^\w\- ]+/g,'').trim().replace(/\s+/g,'_') || `clip_${stamp}`;
+    const outPath = path.join(CLIP_EXPORT_DIR, `${title}.json`);
+    const doc = {
+      id: payload.id || `clip_${Date.now()}_${Math.random().toString(36).slice(2,6)}`,
+      createdAt: new Date().toISOString(),
+      title: payload.title || title,
+      transcriptSnippet: payload.transcriptSnippet || '',
+      verseRefs: Array.isArray(payload.verseRefs) ? payload.verseRefs : [],
+      replayEvents: Array.isArray(payload.replayEvents) ? payload.replayEvents : [],
+      notes: payload.notes || '',
+      source: payload.source || 'clip-generator'
     };
+    fs.writeFileSync(outPath, JSON.stringify(doc, null, 2));
+    return { success:true, file: outPath, id: doc.id };
   }catch(e){ return { success:false, error:e.message }; }
 });
 
@@ -5469,12 +5463,12 @@ ipcMain.handle('get-song-library-info', () => {
 
 // ── Genius Lyrics Search ───────────────────────────────────────────────────────
 // Runs in main process: no CORS, API key never sent to renderer.
-const GENIUS_API_KEY = 'ZhVIj9x8Sb0o2DdGZ9_g2AhsWx37-6lNv3AATSUGKIjQCdgaG7qAUoAcOdjMFPM2';
+const GENIUS_API_KEY = process.env.GENIUS_API_KEY || '';
 
 ipcMain.handle('genius-search', async (_, { query }) => {
   if (!query || !query.trim()) return { results: [] };
+  if (!GENIUS_API_KEY) return { error: 'GENIUS_API_KEY not configured', results: [] };
   try {
-    const https = require('https');
     const url = `https://api.genius.com/search?q=${encodeURIComponent(query.trim())}&per_page=10`;
     const data = await new Promise((resolve, reject) => {
       const req = https.get(url, {
@@ -5511,7 +5505,6 @@ ipcMain.handle('genius-search', async (_, { query }) => {
 ipcMain.handle('genius-fetch-lyrics', async (_, { url }) => {
   if (!url) return { error: 'No URL provided' };
   try {
-    const https = require('https');
     const html = await new Promise((resolve, reject) => {
       const req = https.get(url, {
         headers: {
@@ -5545,7 +5538,6 @@ ipcMain.handle('genius-fetch-lyrics', async (_, { url }) => {
 });
 
 function _geniusFetch(url) {
-  const https = require('https');
   return new Promise((resolve, reject) => {
     const req = https.get(url, {
       headers: { 'User-Agent': 'Mozilla/5.0 (Windows NT 10.0; Win64; x64) AppleWebKit/537.36 Chrome/120 Safari/537.36' }
