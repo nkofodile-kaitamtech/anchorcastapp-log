@@ -53,7 +53,7 @@ process.stdout.write = (chunk, encoding, cb) => {
 
 let mainWindow=null, projectionWindow=null, historyWindow=null, themeWindow=null, splashWindow=null;
 let splashShownAt = 0;
-const MIN_SPLASH_MS = 1400;
+const MIN_SPLASH_MS = 2400;
 let httpServer=null;
 let currentLiveVerse=null;
 let currentBackgroundMedia=null;

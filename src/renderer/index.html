@@ -1110,7 +1110,7 @@
         </div>
       </div>
 
-<script>window.addEventListener("load",()=>{const o=document.getElementById("appBootOverlay");if(o){setTimeout(()=>{o.style.transition="opacity .35s ease";o.style.opacity="0";setTimeout(()=>o.remove(),380);},550);}});</script>
+<script>window.addEventListener("load",()=>{const o=document.getElementById("appBootOverlay");if(!o)return;if(window.electronAPI&&!window.electronAPI.isWeb){o.remove();}else{setTimeout(()=>{o.style.transition="opacity .35s ease";o.style.opacity="0";setTimeout(()=>o.remove(),380);},550);}});</script>
 
 <!-- ── TRANSCRIPT REVIEW PANEL ────────────────────────────────────────── -->
 <div id="transcriptReviewModal" style="display:none;position:fixed;inset:0;z-index:950;background:rgba(0,0,0,.66);align-items:center;justify-content:center;padding:20px">
