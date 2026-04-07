@@ -267,6 +267,27 @@ function applySettings(s) {
   if (s.apiKey && window.AIDetection) {
     AIDetection.init(s.apiKey, handleDetection);
   }
+  if (s.microphoneId && State._appliedMicId !== s.microphoneId && State.isRecording && pcmStream) {
+    State._appliedMicId = s.microphoneId;
+    _restartAudioWithNewMic();
+  } else if (s.microphoneId) {
+    State._appliedMicId = s.microphoneId;
+  }
+}
+
+async function _restartAudioWithNewMic() {
+  if (!State.isRecording) return;
+  toast('🔄 Switching microphone…');
+  if (pcmWorkletNode)  { try { pcmWorkletNode.disconnect(); }  catch(e){} pcmWorkletNode = null; }
+  if (pcmSourceNode)   { try { pcmSourceNode.disconnect(); }   catch(e){} pcmSourceNode  = null; }
+  if (pcmStream)       { pcmStream.getTracks().forEach(t => t.stop()); pcmStream = null; }
+  if (pcmAudioContext) { try { pcmAudioContext.close(); }       catch(e){} pcmAudioContext = null; }
+  stopDeepgramSocket();
+  try {
+    await startPcmCapture();
+  } catch (err) {
+    toast(`⚠ Mic switch failed: ${err.message}`);
+  }
 }
 
 
@@ -1605,14 +1626,18 @@ function downsampleBuffer(input, inputRate, targetRate) {
 
 async function startPcmCapture() {
   try {
-    // Get mic stream
+    const micId = State.settings?.microphoneId;
+    const audioConstraints = {
+      channelCount: 1,
+      echoCancellation: true,
+      noiseSuppression: true,
+      autoGainControl: true,
+    };
+    if (micId && micId !== 'default') {
+      audioConstraints.deviceId = { exact: micId };
+    }
     pcmStream = await navigator.mediaDevices.getUserMedia({
-      audio: {
-        channelCount: 1,
-        echoCancellation: true,
-        noiseSuppression: true,
-        autoGainControl: true,
-      },
+      audio: audioConstraints,
       video: false,
     });
 
