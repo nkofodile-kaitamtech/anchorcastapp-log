@@ -1683,17 +1683,69 @@ async function startPcmCapture() {
       });
     }
 
+    _startSilenceDetection(pcmAudioContext, pcmSourceNode);
+
   } catch(err) {
     if (err.name === 'NotAllowedError') {
       toast('⚠ Microphone denied — check OS Settings → Privacy → Microphone');
     } else if (err.name === 'NotFoundError') {
       toast('⚠ No microphone found — connect a mic and try again');
+    } else if (err.name === 'OverconstrainedError') {
+      toast('⚠ Selected microphone not available — using system default instead');
+      console.warn('[PCM] Device not found, retrying with default');
+      State.settings.microphoneId = 'default';
+      try { return await startPcmCapture(); } catch (_) {}
+      toast('⚠ No working microphone found');
+      stopRecording();
+      return;
     } else {
       toast(`⚠ Mic error: ${err.message}`);
       console.warn('[PCM]', err.name, err.message);
     }
     stopRecording();
   }
+}
+
+let _silenceDetectionTimer = null;
+function _startSilenceDetection(audioCtx, sourceNode) {
+  if (_silenceDetectionTimer) { clearTimeout(_silenceDetectionTimer); _silenceDetectionTimer = null; }
+  if (!audioCtx || !sourceNode) return;
+  try {
+    const analyser = audioCtx.createAnalyser();
+    analyser.fftSize = 2048;
+    sourceNode.connect(analyser);
+    const buf = new Uint8Array(analyser.frequencyBinCount);
+    let silentChecks = 0;
+    const CHECK_INTERVAL = 1000;
+    const MAX_CHECKS = 5;
+    const SILENCE_THRESHOLD = 2;
+
+    function check() {
+      if (!State.isRecording) { try { sourceNode.disconnect(analyser); } catch(_){} return; }
+      analyser.getByteTimeDomainData(buf);
+      let peak = 0;
+      for (let i = 0; i < buf.length; i++) {
+        const v = Math.abs(buf[i] - 128);
+        if (v > peak) peak = v;
+      }
+      if (peak <= SILENCE_THRESHOLD) {
+        silentChecks++;
+        if (silentChecks >= MAX_CHECKS) {
+          toast('⚠ No audio signal detected — check your microphone or select a different input device in Settings → Audio & AI');
+          try { sourceNode.disconnect(analyser); } catch(_){}
+          return;
+        }
+        _silenceDetectionTimer = setTimeout(check, CHECK_INTERVAL);
+      } else {
+        try { sourceNode.disconnect(analyser); } catch(_){}
+      }
+    }
+    _silenceDetectionTimer = setTimeout(check, CHECK_INTERVAL);
+  } catch(_) {}
+}
+
+function _stopSilenceDetection() {
+  if (_silenceDetectionTimer) { clearTimeout(_silenceDetectionTimer); _silenceDetectionTimer = null; }
 }
 
 async function startSpeechAPI() {
@@ -1903,6 +1955,7 @@ async function transcribeAudioFile(file) {
 function stopRecording() {
   fileTranscribeAbort = true; // abort any in-progress file transcription
   State.isRecording = false;
+  _stopSilenceDetection();
   const btn = document.getElementById('recordBtn');
   btn.textContent = '▶ Start Transcript';
   btn.classList.remove('active');
