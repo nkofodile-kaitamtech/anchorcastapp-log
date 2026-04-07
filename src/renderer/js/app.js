@@ -1634,7 +1634,7 @@ async function startPcmCapture() {
       autoGainControl: true,
     };
     if (micId && micId !== 'default') {
-      audioConstraints.deviceId = { exact: micId };
+      audioConstraints.deviceId = { ideal: micId };
     }
     pcmStream = await navigator.mediaDevices.getUserMedia({
       audio: audioConstraints,
