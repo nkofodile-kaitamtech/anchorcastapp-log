@@ -3982,15 +3982,12 @@ let pcmTranscribing = false;
 let pcmQueue        = [];
 
 // ── PCM pipeline tuning for small.en on CPU ──────────────────────────────────
-// CHUNK SIZE: 4.5s gives Whisper complete sentences with enough context.
-//   Too short (< 3s) → incomplete sentences → more errors and confusion.
-//   Too long (> 6s)  → latency too high for live use.
-// OVERLAP: 0.75s catches boundary words without over-suppressing new content.
-//   Too much overlap (> 1s) → stitching drops valid new lines.
+// CHUNK SIZE: 3s for snappier results while still giving Whisper enough context.
+// OVERLAP: 0.5s catches boundary words without over-suppressing new content.
 // RMS GATE: 180 = quiet room background noise threshold.
 //   Raise to 300+ if the mic picks up PA system hum.
-const PCM_FLUSH_SECONDS    = 4.5;
-const PCM_OVERLAP_SECONDS  = 0.75;
+const PCM_FLUSH_SECONDS    = 3;
+const PCM_OVERLAP_SECONDS  = 0.5;
 const PCM_MIN_RMS          = 180;
 const PCM_MIN_ACTIVE_RATIO = 0.012;
 const PCM_MAX_QUEUE_CHUNKS = 3;
