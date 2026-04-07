@@ -904,6 +904,7 @@ function setupElectronEvents() {
     const changedKeys = (payload && Array.isArray(payload.changedKeys)) ? payload.changedKeys : [];
     const onlyThemeChanged = themeOnly;  // explicit flag is reliable; key-diff heuristic was fragile
 
+    const prevMicId = State.settings?.microphoneId;
     State.settings = await window.electronAPI.getSettings();
     applySettings(State.settings);
     refreshTranslationDropdowns();
@@ -911,6 +912,17 @@ function setupElectronEvents() {
       AIDetection.init(State.settings.apiKey, handleDetection);
     }
     updateSrcToggleUI();
+
+    const newMicId = State.settings?.microphoneId;
+    if (State.isRecording && newMicId !== prevMicId) {
+      toast('🔄 Microphone changed — restarting capture…');
+      if (pcmWorkletNode)  { try { pcmWorkletNode.disconnect(); }  catch(e){} pcmWorkletNode = null; }
+      if (pcmSourceNode)   { try { pcmSourceNode.disconnect(); }   catch(e){} pcmSourceNode  = null; }
+      if (pcmStream)       { pcmStream.getTracks().forEach(t => t.stop()); pcmStream = null; }
+      if (pcmAudioContext) { try { pcmAudioContext.close(); }       catch(e){} pcmAudioContext = null; }
+      stopDeepgramSocket();
+      startPcmCapture();
+    }
 
     // If only song/presentation theme keys changed, re-render the song/pres output
     // and stop — do NOT re-project scripture even if liveContentType === 'scripture'.
@@ -1605,14 +1617,18 @@ function downsampleBuffer(input, inputRate, targetRate) {
 
 async function startPcmCapture() {
   try {
-    // Get mic stream
+    const audioConstraints = {
+      channelCount: 1,
+      echoCancellation: true,
+      noiseSuppression: true,
+      autoGainControl: true,
+    };
+    const savedMicId = State.settings?.microphoneId;
+    if (savedMicId && savedMicId !== 'default') {
+      audioConstraints.deviceId = { exact: savedMicId };
+    }
     pcmStream = await navigator.mediaDevices.getUserMedia({
-      audio: {
-        channelCount: 1,
-        echoCancellation: true,
-        noiseSuppression: true,
-        autoGainControl: true,
-      },
+      audio: audioConstraints,
       video: false,
     });
 
