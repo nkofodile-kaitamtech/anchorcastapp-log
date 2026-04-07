@@ -1558,7 +1558,6 @@ function startRecording() {
   const btn = document.getElementById('recordBtn');
   btn.textContent = '⏹ Stop Transcript';
   btn.classList.add('active');
-  startMicAnimation();
 
   // Clear empty state
   const body = document.getElementById('transcriptBody');
@@ -1652,6 +1651,8 @@ async function startPcmCapture() {
     pcmSourceNode  = pcmAudioContext.createMediaStreamSource(pcmStream);
     pcmWorkletNode = new AudioWorkletNode(pcmAudioContext, 'pcm-capture-processor');
     pcmSourceNode.connect(pcmWorkletNode);
+
+    startMicAnimation();
 
     // Receive Float32 chunks from AudioWorklet thread
     pcmWorkletNode.port.onmessage = (event) => {
@@ -2215,15 +2216,46 @@ async function saveTranscriptHistory() {
 }
 
 // ─── MIC ANIMATION ────────────────────────────────────────────────────────────
+let _micAnalyser = null;
+let _micAnalyserBuf = null;
 function startMicAnimation() {
   const bars = document.querySelectorAll('#micLevels .mic-bar');
+  if (pcmAudioContext && pcmSourceNode) {
+    try {
+      _micAnalyser = pcmAudioContext.createAnalyser();
+      _micAnalyser.fftSize = 256;
+      pcmSourceNode.connect(_micAnalyser);
+      _micAnalyserBuf = new Uint8Array(_micAnalyser.frequencyBinCount);
+    } catch(_) { _micAnalyser = null; }
+  }
   micAnimInterval = setInterval(() => {
-    bars.forEach(b => { b.style.height = (Math.random() * 14 + 3) + 'px'; });
-  }, 100);
+    if (_micAnalyser && _micAnalyserBuf) {
+      _micAnalyser.getByteTimeDomainData(_micAnalyserBuf);
+      let peak = 0;
+      for (let i = 0; i < _micAnalyserBuf.length; i++) {
+        const v = Math.abs(_micAnalyserBuf[i] - 128);
+        if (v > peak) peak = v;
+      }
+      const level = peak / 128;
+      bars.forEach((b, i) => {
+        const threshold = (i + 1) / bars.length;
+        const h = level > threshold * 0.3 ? Math.max(4, level * 18) : 4;
+        b.style.height = h + 'px';
+        b.style.background = level < 0.02 ? '#555' : '';
+      });
+    } else {
+      bars.forEach(b => { b.style.height = '4px'; b.style.background = '#555'; });
+    }
+  }, 80);
 }
 function stopMicAnimation() {
   clearInterval(micAnimInterval);
-  document.querySelectorAll('#micLevels .mic-bar').forEach(b => { b.style.height = '4px'; });
+  if (_micAnalyser && pcmSourceNode) {
+    try { pcmSourceNode.disconnect(_micAnalyser); } catch(_) {}
+  }
+  _micAnalyser = null;
+  _micAnalyserBuf = null;
+  document.querySelectorAll('#micLevels .mic-bar').forEach(b => { b.style.height = '4px'; b.style.background = ''; });
 }
 
 // ─── AI DETECTION HANDLER ─────────────────────────────────────────────────────
