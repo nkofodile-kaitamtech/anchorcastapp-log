@@ -485,26 +485,43 @@
       // Remove any previously rendered theme boxes
       document.querySelectorAll('.theme-box-el').forEach(e => e.remove());
 
-      // Render every box absolutely positioned on the projection
+      const isSong = Array.isArray(data.lines);
+      const userFont = isSong ? (data.songFont || {}) : (data.scriptureFont || {});
+      const userMargins = {
+        top: userFont.marginTop, bottom: userFont.marginBottom,
+        left: userFont.marginLeft, right: userFont.marginRight
+      };
+
       t.boxes.forEach(box => {
         const el = document.createElement('div');
         el.className = 'theme-box-el';
+        const role = (box.role || '').toLowerCase();
+        const isMain = (role === 'main');
+        const mT = isMain && userMargins.top != null ? userMargins.top : 0;
+        const mB = isMain && userMargins.bottom != null ? userMargins.bottom : 0;
+        const mL = isMain && userMargins.left != null ? userMargins.left : 0;
+        const mR = isMain && userMargins.right != null ? userMargins.right : 0;
+
+        const vAlign = isMain && userFont.verticalAlign
+          ? (userFont.verticalAlign === 'top' ? 'flex-start' : userFont.verticalAlign === 'bottom' ? 'flex-end' : 'center')
+          : (box.valign==='top'?'flex-start':box.valign==='bottom'?'flex-end':'center');
+
         el.style.cssText = `
           position:absolute; overflow:hidden; box-sizing:border-box;
           left:${toP(box.x, W)}; top:${toP(box.y, H)};
           width:${toP(box.w, W)}; height:${toP(box.h, H)};
           display:flex; flex-direction:column;
           align-items:${box.align==='left'?'flex-start':box.align==='right'?'flex-end':'center'};
-          justify-content:${box.valign==='top'?'flex-start':box.valign==='bottom'?'flex-end':'center'};
+          justify-content:${vAlign};
           text-align:${box.align||'center'};
-          padding:20px;
+          padding:${isMain ? `${mT}px ${mR}px ${mB}px ${mL}px` : '20px'};
           ${box.bgOpacity>0 ? `background:${_hexToRgba(box.bgFill||'#000',box.bgOpacity/100)};` : ''}
           ${box.borderW>0 ? `border:${box.borderW}px solid ${box.borderColor||'#fff'};` : ''}
           ${box.borderRadius>0 ? `border-radius:${box.borderRadius}px;` : ''}
           z-index:3;
         `;
         const inner = document.createElement('div');
-        inner.style.cssText = `
+        const baseCss = `
           font-family:'${box.fontFamily === 'Cinzel' ? 'Crimson Pro' : (box.fontFamily||'Crimson Pro')}',Georgia,serif;
           font-size:clamp(16px,${fitProjectionBoxFontSize(box, getBoxContent(box, data))/16}vw,${fitProjectionBoxFontSize(box, getBoxContent(box, data))}px);
           line-height:${box.lineSpacing||1.6};
@@ -517,6 +534,9 @@
           white-space:pre-wrap;
           text-transform:${getBoxTextTransform(box, data, t)};
         `;
+        const fontOv = isMain ? _buildBoxFontOverrides(userFont) : '';
+        inner.style.cssText = fontOv ? baseCss + ';' + fontOv : baseCss;
+        inner.dataset.role = role;
         inner.textContent = getBoxContent(box, data);
         el.appendChild(inner);
         document.body.appendChild(el);
@@ -546,6 +566,44 @@
   function _hexToRgba(hex, alpha) {
     const r=parseInt(hex.slice(1,3)||'0',16),g=parseInt(hex.slice(3,5)||'0',16),b=parseInt(hex.slice(5,7)||'0',16);
     return `rgba(${r},${g},${b},${alpha})`;
+  }
+
+  function _buildBoxFontOverrides(sf) {
+    if (!sf || typeof sf !== 'object') return '';
+    const parts = [];
+    if (sf.fontFamily) {
+      const fam = sf.fontFamily === 'Cinzel' ? 'Crimson Pro' : sf.fontFamily;
+      parts.push(`font-family:'${fam}',serif`);
+    }
+    if (sf.fontSize) parts.push(`font-size:clamp(16px,${sf.fontSize/1920*100}vw,${sf.fontSize}px)`);
+    if (sf.fontColor) parts.push(`color:${sf.fontColor}`);
+    const fst = sf.fontStyle || '';
+    if (fst) {
+      parts.push(`font-weight:${(fst==='bold'||fst==='bold-italic')?'700':'400'}`);
+      parts.push(`font-style:${(fst==='italic'||fst==='bold-italic')?'italic':'normal'}`);
+    }
+    if (sf.lineSpacing) parts.push(`line-height:${sf.lineSpacing}`);
+    if (sf.textAlign) parts.push(`text-align:${sf.textAlign}`);
+    if (sf.underline) parts.push('text-decoration:underline');
+    if (sf.fontOpacity != null) parts.push(`opacity:${sf.fontOpacity / 100}`);
+    const outStyle = sf.outlineStyle || '';
+    if (outStyle && outStyle !== 'none') {
+      const oo = (sf.outlineOpacity ?? 100) / 100;
+      const oc = sf.outlineColor || '#000';
+      const r2=parseInt(oc.slice(1,3),16)||0, g2=parseInt(oc.slice(3,5),16)||0, b2=parseInt(oc.slice(5,7),16)||0;
+      parts.push(`-webkit-text-stroke:${sf.outlineWidth||11}px rgba(${r2},${g2},${b2},${oo})`);
+      parts.push('paint-order:stroke fill');
+    }
+    if (sf.shadowEnabled === true) {
+      const sx=sf.shadowX??2, sy=sf.shadowY??2, sb=sf.shadowBlur??8;
+      const so=(sf.shadowOpacity??80)/100;
+      const sc=sf.shadowColor||'#000000';
+      const r3=parseInt(sc.slice(1,3),16)||0, g3=parseInt(sc.slice(3,5),16)||0, b3=parseInt(sc.slice(5,7),16)||0;
+      parts.push(`text-shadow:${sx}px ${sy}px ${sb}px rgba(${r3},${g3},${b3},${so})`);
+    } else if (sf.shadowEnabled === false) {
+      parts.push('text-shadow:none');
+    }
+    return parts.join(';');
   }
 
   function toProjectionMediaUrl(input) {
@@ -687,14 +745,30 @@ function showVerse(data, options = {}) {
       document.body.setAttribute('data-theme', data.theme || 'sanctuary');
     }
 
-    // Box-based theme: applyTheme already rendered all boxes — stage is hidden
     if (data.themeData?.boxes?.length && document.querySelectorAll('.theme-box-el').length) {
       empty.style.display = 'none';
       stage.style.display = 'none';
+      const sf = data.scriptureFont || {};
+      const fontOv = _buildBoxFontOverrides(sf);
+      if (fontOv) {
+        document.querySelectorAll('.theme-box-el').forEach(boxEl => {
+          const inner = boxEl.querySelector('div');
+          if (!inner) return;
+          const role = (inner.dataset.role || '').toLowerCase();
+          if (role === 'main') {
+            inner.style.cssText = inner.style.cssText + ';' + fontOv;
+            if (sf.marginTop != null || sf.marginBottom != null || sf.marginLeft != null || sf.marginRight != null) {
+              boxEl.style.padding = `${sf.marginTop??0}px ${sf.marginRight??0}px ${sf.marginBottom??0}px ${sf.marginLeft??0}px`;
+            }
+            if (sf.verticalAlign) {
+              boxEl.style.justifyContent = sf.verticalAlign==='top'?'flex-start':sf.verticalAlign==='bottom'?'flex-end':'center';
+            }
+          }
+        });
+      }
       return;
     }
 
-    // Legacy theme: use stage with position-aware ref label
     const sf = data.scriptureFont || {};
     const refPos = (data.scriptureShowReference === false) ? 'hidden' : (data.scriptureRefPosition || 'top');
     const scriptureTransform = (data.themeData?.textTransform && data.themeData.textTransform !== 'none')
@@ -819,6 +893,25 @@ function showVerse(data, options = {}) {
     const sf = data.songFont || {};
     if (t?.boxes?.length && document.querySelectorAll('.theme-box-el').length) {
       empty.style.display = 'none';
+      const fontOv = _buildBoxFontOverrides(sf);
+      if (fontOv) {
+        document.querySelectorAll('.theme-box-el').forEach(boxEl => {
+          const inner = boxEl.querySelector('div');
+          if (!inner) return;
+          const role = (inner.dataset.role || '').toLowerCase();
+          if (role === 'main') {
+            inner.style.cssText = inner.style.cssText + ';' + fontOv;
+            if (sf.marginTop != null || sf.marginBottom != null || sf.marginLeft != null || sf.marginRight != null) {
+              boxEl.style.padding = `${sf.marginTop??22}px ${sf.marginRight??38}px ${sf.marginBottom??22}px ${sf.marginLeft??38}px`;
+            }
+            if (sf.verticalAlign) {
+              boxEl.style.justifyContent = sf.verticalAlign==='top'?'flex-start':sf.verticalAlign==='bottom'?'flex-end':'center';
+            }
+          }
+        });
+      }
+      const songTransform = data.songTextTransform || (data.sectionTextTransform && data.sectionTextTransform !== 'inherit' ? data.sectionTextTransform : (t?.textTransform || 'none'));
+      document.querySelectorAll('.theme-box-el div, .theme-box-el').forEach(el => { try { el.style.textTransform = songTransform; } catch(_) {} });
       return;
     }
     const ls = sf.lineSpacing || t?.lineSpacing || 1.4;

@@ -140,7 +140,8 @@ The remote control page is served at `/remote` from `server.js`. Architecture:
 - Margins: `scriptureMarginTop/Bottom/Left/Right` (22/22/200/200)
 - Applied in: `updateLiveDisplay()` (app.js live preview with scaled font-size/outline/shadow/margins), `syncProjection()` → `showVerse()` (projection.html with full cssText override)
 - Live display scaling: font-size, outline width, shadow offset/blur, margins all scaled by `ldScale = min(1, panelWidth / 1920)` for proportional preview
-- Projection rendering: `showVerse()` and `showSong()` use `verseEl.style.cssText` to fully override `applyTheme()` theme defaults with user font settings
+- Projection rendering: `showVerse()` and `showSong()` use `verseEl.style.cssText` to fully override `applyTheme()` theme defaults with user font settings; for box-based (custom) themes, `_buildBoxFontOverrides()` applies user font settings to the "main" role box via `data-role` attribute
+- Box-based themes: `applyTheme()` sets `data-role` on inner divs; `showVerse`/`showSong` find main box via `inner.dataset.role` and append font overrides; `renderBoxThemeToElement()` accepts `fontOverrides` in payload for live display
 - `resetScriptureFontDefaults()` restores EasyWorship-matching factory values
 - Web mode: `electron-shim.js` passes save options (themeOnly, changedKeys) through to server SSE events for consistent behavior with Electron mode
 

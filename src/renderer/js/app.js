@@ -2744,6 +2744,7 @@ function renderBoxThemeToElement(display, themeData, payload = {}) {
   const ch = display.clientHeight || 225;
   const sc = Math.min(cw / 1920, ch / 1080);
   const globalTransform = forcedTextTransform || themeData.textTransform || 'none';
+  const uf = payload.fontOverrides || {};
 
   const normBox = (box = {}) => ({
     ...box,
@@ -2767,16 +2768,55 @@ function renderBoxThemeToElement(display, themeData, payload = {}) {
     return `rgba(${r},${g},${b},${alpha})`;
   };
 
+  const _buildLiveBoxFontOverrides = (sf) => {
+    if (!sf || typeof sf !== 'object') return '';
+    const parts = [];
+    if (sf.fontFamily) {
+      const fam = sf.fontFamily === 'Cinzel' ? 'Crimson Pro' : sf.fontFamily;
+      parts.push(`font-family:'${fam}',serif`);
+    }
+    if (sf.fontSize) parts.push(`font-size:${Math.max(7, sf.fontSize * sc)}px`);
+    if (sf.fontColor) parts.push(`color:${sf.fontColor}`);
+    const fst = sf.fontStyle || '';
+    if (fst) {
+      parts.push(`font-weight:${(fst==='bold'||fst==='bold-italic')?'700':'400'}`);
+      parts.push(`font-style:${(fst==='italic'||fst==='bold-italic')?'italic':'normal'}`);
+    }
+    if (sf.lineSpacing) parts.push(`line-height:${sf.lineSpacing}`);
+    if (sf.textAlign) parts.push(`text-align:${sf.textAlign}`);
+    if (sf.underline) parts.push('text-decoration:underline');
+    if (sf.fontOpacity != null) parts.push(`opacity:${sf.fontOpacity / 100}`);
+    const outStyle = sf.outlineStyle || '';
+    if (outStyle && outStyle !== 'none') {
+      const oo = (sf.outlineOpacity ?? 100) / 100;
+      const oc = sf.outlineColor || '#000';
+      const r2=parseInt(oc.slice(1,3),16)||0, g2=parseInt(oc.slice(3,5),16)||0, b2=parseInt(oc.slice(5,7),16)||0;
+      parts.push(`-webkit-text-stroke:${Math.max(1, (sf.outlineWidth||11) * sc)}px rgba(${r2},${g2},${b2},${oo})`);
+      parts.push('paint-order:stroke fill');
+    }
+    if (sf.shadowEnabled === true) {
+      const sx=(sf.shadowX??2)*sc, sy=(sf.shadowY??2)*sc, sb=(sf.shadowBlur??8)*sc;
+      const so=(sf.shadowOpacity??80)/100;
+      const shc=sf.shadowColor||'#000000';
+      const r3=parseInt(shc.slice(1,3),16)||0, g3=parseInt(shc.slice(3,5),16)||0, b3=parseInt(shc.slice(5,7),16)||0;
+      parts.push(`text-shadow:${sx.toFixed(1)}px ${sy.toFixed(1)}px ${sb.toFixed(1)}px rgba(${r3},${g3},${b3},${so})`);
+    } else if (sf.shadowEnabled === false) {
+      parts.push('text-shadow:none');
+    }
+    return parts.join(';');
+  };
+
   let html = '';
   themeData.boxes.forEach(rawBox => {
     const box = normBox(rawBox);
     const bx = (box.x * sc) + 'px', by = (box.y * sc) + 'px';
     const bw = (box.w * sc) + 'px', bh = (box.h * sc) + 'px';
     let fittedFontSize = box.fontSize || 52;
-    if ((box.role || '').toLowerCase() === 'main') fittedFontSize = _fitBoxFontSize(box, Array.isArray(payload.lines) ? payload.lines.join('\n') : (payload.text ?? box.text ?? ''));
+    const role = (box.role || '').toLowerCase();
+    const isMain = (role === 'main');
+    if (isMain) fittedFontSize = _fitBoxFontSize(box, Array.isArray(payload.lines) ? payload.lines.join('\n') : (payload.text ?? box.text ?? ''));
     const fs = Math.max(7, fittedFontSize * sc) + 'px';
     let content = box.text || '';
-    const role = (box.role || '').toLowerCase();
     if (role === 'main') {
       content = Array.isArray(payload.lines) ? payload.lines.join('\n') : (payload.text ?? box.text ?? '');
     } else if (role === 'ref') {
@@ -2790,16 +2830,29 @@ function renderBoxThemeToElement(display, themeData, payload = {}) {
     const bord = box.borderW > 0 ? `border:${Math.max(1, box.borderW*sc)}px solid ${box.borderColor||'#fff'};` : '';
     const transform = forcedTextTransform || box.textTransform || globalTransform;
     const shadowStyle = box.shadow === false ? 'none' : `${(box.shadowOffsetX * sc).toFixed(1)}px ${(box.shadowOffsetY * sc).toFixed(1)}px ${(Math.max(0, box.shadowBlur) * sc).toFixed(1)}px ${box.shadowColor || '#000000'}`;
-    html += `<div style="position:absolute;left:${bx};top:${by};width:${bw};height:${bh};
-      display:flex;align-items:${box.valign==='top'?'flex-start':box.valign==='bottom'?'flex-end':'center'};
-      justify-content:${box.align==='left'?'flex-start':box.align==='right'?'flex-end':'center'};
-      padding:${Math.max(6, 8*sc)}px;box-sizing:border-box;${bgF}${bord}
-      ${box.borderRadius ? `border-radius:${box.borderRadius*sc}px;` : ''}">
-        <div style="width:100%;white-space:pre-wrap;text-align:${box.align||'center'};
+
+    const mT = isMain && uf.marginTop != null ? Math.max(1, uf.marginTop * sc) : Math.max(6, 8*sc);
+    const mB = isMain && uf.marginBottom != null ? Math.max(1, uf.marginBottom * sc) : Math.max(6, 8*sc);
+    const mL = isMain && uf.marginLeft != null ? Math.max(1, uf.marginLeft * sc) : Math.max(6, 8*sc);
+    const mR = isMain && uf.marginRight != null ? Math.max(1, uf.marginRight * sc) : Math.max(6, 8*sc);
+    const vAlign = isMain && uf.verticalAlign
+      ? (uf.verticalAlign === 'top' ? 'flex-start' : uf.verticalAlign === 'bottom' ? 'flex-end' : 'center')
+      : (box.valign==='top'?'flex-start':box.valign==='bottom'?'flex-end':'center');
+
+    const baseDivCss = `width:100%;white-space:pre-wrap;text-align:${box.align||'center'};
           font-family:'${box.fontFamily||'DM Sans'}',serif;font-size:${fs};color:${box.color||'#fff'};
           font-weight:${box.fontWeight || (box.bold?700:400)};font-style:${box.italic?'italic':'normal'};
           line-height:${box.lineSpacing || 1.4};letter-spacing:${(box.letterSpacing || 0) * sc}px;
-          text-transform:${transform};text-shadow:${shadowStyle};">${String(content || '')
+          text-transform:${transform};text-shadow:${shadowStyle}`;
+    const fontOvCss = isMain ? _buildLiveBoxFontOverrides(uf) : '';
+    const finalDivCss = fontOvCss ? baseDivCss + ';' + fontOvCss : baseDivCss;
+
+    html += `<div style="position:absolute;left:${bx};top:${by};width:${bw};height:${bh};
+      display:flex;flex-direction:column;align-items:${box.align==='left'?'flex-start':box.align==='right'?'flex-end':'center'};
+      justify-content:${vAlign};
+      padding:${mT.toFixed(1)}px ${mR.toFixed(1)}px ${mB.toFixed(1)}px ${mL.toFixed(1)}px;box-sizing:border-box;${bgF}${bord}
+      ${box.borderRadius ? `border-radius:${box.borderRadius*sc}px;` : ''}">
+        <div style="${finalDivCss}">${String(content || '')
             .replace(/&/g,'&amp;').replace(/</g,'&lt;').replace(/>/g,'&gt;')
             .replace(/\n/g,'<br>')}</div>
       </div>`;
@@ -2880,6 +2933,7 @@ function renderSongLiveDisplay(song, sec, lines, themeData, mode = 'present') {
       _applyLiveThemeBackground(liveDisplay, themeData);
       return getLiveThemeTextHost(liveDisplay);
     })();
+    const _sfs = State.settings || {};
     renderBoxThemeToElement(boxHost, themeData, {
       title: song.title,
       name: song.title,
@@ -2889,6 +2943,20 @@ function renderSongLiveDisplay(song, sec, lines, themeData, mode = 'present') {
       text: lines.join('\n'),
       songTextTransform: _getSongTransform(themeData, sec),
       overlayOptions: getOverlayTextPrefs('song'),
+      fontOverrides: {
+        fontFamily: _sfs.songFontFamily, fontSize: _sfs.songFontSize,
+        fontColor: _sfs.songFontColor, fontStyle: _sfs.songFontStyle,
+        lineSpacing: _sfs.songLineSpacing, textAlign: _sfs.songTextAlign,
+        underline: _sfs.songUnderline, fontOpacity: _sfs.songFontOpacity,
+        outlineStyle: _sfs.songOutlineStyle, outlineColor: _sfs.songOutlineColor,
+        outlineWidth: _sfs.songOutlineWidth, outlineOpacity: _sfs.songOutlineOpacity,
+        shadowEnabled: _sfs.songShadowEnabled, shadowColor: _sfs.songShadowColor,
+        shadowBlur: _sfs.songShadowBlur, shadowX: _sfs.songShadowX, shadowY: _sfs.songShadowY,
+        shadowOpacity: _sfs.songShadowOpacity,
+        marginTop: _sfs.songMarginTop, marginBottom: _sfs.songMarginBottom,
+        marginLeft: _sfs.songMarginLeft, marginRight: _sfs.songMarginRight,
+        verticalAlign: _sfs.songVerticalAlign,
+      },
     });
     if (liveEmpty) liveEmpty.style.display = 'none';
     return;
@@ -3098,11 +3166,26 @@ function updateLiveDisplay(book, chapter, verse, ref) {
       _applyLiveThemeBackground(display, t);
       return getLiveThemeTextHost(display);
     })();
+    const _scrSfs = State.settings || {};
     renderBoxThemeToElement(boxHost, t, {
       ref,
       translation: State.currentTranslation,
       text: partText || '',
       scriptureTextTransform: transform,
+      fontOverrides: {
+        fontFamily: _scrSfs.scriptureFontFamily, fontSize: _scrSfs.scriptureFontSize,
+        fontColor: _scrSfs.scriptureFontColor, fontStyle: _scrSfs.scriptureFontStyle,
+        lineSpacing: _scrSfs.scriptureLineSpacing, textAlign: _scrSfs.scriptureTextAlign,
+        underline: _scrSfs.scriptureUnderline, fontOpacity: _scrSfs.scriptureFontOpacity,
+        outlineStyle: _scrSfs.scriptureOutlineStyle, outlineColor: _scrSfs.scriptureOutlineColor,
+        outlineWidth: _scrSfs.scriptureOutlineWidth, outlineOpacity: _scrSfs.scriptureOutlineOpacity,
+        shadowEnabled: _scrSfs.scriptureShadowEnabled, shadowColor: _scrSfs.scriptureShadowColor,
+        shadowBlur: _scrSfs.scriptureShadowBlur, shadowX: _scrSfs.scriptureShadowX, shadowY: _scrSfs.scriptureShadowY,
+        shadowOpacity: _scrSfs.scriptureShadowOpacity,
+        marginTop: _scrSfs.scriptureMarginTop, marginBottom: _scrSfs.scriptureMarginBottom,
+        marginLeft: _scrSfs.scriptureMarginLeft, marginRight: _scrSfs.scriptureMarginRight,
+        verticalAlign: _scrSfs.scriptureVerticalAlign,
+      },
     });
     if (empty) empty.style.display = 'none';
     return;
@@ -4884,6 +4967,7 @@ async function sendSongToProjection(song, idx) {
       marginBottom:    sfs.songMarginBottom ?? 22,
       marginLeft:      sfs.songMarginLeft ?? 38,
       marginRight:     sfs.songMarginRight ?? 38,
+      verticalAlign:   sfs.songVerticalAlign || 'center',
       wordWrap:        sfs.songWordWrap !== false,
       autoSize:        sfs.songAutoSize || 'resize',
       normalizeSize:   sfs.songNormalizeSize !== false,
