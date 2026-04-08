@@ -364,15 +364,17 @@
     const esc = s => String(s||'').replace(/&/g,'&amp;').replace(/</g,'&lt;').replace(/>/g,'&gt;');
     const safeNum = n => String(parseInt(n, 10) || 0);
     const breakOnNew = !!data.scriptureBreakOnNewVerse;
+    const refBox = (data.themeData?.boxes || []).find(b => (b.role||'').toLowerCase() === 'ref');
+    const numColor = refBox?.color || data.themeData?.refColor || data.themeData?.accentColor || '#c9a84c';
     if (data.rangeVerses && data.rangeVerses.length > 0) {
       const sep = breakOnNew ? '<br>' : '  ';
       return data.rangeVerses.map(v =>
-        `<span class="verse-num">${safeNum(v.verse)}</span>${esc(v.text)}`
+        `<span class="verse-num" style="color:${numColor}">${safeNum(v.verse)}</span>${esc(v.text)}`
       ).join(sep);
     }
     if (data.verse) {
       const text = data.text || box.text || '';
-      return `<span class="verse-num">${safeNum(data.verse)}</span>${esc(text)}`;
+      return `<span class="verse-num" style="color:${numColor}">${safeNum(data.verse)}</span>${esc(text)}`;
     }
     return null;
   }
@@ -872,17 +874,18 @@ function showVerse(data, options = {}) {
     const showNums = (data.showVerseNumbers !== false) && (data.themeData?.showVerseNum !== false);
     const refOnly = !!data.scriptureShowRefOnly;
     const breakOnNew = !!data.scriptureBreakOnNewVerse;
+    const _refColor = data.themeData?.refColor || data.themeData?.accentColor || '#c9a84c';
     let verseHtml;
     if (refOnly) {
       verseHtml = '';
     } else if (data.rangeVerses && data.rangeVerses.length > 0) {
       const sep = breakOnNew ? '<br>' : '  ';
       verseHtml = data.rangeVerses.map(v => {
-        const num = showNums ? `<span class="verse-num">${v.verse}</span>` : '';
+        const num = showNums ? `<span class="verse-num" style="color:${_refColor}">${v.verse}</span>` : '';
         return num + v.text;
       }).join(sep);
     } else {
-      const verseNum = showNums ? `<span class="verse-num">${data.verse}</span>` : '';
+      const verseNum = showNums ? `<span class="verse-num" style="color:${_refColor}">${data.verse}</span>` : '';
       verseHtml = verseNum + (data.text || '');
     }
 

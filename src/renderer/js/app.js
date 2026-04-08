@@ -2563,7 +2563,7 @@ function buildVerseHTML(book, chapter, verse, ref) {
   const extraLSStyle = sfs.scriptureAdditionalLineSpacing ? 'line-height:1.8;' : '';
   return `
     <div class="verse-ref-label">${dRef} &nbsp;·&nbsp; ${State.currentTranslation}</div>
-    ${refOnly ? '' : `<div class="verse-body-text" style="text-transform:${transform};${extraLSStyle}"><span class="verse-sup">${verse}</span>${text}</div>`}
+    ${refOnly ? '' : `<div class="verse-body-text" style="text-transform:${transform};${extraLSStyle}"><span class="verse-sup" style="color:var(--gold)">${verse}</span>${text}</div>`}
     <div class="verse-trans-label">${State.currentTranslation} &nbsp;·&nbsp; ${dRef}</div>
   `;
 }
@@ -2587,7 +2587,7 @@ function buildVerseRangeHTML(book, chapter, startVerse, endVerse, ref) {
   const breakOnNew = !!sfs.scriptureBreakOnNewVerse;
   const sep = breakOnNew ? '<br>' : '  ';
   const body = verses.map(v =>
-    `<span class="verse-sup">${v.verse}</span>${v.text}`
+    `<span class="verse-sup" style="color:var(--gold)">${v.verse}</span>${v.text}`
   ).join(sep);
   const extraLSStyle = sfs.scriptureAdditionalLineSpacing ? 'line-height:1.8;' : '';
   return `
@@ -2655,8 +2655,9 @@ function _updateLiveDisplayRange(book, chapter, startVerse, endVerse, ref, verse
   const breakOnNew = !!sfs.scriptureBreakOnNewVerse;
   const refOnly = !!sfs.scriptureShowRefOnly;
   const sep = breakOnNew ? '<br>' : '  ';
+  const _rangeRefColor = t?.refColor || t?.accentColor || '#c9a84c';
   const combinedText = verses.map(v => {
-    const num = showVerseNums ? `<span class="verse-sup">${v.verse}</span>` : '';
+    const num = showVerseNums ? `<span class="verse-sup" style="color:${_rangeRefColor}">${v.verse}</span>` : '';
     return num + v.text;
   }).join(sep);
 
@@ -3116,6 +3117,8 @@ function renderBoxThemeToElement(display, themeData, payload = {}) {
       } else {
         const showNums = !isSong && (payload.showVerseNumbers !== false);
         const breakOnNew = !!payload.scriptureBreakOnNewVerse;
+        const _boxRefBox = (themeData?.boxes || []).find(b => (b.role||'').toLowerCase() === 'ref');
+        const _boxNumColor = _boxRefBox?.color || themeData?.refColor || themeData?.accentColor || '#c9a84c';
         if (!isSong && payload.rangeVerses && payload.rangeVerses.length > 0) {
           const sep = breakOnNew ? '\n' : '  ';
           content = payload.rangeVerses.map(v => {
@@ -3127,7 +3130,7 @@ function renderBoxThemeToElement(display, themeData, payload = {}) {
             const safeNum = n => String(parseInt(n, 10) || 0);
             const htmlSep = breakOnNew ? '<br>' : '  ';
             contentHTML = payload.rangeVerses.map(v =>
-              `<span class="verse-sup">${safeNum(v.verse)}</span>${esc(v.text)}`
+              `<span class="verse-sup" style="color:${_boxNumColor}">${safeNum(v.verse)}</span>${esc(v.text)}`
             ).join(htmlSep);
             useHTML = true;
           }
@@ -3137,7 +3140,7 @@ function renderBoxThemeToElement(display, themeData, payload = {}) {
             content = payload.verse + ' ' + content;
             const esc = s => String(s||'').replace(/&/g,'&amp;').replace(/</g,'&lt;').replace(/>/g,'&gt;');
             const safeNum = n => String(parseInt(n, 10) || 0);
-            contentHTML = `<span class="verse-sup">${safeNum(payload.verse)}</span>${esc(payload.text ?? box.text ?? '')}`;
+            contentHTML = `<span class="verse-sup" style="color:${_boxNumColor}">${safeNum(payload.verse)}</span>${esc(payload.text ?? box.text ?? '')}`;
             useHTML = true;
           }
         }
@@ -3560,8 +3563,9 @@ function updateLiveDisplay(book, chapter, verse, ref) {
 
   const sfs = State.settings || {};
   const showVerseNums = (sfs.showVerseNumbers !== false) && (t?.showVerseNum !== false);
+  const _liveRefColor = t?.refColor || t?.accentColor || '#c9a84c';
   const verseNum = showVerseNums
-    ? `<span class="verse-sup">${verse}</span>` : '';
+    ? `<span class="verse-sup" style="color:${_liveRefColor}">${verse}</span>` : '';
   const partLabel = (parts && parts.length > 1)
     ? `<span style="font-size:10px;opacity:.5;margin-left:6px">${partIdx+1}/${parts.length}</span>` : '';
   const sfFamily = sfs.scriptureFontFamily || 'Calibri';
