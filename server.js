@@ -67,9 +67,12 @@ app.get('/api/settings', (req, res) => {
 
 app.post('/api/settings', (req, res) => {
   const current = readJSON(SETTINGS_FILE, {});
-  const updated = Object.assign({}, current, req.body);
+  const hasWrapped = req.body && req.body._settings;
+  const settings = hasWrapped ? req.body._settings : req.body;
+  const opts = hasWrapped ? (req.body._opts || {}) : {};
+  const updated = Object.assign({}, current, settings);
   writeJSON(SETTINGS_FILE, updated);
-  emitter.emit('settings-saved', updated);
+  emitter.emit('settings-saved', { themeOnly: !!opts.themeOnly, changedKeys: opts.changedKeys || [] });
   res.json({ ok: true });
 });
 

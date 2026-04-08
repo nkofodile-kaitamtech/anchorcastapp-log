@@ -138,8 +138,11 @@ The remote control page is served at `/remote` from `server.js`. Architecture:
 - Outline: `scriptureOutlineStyle` (outer), `scriptureOutlineColor`, `scriptureOutlineJoin` (round), `scriptureOutlineWidth` (12), `scriptureOutlineOpacity`
 - Shadow: `scriptureShadowEnabled`, color/blur/X/Y/opacity
 - Margins: `scriptureMarginTop/Bottom/Left/Right` (22/22/200/200)
-- Applied in: `updateLiveDisplay()` (app.js live preview), `syncProjection()` → `showVerse()` (projection.html)
+- Applied in: `updateLiveDisplay()` (app.js live preview with scaled font-size/outline/shadow/margins), `syncProjection()` → `showVerse()` (projection.html with full cssText override)
+- Live display scaling: font-size, outline width, shadow offset/blur, margins all scaled by `ldScale = min(1, panelWidth / 1920)` for proportional preview
+- Projection rendering: `showVerse()` and `showSong()` use `verseEl.style.cssText` to fully override `applyTheme()` theme defaults with user font settings
 - `resetScriptureFontDefaults()` restores EasyWorship-matching factory values
+- Web mode: `electron-shim.js` passes save options (themeOnly, changedKeys) through to server SSE events for consistent behavior with Electron mode
 
 ### Desktop-only features (unavailable in web mode)
 - NDI video output (requires native C++ addon)

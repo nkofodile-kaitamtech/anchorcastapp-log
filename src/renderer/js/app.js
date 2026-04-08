@@ -898,8 +898,6 @@ function setupElectronEvents() {
   });
   // Reload settings when settings window saves
   window.electronAPI.on('settings-saved', async (payload) => {
-    // themeOnly=true means ONLY a theme ID was saved (song/scripture/presentation theme picker).
-    // In this case we must NOT re-project live scripture — only re-render the live song if applicable.
     const themeOnly = !!(payload && payload.themeOnly);
     const changedKeys = (payload && Array.isArray(payload.changedKeys)) ? payload.changedKeys : [];
     const onlyThemeChanged = themeOnly;  // explicit flag is reliable; key-diff heuristic was fragile
@@ -3117,6 +3115,7 @@ function updateLiveDisplay(book, chapter, verse, ref) {
   const partLabel = (parts && parts.length > 1)
     ? `<span style="font-size:10px;opacity:.5;margin-left:6px">${partIdx+1}/${parts.length}</span>` : '';
   const sfFamily = sfs.scriptureFontFamily || 'Calibri';
+  const sfSize   = sfs.scriptureFontSize || 80;
   const sfColor  = sfs.scriptureFontColor || '#ffffff';
   const sfStyle  = sfs.scriptureFontStyle || 'bold';
   const sfWeight = (sfStyle === 'bold' || sfStyle === 'bold-italic') ? 'bold' : 'normal';
@@ -3126,13 +3125,18 @@ function updateLiveDisplay(book, chapter, verse, ref) {
   const sfLineH  = sfs.scriptureLineSpacing || 1.4;
   const sfAlign  = sfs.scriptureTextAlign || 'center';
 
+  const ldW = display.clientWidth || 450;
+  const ldScale = Math.min(1, ldW / 1920);
+  const scaledFs = Math.max(11, Math.round(sfSize * ldScale));
+
   let outlineCss = '';
   const outStyle = sfs.scriptureOutlineStyle || 'outer';
   if (outStyle !== 'none') {
     const oo = (sfs.scriptureOutlineOpacity ?? 100) / 100;
     const oc = sfs.scriptureOutlineColor || '#000';
     const _r = parseInt(oc.slice(1,3),16)||0, _g = parseInt(oc.slice(3,5),16)||0, _b = parseInt(oc.slice(5,7),16)||0;
-    outlineCss = `-webkit-text-stroke:${sfs.scriptureOutlineWidth||12}px rgba(${_r},${_g},${_b},${oo});paint-order:stroke fill;`;
+    const scaledOW = Math.max(1, Math.round((sfs.scriptureOutlineWidth||12) * ldScale));
+    outlineCss = `-webkit-text-stroke:${scaledOW}px rgba(${_r},${_g},${_b},${oo});paint-order:stroke fill;`;
   }
 
   let shadowCss = '';
@@ -3140,10 +3144,13 @@ function updateLiveDisplay(book, chapter, verse, ref) {
     const so = (sfs.scriptureShadowOpacity ?? 80) / 100;
     const sc = sfs.scriptureShadowColor || '#000000';
     const _sr = parseInt(sc.slice(1,3),16)||0, _sg = parseInt(sc.slice(3,5),16)||0, _sb = parseInt(sc.slice(5,7),16)||0;
-    shadowCss = `text-shadow:${sfs.scriptureShadowX||0}px ${sfs.scriptureShadowY||0}px ${sfs.scriptureShadowBlur||0}px rgba(${_sr},${_sg},${_sb},${so});`;
+    const sx = Math.round((sfs.scriptureShadowX||0) * ldScale);
+    const sy = Math.round((sfs.scriptureShadowY||0) * ldScale);
+    const sb = Math.max(1, Math.round((sfs.scriptureShadowBlur||0) * ldScale));
+    shadowCss = `text-shadow:${sx}px ${sy}px ${sb}px rgba(${_sr},${_sg},${_sb},${so});`;
   }
 
-  const bodyStyle = `text-transform:${transform};font-family:'${sfFamily}',serif;font-weight:${sfWeight};font-style:${sfItalic};text-decoration:${sfUnderline};opacity:${sfOpacity};line-height:${sfLineH};text-align:${sfAlign};color:${sfColor};${outlineCss}${shadowCss}`;
+  const bodyStyle = `font-size:${scaledFs}px;text-transform:${transform};font-family:'${sfFamily}',serif;font-weight:${sfWeight};font-style:${sfItalic};text-decoration:${sfUnderline};opacity:${sfOpacity};line-height:${sfLineH};text-align:${sfAlign};color:${sfColor};max-width:none;${outlineCss}${shadowCss}`;
 
   const showRef = sfs.scriptureShowReference !== false;
   const effectiveRefPos = showRef ? refPos : 'hidden';
@@ -3156,6 +3163,15 @@ function updateLiveDisplay(book, chapter, verse, ref) {
   } else {
     textTarget.innerHTML = refHtml + textHtml;
   }
+
+  const sfVAlign = sfs.scriptureVerticalAlign || 'bottom';
+  const vAlignMap = { top: 'flex-start', center: 'center', bottom: 'flex-end' };
+  display.style.justifyContent = vAlignMap[sfVAlign] || 'flex-end';
+  const mT = Math.round((sfs.scriptureMarginTop ?? 22) * ldScale);
+  const mB = Math.round((sfs.scriptureMarginBottom ?? 22) * ldScale);
+  const mL = Math.round((sfs.scriptureMarginLeft ?? 200) * ldScale);
+  const mR = Math.round((sfs.scriptureMarginRight ?? 200) * ldScale);
+  if (!liveSurface.overlay) display.style.padding = `${mT}px ${mR}px ${mB}px ${mL}px`;
 
   display.style.display = 'flex';
   if (empty) empty.style.display = 'none';

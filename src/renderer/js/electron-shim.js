@@ -138,7 +138,7 @@
     isWeb: true,
 
     getSettings: () => api('GET', '/api/settings'),
-    saveSettings: (s) => api('POST', '/api/settings', s),
+    saveSettings: (s, opts) => api('POST', '/api/settings', { _settings: s, _opts: opts || {} }),
     openSettings: () => { window.open('/settings.html', '_blank'); return Promise.resolve(); },
     getSettingsOpenParams: () => Promise.resolve({}),
 
