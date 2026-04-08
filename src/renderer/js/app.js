@@ -3181,11 +3181,13 @@ function renderBoxThemeToElement(display, themeData, payload = {}) {
       }
     } else if (role === 'ref') {
       const isSong = Array.isArray(payload.lines);
-      if (!isSong && payload.scriptureShowReference === false) {
+      if (isSong) {
+        content = payload.title ? `${payload.title}${payload.sectionLabel ? ' · ' + payload.sectionLabel : ''}` : (box.text || '');
+      } else if (payload.scriptureShowReference === false) {
         content = '';
       } else {
         let dRef = payload.ref;
-        if (!isSong && payload.scriptureAbbreviateBooks && dRef) dRef = _abbreviateRef(dRef);
+        if (payload.scriptureAbbreviateBooks && dRef) dRef = _abbreviateRef(dRef);
         content = dRef ? `${dRef}${payload.translation ? ' · ' + payload.translation : ''}` : (box.text || '');
       }
     } else if (role === 'title') {
@@ -3430,12 +3432,16 @@ function renderSongLiveDisplay(song, sec, lines, themeData, mode = 'present') {
   const displayFs = `clamp(11px, ${scaledFs}px, ${scaledFs}px)`;
   const displayMetaFs = `clamp(8px, ${Math.max(8, Math.round(11 * scale))}px, 13px)`;
 
+  const songVA = sfs.songVerticalAlign || 'center';
+  const songVAMap = { top: 'flex-start', center: 'center', bottom: 'flex-end' };
+  const songJC = songVAMap[songVA] || 'center';
+
   if (!liveSurface.overlay) {
-    liveDisplay.style.cssText = `display:flex;align-items:center;justify-content:center;
+    liveDisplay.style.cssText = `display:flex;align-items:center;justify-content:${songJC};flex-direction:column;
       padding:${scaledPad}px;text-align:center;position:relative;overflow:hidden;${bg}`;
     _applyLiveThemeBackground(liveDisplay, themeData);
   } else {
-    textTarget.style.cssText = `position:absolute;inset:0;display:flex;align-items:center;justify-content:center;
+    textTarget.style.cssText = `position:absolute;inset:0;display:flex;align-items:center;justify-content:${songJC};flex-direction:column;
       padding:${scaledPad}px;text-align:center;overflow:hidden;background:transparent`;
   }
 
@@ -5419,7 +5425,7 @@ async function sendSongToProjection(song, idx) {
     lines,
     themeData,
     theme:             State.currentSongTheme || 'song_sanctuary',
-    songVerticalAlign: sfs.songVerticalAlign || 'center',
+    songVerticalAlign: sfs.songVerticalAlign || '',
     showSongMetadata:  sfs.showSongMetadata === true,
     songTextTransform: _getSongTransform(themeData, sec),
     overlayOptions:    getOverlayTextPrefs('song'),
@@ -5447,7 +5453,7 @@ async function sendSongToProjection(song, idx) {
       marginBottom:    sfs.songMarginBottom ?? 22,
       marginLeft:      sfs.songMarginLeft ?? 38,
       marginRight:     sfs.songMarginRight ?? 38,
-      verticalAlign:   sfs.songVerticalAlign || 'center',
+      verticalAlign:   sfs.songVerticalAlign || '',
       wordWrap:        sfs.songWordWrap !== false,
       autoSize:        sfs.songAutoSize || 'resize',
       normalizeSize:   sfs.songNormalizeSize !== false,

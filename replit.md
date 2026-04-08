@@ -113,8 +113,10 @@ The remote control page is served at `/remote` from `server.js`. Architecture:
 
 ### Song Settings (EasyWorship-style)
 - Settings → Songs has four tabs: General, Font, Labels, Format
-- Font tab has sections: Font, Alignment, Outline, Shadow, Margins
+- Font tab has sections: Font, Alignment (text + vertical), Outline, Shadow, Margins
 - Font: family (`songFontFamily`, default Calibri), size (`songFontSize`, default 64), color (`songFontColor`), style (`songFontStyle`: normal/bold/italic/bold-italic), underline (`songUnderline`), opacity (`songFontOpacity`)
+- Alignment: text align (`songTextAlign`), vertical align (`songVerticalAlign`: top/center/bottom or '' for theme default), line spacing (`songLineSpacing`)
+- Vertical alignment synced between Song Layout dropdown and Font Settings dropdown; empty = "Use Theme Default" falls back to theme box `valign` or center
 - Outline: style (`songOutlineStyle`: none/outer/inner), color, join (`songOutlineJoin`: round/bevel/miter), width (default 11), opacity — uses `-webkit-text-stroke` with rgba
 - Shadow: enable toggle (`songShadowEnabled`), color/blur/X/Y/opacity — full RGBA shadow with configurable offset
 - Margins: top/bottom/left/right (`songMarginTop/Bottom/Left/Right`) — controls projection padding
