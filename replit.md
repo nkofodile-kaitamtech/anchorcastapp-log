@@ -147,11 +147,13 @@ The remote control page is served at `/remote` from `server.js`. Architecture:
 
 ### Verse Range Support
 - Typing a range like "Gen 1:1-4" or "John 3:16-18" (supports `-`, `–`, `—` dashes) in the search bar displays all verses in that range with inline superscript verse numbers
+- **Gated on "Show Complete Passage"** (`scriptureShowCompletePassage` setting) — when unticked, ranges fall back to showing only the start verse; all paths enforce this: `handleSearchInput`, `smartSearch`, `sendPreviewToLive`, `refreshCanvases`, `_syncCurrentProjection`
 - `parseReference()` in `bible.js` returns `{book, chapter, verse, endVerse}` for ranges; single-verse ranges (e.g. "Gen 1:1-1") fall back to normal single-verse behavior
 - `buildVerseRangeText()` fetches array of `{verse, text}` objects; `buildVerseRangeHTML()` renders preview with `<span class="verse-sup">` superscript numbers
 - `presentVerseRange()` updates preview, live display, and projection; `_updateLiveDisplayRange()` handles live panel; `_syncProjectionRange()` sends `rangeVerses` array to projection
-- All paths are range-aware: `handleSearchInput`, `smartSearch`, `sendPreviewToLive`, `refreshCanvases`, `_syncCurrentProjection`
 - Projection `showVerse()` and `getBoxContent()` both handle `data.rangeVerses` for inline superscript verse number rendering in both standard and box-based themes
+- Verse numbers use `color: inherit` and relative `font-size: 0.55em` to match the scripture font color in both projection (`.verse-num`) and live display (`.verse-sup`)
+- Box-based themes: `renderBoxThemeToElement` computes range content before calling `_fitBoxFontSize` so font auto-sizing accounts for the full range text length
 - `State.previewVerse` and `State.liveVerse` store `endVerse` when a range is active; `rangeVerses` array stored in `State.liveVerse`
 
 ### Desktop-only features (unavailable in web mode)

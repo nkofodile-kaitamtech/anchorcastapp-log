@@ -3044,11 +3044,8 @@ function renderBoxThemeToElement(display, themeData, payload = {}) {
     const box = normBox(rawBox);
     const bx = (box.x * sc) + 'px', by = (box.y * sc) + 'px';
     const bw = (box.w * sc) + 'px', bh = (box.h * sc) + 'px';
-    let fittedFontSize = box.fontSize || 52;
     const role = (box.role || '').toLowerCase();
     const isMain = (role === 'main');
-    if (isMain) fittedFontSize = _fitBoxFontSize(box, Array.isArray(payload.lines) ? payload.lines.join('\n') : (payload.text ?? box.text ?? ''));
-    const fs = Math.max(7, fittedFontSize * sc) + 'px';
     let content = box.text || '';
     if (role === 'main') {
       const isSong = Array.isArray(payload.lines);
@@ -3076,6 +3073,9 @@ function renderBoxThemeToElement(display, themeData, payload = {}) {
     } else if (role === 'subtitle') {
       content = payload.sectionLabel || payload.subtitle || box.text || '';
     }
+    let fittedFontSize = box.fontSize || 52;
+    if (isMain) fittedFontSize = _fitBoxFontSize(box, content);
+    const fs = Math.max(7, fittedFontSize * sc) + 'px';
     const bgF = box.bgOpacity > 0 && box.bgFill ? `background:${rgbaFromHex(box.bgFill, box.bgOpacity/100)};` : '';
     const bord = box.borderW > 0 ? `border:${Math.max(1, box.borderW*sc)}px solid ${box.borderColor||'#fff'};` : '';
     const transform = forcedTextTransform || box.textTransform || globalTransform;
@@ -3540,7 +3540,8 @@ function sendPreviewToLive() {
   if (!State.previewVerse) { toast('⚠ Select a verse in Preview first'); return; }
   if (!State.isLive) _setLiveOn();
   const { book, chapter, verse, ref, endVerse } = State.previewVerse;
-  if (endVerse) {
+  const canRange = endVerse && (State.settings || {}).scriptureShowCompletePassage;
+  if (canRange) {
     const verses = buildVerseRangeText(book, chapter, verse, endVerse);
     _updateLiveDisplayRange(book, chapter, verse, endVerse, ref, verses);
     _syncProjectionRange(book, chapter, verse, endVerse, ref, verses);
@@ -3705,7 +3706,8 @@ async function _syncCurrentProjection() {
   try {
     if (State.liveContentType === 'scripture') {
       const pv = State.previewVerse || State.liveVerse;
-      if (pv?.endVerse) {
+      const canRange = pv?.endVerse && (State.settings || {}).scriptureShowCompletePassage;
+      if (canRange) {
         const rv = buildVerseRangeText(pv.book, pv.chapter, pv.verse, pv.endVerse);
         _syncProjectionRange(pv.book, pv.chapter, pv.verse, pv.endVerse, pv.ref, rv);
       } else {
@@ -3857,14 +3859,15 @@ function _remotePresentVerse(book, chapter, verse, ref) {
 function refreshCanvases() {
   if (State.previewVerse && State.currentTab !== 'song' && State.currentTab !== 'media' && State.currentTab !== 'pres' && State.currentTab !== 'theme') {
     const { book, chapter, verse, ref, endVerse } = State.previewVerse;
-    if (endVerse) {
+    const canRange = endVerse && (State.settings || {}).scriptureShowCompletePassage;
+    if (canRange) {
       presentVerseRange(book, chapter, verse, endVerse, ref, { silent: true });
     } else {
       presentVerse(book, chapter, verse, ref, { parts: State.verseParts || undefined, partIdx: State.versePartIdx || 0, silent: true });
     }
   }
 
-  if (!State.isLive || !State.liveContentType) return;  // FIX: null liveContentType = nothing to refresh
+  if (!State.isLive || !State.liveContentType) return;
 
   if (State.liveContentType === 'song' && State.currentSongId != null && State.currentSongSlideIdx != null) {
     const song = (State.songs || []).find(s => String(s.id) === String(State.currentSongId));
@@ -3880,7 +3883,8 @@ function refreshCanvases() {
 
   if (State.liveContentType === 'scripture' && State.liveVerse) {
     const { book, chapter, verse, ref, endVerse } = State.liveVerse;
-    if (endVerse) {
+    const canRange = endVerse && (State.settings || {}).scriptureShowCompletePassage;
+    if (canRange) {
       const rv = buildVerseRangeText(book, chapter, verse, endVerse);
       _updateLiveDisplayRange(book, chapter, verse, endVerse, ref, rv);
       _syncProjectionRange(book, chapter, verse, endVerse, ref, rv);
@@ -4750,7 +4754,8 @@ function handleSearchInput(val) {
     document.getElementById('chapterNavTitle').textContent =
       `${State.currentBook} ${State.currentChapter}`;
     renderSearchResults();
-    if (fullRef.endVerse) {
+    const sfs = State.settings || {};
+    if (fullRef.endVerse && sfs.scriptureShowCompletePassage) {
       const rangeRef = `${fullRef.book} ${fullRef.chapter}:${fullRef.verse}-${fullRef.endVerse}`;
       presentVerseRange(fullRef.book, fullRef.chapter, fullRef.verse, fullRef.endVerse, rangeRef, { silent: true });
     }
@@ -4811,7 +4816,8 @@ function smartSearch(val, options = {}) {
     State.searchQuery = trimmed;
     try { renderSearchResults(); } catch (_) {}
     const verse = ref.verse || 1;
-    if (ref.endVerse) {
+    const sfs = State.settings || {};
+    if (ref.endVerse && sfs.scriptureShowCompletePassage) {
       const rangeRef = `${ref.book} ${ref.chapter}:${ref.verse}-${ref.endVerse}`;
       presentVerseRange(ref.book, ref.chapter, ref.verse, ref.endVerse, rangeRef);
     } else {
