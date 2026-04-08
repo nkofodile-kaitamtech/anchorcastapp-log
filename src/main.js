@@ -536,15 +536,15 @@ function createMainWindow(){
   mainWindow.webContents.once('did-finish-load',()=>{
     const elapsed = Date.now() - splashShownAt;
     const reveal = () => {
-      mainWindow.show();
-      mainWindow.maximize();
+      if(splashWindow && !splashWindow.isDestroyed()){
+        try { splashWindow.close(); } catch(e) {}
+        splashWindow = null;
+      }
       setTimeout(() => {
-        if(splashWindow && !splashWindow.isDestroyed()){
-          try { splashWindow.close(); } catch(e) {}
-          splashWindow = null;
-        }
-      }, 150);
-      if(isDev) mainWindow.webContents.openDevTools({mode:'detach'});
+        mainWindow.maximize();
+        mainWindow.show();
+        if(isDev) mainWindow.webContents.openDevTools({mode:'detach'});
+      }, 50);
     };
     const wait = Math.max(0, MIN_SPLASH_MS - elapsed);
     setTimeout(reveal, wait);
