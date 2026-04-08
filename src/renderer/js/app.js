@@ -5551,6 +5551,15 @@ function toggleAlertsPopup() {
   if (p) p.style.display = p.style.display === 'none' ? 'flex' : 'none';
 }
 
+document.addEventListener('DOMContentLoaded', () => {
+  document.getElementById('nurseryAlertSendBtn')?.addEventListener('click', () => sendNurseryAlert());
+  document.getElementById('nurseryAlertHideBtn')?.addEventListener('click', () => clearNurseryAlert());
+  document.getElementById('messageAlertSendBtn')?.addEventListener('click', () => sendMessageAlert());
+  document.getElementById('messageAlertHideBtn')?.addEventListener('click', () => clearMessageAlert());
+  document.getElementById('nurseryAlertInput')?.addEventListener('keydown', (e) => { if (e.key === 'Enter') sendNurseryAlert(); });
+  document.getElementById('messageAlertInput')?.addEventListener('keydown', (e) => { if (e.key === 'Enter') sendMessageAlert(); });
+});
+
 function _getAlertSettings() {
   const s = State.settings || {};
   return {
@@ -5580,38 +5589,56 @@ function _getAlertSettings() {
 }
 
 async function sendNurseryAlert() {
-  const text = document.getElementById('nurseryAlertInput')?.value?.trim() || '';
-  if (!text) { toast('Type a nursery alert message first'); return; }
-  const cfg = _getAlertSettings();
-  if (!cfg.nursery.enabled) { toast('Nursery alerts are disabled in Settings'); return; }
-  if (_nurseryAlertTimer) { clearTimeout(_nurseryAlertTimer); _nurseryAlertTimer = null; }
-  const payload = { type: 'nursery', text, ...cfg.nursery };
-  if (window.electronAPI) await window.electronAPI.showAlert(payload);
-  toast(`🔔 Nursery: "${text.slice(0,30)}"`);
-  if (cfg.nursery.autoRemove) {
-    _nurseryAlertTimer = setTimeout(() => { clearNurseryAlert(); }, cfg.nursery.autoRemoveTime * 1000);
+  try {
+    const text = document.getElementById('nurseryAlertInput')?.value?.trim() || '';
+    if (!text) { toast('Type a nursery alert message first'); return; }
+    const cfg = _getAlertSettings();
+    if (!cfg.nursery.enabled) { toast('Nursery alerts are disabled in Settings'); return; }
+    if (_nurseryAlertTimer) { clearTimeout(_nurseryAlertTimer); _nurseryAlertTimer = null; }
+    const payload = { type: 'nursery', text, ...cfg.nursery };
+    if (window.electronAPI) await window.electronAPI.showAlert(payload);
+    toast(`🔔 Nursery: "${text.slice(0,30)}"`);
+    if (cfg.nursery.autoRemove) {
+      _nurseryAlertTimer = setTimeout(() => { clearNurseryAlert(); }, cfg.nursery.autoRemoveTime * 1000);
+    }
+  } catch(err) {
+    console.error('[Alert] sendNurseryAlert error:', err);
+    toast('Failed to send nursery alert');
   }
 }
 
 async function clearNurseryAlert() {
-  if (_nurseryAlertTimer) { clearTimeout(_nurseryAlertTimer); _nurseryAlertTimer = null; }
-  if (window.electronAPI) await window.electronAPI.showAlert({ type: 'nursery', text: '' });
-  toast('🔔 Nursery alert cleared');
+  try {
+    if (_nurseryAlertTimer) { clearTimeout(_nurseryAlertTimer); _nurseryAlertTimer = null; }
+    if (window.electronAPI) await window.electronAPI.showAlert({ type: 'nursery', text: '' });
+    toast('Nursery alert cleared');
+  } catch(err) {
+    console.error('[Alert] clearNurseryAlert error:', err);
+  }
 }
 
 async function sendMessageAlert() {
-  const text = document.getElementById('messageAlertInput')?.value?.trim() || '';
-  if (!text) { toast('Type a message alert first'); return; }
-  const cfg = _getAlertSettings();
-  if (!cfg.message.enabled) { toast('Message alerts are disabled in Settings'); return; }
-  const payload = { type: 'message', text, ...cfg.message };
-  if (window.electronAPI) await window.electronAPI.showAlert(payload);
-  toast(`🔔 Message: "${text.slice(0,30)}"`);
+  try {
+    const text = document.getElementById('messageAlertInput')?.value?.trim() || '';
+    if (!text) { toast('Type a message alert first'); return; }
+    const cfg = _getAlertSettings();
+    if (!cfg.message.enabled) { toast('Message alerts are disabled in Settings'); return; }
+    const payload = { type: 'message', text, ...cfg.message };
+    if (window.electronAPI) await window.electronAPI.showAlert(payload);
+    toast(`Message: "${text.slice(0,30)}"`);
+  } catch(err) {
+    console.error('[Alert] sendMessageAlert error:', err);
+    toast('Failed to send message alert');
+  }
 }
 
 async function clearMessageAlert() {
-  if (window.electronAPI) await window.electronAPI.showAlert({ type: 'message', text: '' });
-  toast('🔔 Message alert cleared');
+  try {
+    if (window.electronAPI) await window.electronAPI.showAlert({ type: 'message', text: '' });
+    toast('Message alert cleared');
+  } catch(err) {
+    console.error('[Alert] clearMessageAlert error:', err);
+  }
 }
 
 // ─── MEDIA ENGINE ─────────────────────────────────────────────────────────────
