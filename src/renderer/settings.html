@@ -13,6 +13,8 @@
   <link rel="stylesheet" href="css/app.css">
   <link rel="stylesheet" href="css/anchorcast-theme.css">
   <style>
+    @keyframes importPulse { 0%{opacity:.6} 50%{opacity:1} 100%{opacity:.6} }
+    @keyframes importProgress { 0%{width:5%} 15%{width:25%} 40%{width:50%} 60%{width:70%} 80%{width:85%} 100%{width:92%} }
     *{box-sizing:border-box;margin:0;padding:0}
     html,body{height:100%;overflow:hidden;display:flex;flex-direction:column;
       font-family:'DM Sans',sans-serif;background:var(--void);color:var(--text)}
@@ -279,9 +281,15 @@
           </div>
           <div class="form-group">
             <label class="form-label">Import Library</label>
-            <button class="btn-save" type="button" style="width:100%;padding:10px 14px" onclick="importSmartSongs('merge')">Import From other app</button>
-            <button class="btn-cancel" type="button" style="width:100%;margin-top:8px" onclick="importSmartSongs('merge')">Import AnchorCast / Generic Files</button>
-            <button class="btn-cancel" type="button" style="width:100%;margin-top:8px" onclick="importSmartSongs('replace')">Replace Entire Library</button>
+            <button class="btn-save" type="button" id="btnImportOther" style="width:100%;padding:10px 14px" onclick="importSmartSongs('merge')">Import From other app</button>
+            <button class="btn-cancel" type="button" id="btnImportGeneric" style="width:100%;margin-top:8px" onclick="importSmartSongs('merge')">Import AnchorCast / Generic Files</button>
+            <button class="btn-cancel" type="button" id="btnImportReplace" style="width:100%;margin-top:8px" onclick="importSmartSongs('replace')">Replace Entire Library</button>
+            <div id="songImportProgress" style="display:none;margin-top:10px">
+              <div style="font-size:12px;color:var(--text-secondary);margin-bottom:4px" id="songImportLabel">Importing songs...</div>
+              <div style="width:100%;height:8px;background:var(--input);border-radius:4px;overflow:hidden">
+                <div id="songImportBar" style="width:0%;height:100%;background:var(--gold);border-radius:4px;transition:width 0.3s ease;animation:importPulse 1.5s ease-in-out infinite"></div>
+              </div>
+            </div>
             <div class="form-hint">Click import, then choose whether you want to pick a file or a folder. AnchorCast will auto-detect the source and import songs only.</div>
           </div>
         </div>
@@ -2322,6 +2330,31 @@ async function exportSongsLibrary(mode) {
 
 
 
+function _showImportProgress(label) {
+  const prog = document.getElementById('songImportProgress');
+  const lbl = document.getElementById('songImportLabel');
+  const bar = document.getElementById('songImportBar');
+  if (prog) prog.style.display = 'block';
+  if (lbl) lbl.textContent = label || 'Importing songs...';
+  if (bar) { bar.style.width = '0%'; bar.style.animation = 'importProgress 8s ease-out forwards, importPulse 1.5s ease-in-out infinite'; }
+  ['btnImportOther','btnImportGeneric','btnImportReplace'].forEach(id => {
+    const b = document.getElementById(id);
+    if (b) { b.disabled = true; b.style.opacity = '0.5'; b.style.pointerEvents = 'none'; }
+  });
+}
+function _hideImportProgress(success) {
+  const bar = document.getElementById('songImportBar');
+  if (bar) { bar.style.animation = 'none'; bar.style.width = success ? '100%' : '0%'; }
+  ['btnImportOther','btnImportGeneric','btnImportReplace'].forEach(id => {
+    const b = document.getElementById(id);
+    if (b) { b.disabled = false; b.style.opacity = ''; b.style.pointerEvents = ''; }
+  });
+  setTimeout(() => {
+    const prog = document.getElementById('songImportProgress');
+    if (prog) prog.style.display = 'none';
+  }, success ? 1200 : 300);
+}
+
 async function importSmartSongs(mode = 'merge') {
   if (!window.electronAPI?.importSmartSongSource) {
     alert('Feature not available');
@@ -2331,13 +2364,18 @@ async function importSmartSongs(mode = 'merge') {
     ? 'This will replace the current song library with songs from the selected EasyWorship / ProPresenter source. Continue?'
     : 'Import and merge songs from an EasyWorship / ProPresenter source?';
   if (!confirm(message)) return;
+  _showImportProgress(mode === 'replace' ? 'Replacing song library...' : 'Importing songs...');
   const res = await window.electronAPI.importSmartSongSource({ mode });
   if (res?.success) {
+    _hideImportProgress(true);
     const detected = res.detected ? `\nDetected: ${res.detected}` : '';
     const source = res.source ? `\nSource: ${res.source}` : '';
     alert(`Imported ${Number(res.imported || 0).toLocaleString()} song(s).\nTotal library: ${Number(res.total || 0).toLocaleString()}${detected}${source}`);
     await loadSongLibraryInfo();
-  } else if (!res?.canceled) {
+  } else if (res?.canceled) {
+    _hideImportProgress(false);
+  } else {
+    _hideImportProgress(false);
     alert('Import failed: ' + (res?.error || 'Unknown error'));
   }
 }
@@ -2347,11 +2385,16 @@ async function importEasyWorshipData() {
     alert('Feature not available');
     return;
   }
+  _showImportProgress('Importing EasyWorship data...');
   const res = await window.electronAPI.importEasyworshipDataFolder({ mode: 'merge' });
   if (res?.success) {
+    _hideImportProgress(true);
     alert(`Imported ${Number(res.imported || 0).toLocaleString()} song(s) from EasyWorship.\n\nScanned: ${Number(res.scanned || 0).toLocaleString()}\nLibrary total: ${Number(res.total || 0).toLocaleString()}`);
     await loadSongLibraryInfo();
-  } else if (!res?.canceled) {
+  } else if (res?.canceled) {
+    _hideImportProgress(false);
+  } else {
+    _hideImportProgress(false);
     alert('Import failed: ' + (res?.error || 'Unknown error'));
   }
 }
@@ -2363,11 +2406,16 @@ async function importSongsLibrary(mode) {
     ? 'This will replace the entire current song library with the imported songs. Continue?'
     : 'Import and merge songs into the current library?';
   if (!confirm(message)) return;
+  _showImportProgress(mode === 'replace' ? 'Replacing song library...' : 'Importing songs...');
   const res = await window.electronAPI.importSongsFile({ mode });
   if (res?.success) {
+    _hideImportProgress(true);
     alert(`Imported ${Number(res.imported || 0).toLocaleString()} song(s).\nTotal library: ${Number(res.total || 0).toLocaleString()}`);
     await loadSongLibraryInfo();
-  } else if (!res?.canceled) {
+  } else if (res?.canceled) {
+    _hideImportProgress(false);
+  } else {
+    _hideImportProgress(false);
     alert('Import failed: ' + (res?.error || 'Unknown error'));
   }
 }
