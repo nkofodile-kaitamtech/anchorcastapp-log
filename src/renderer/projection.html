@@ -354,6 +354,17 @@
     return box.text || '';
   }
 
+  function _projRefOutlineCss(data) {
+    const st = data.scriptureRefOutlineStyle || 'none';
+    if (st === 'none') return '';
+    const w = data.scriptureRefOutlineWidth ?? 0;
+    if (w <= 0) return '';
+    const c = data.scriptureRefOutlineColor || '#000';
+    const o = (data.scriptureRefOutlineOpacity ?? 100) / 100;
+    const r = parseInt(c.slice(1,3),16)||0, g = parseInt(c.slice(3,5),16)||0, b = parseInt(c.slice(5,7),16)||0;
+    return `-webkit-text-stroke:${w}px rgba(${r},${g},${b},${o});paint-order:stroke fill;`;
+  }
+
   function getBoxContentHTML(box, data) {
     const role = (box.role || '').toLowerCase();
     const isSong = Array.isArray(data.lines);
@@ -366,15 +377,16 @@
     const breakOnNew = !!data.scriptureBreakOnNewVerse;
     const refBox = (data.themeData?.boxes || []).find(b => (b.role||'').toLowerCase() === 'ref');
     const numColor = refBox?.color || data.themeData?.refColor || data.themeData?.accentColor || '#c9a84c';
+    const _roc = _projRefOutlineCss(data);
     if (data.rangeVerses && data.rangeVerses.length > 0) {
       const sep = breakOnNew ? '<br>' : '  ';
       return data.rangeVerses.map(v =>
-        `<span class="verse-num" style="color:${numColor}">${safeNum(v.verse)}</span>${esc(v.text)}`
+        `<span class="verse-num" style="color:${numColor};${_roc}">${safeNum(v.verse)}</span>${esc(v.text)}`
       ).join(sep);
     }
     if (data.verse) {
       const text = data.text || box.text || '';
-      return `<span class="verse-num" style="color:${numColor}">${safeNum(data.verse)}</span>${esc(text)}`;
+      return `<span class="verse-num" style="color:${numColor};${_roc}">${safeNum(data.verse)}</span>${esc(text)}`;
     }
     return null;
   }
@@ -887,17 +899,18 @@ function showVerse(data, options = {}) {
     const refOnly = !!data.scriptureShowRefOnly;
     const breakOnNew = !!data.scriptureBreakOnNewVerse;
     const _refColor = data.themeData?.refColor || data.themeData?.accentColor || '#c9a84c';
+    const _stdRoc = _projRefOutlineCss(data);
     let verseHtml;
     if (refOnly) {
       verseHtml = '';
     } else if (data.rangeVerses && data.rangeVerses.length > 0) {
       const sep = breakOnNew ? '<br>' : '  ';
       verseHtml = data.rangeVerses.map(v => {
-        const num = showNums ? `<span class="verse-num" style="color:${_refColor}">${v.verse}</span>` : '';
+        const num = showNums ? `<span class="verse-num" style="color:${_refColor};${_stdRoc}">${v.verse}</span>` : '';
         return num + v.text;
       }).join(sep);
     } else {
-      const verseNum = showNums ? `<span class="verse-num" style="color:${_refColor}">${data.verse}</span>` : '';
+      const verseNum = showNums ? `<span class="verse-num" style="color:${_refColor};${_stdRoc}">${data.verse}</span>` : '';
       verseHtml = verseNum + (data.text || '');
     }
 

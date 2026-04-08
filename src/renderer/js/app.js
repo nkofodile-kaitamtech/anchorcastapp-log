@@ -2548,6 +2548,17 @@ function _abbreviateRef(ref) {
   return ref;
 }
 
+function _getRefOutlineCss(sfs) {
+  const st = (sfs || {}).scriptureRefOutlineStyle || 'none';
+  if (st === 'none') return '';
+  const w = (sfs || {}).scriptureRefOutlineWidth ?? 0;
+  if (w <= 0) return '';
+  const c = (sfs || {}).scriptureRefOutlineColor || '#000';
+  const o = ((sfs || {}).scriptureRefOutlineOpacity ?? 100) / 100;
+  const r = parseInt(c.slice(1,3),16)||0, g = parseInt(c.slice(3,5),16)||0, b = parseInt(c.slice(5,7),16)||0;
+  return `-webkit-text-stroke:${w}px rgba(${r},${g},${b},${o});paint-order:stroke fill;`;
+}
+
 function _formatRef(ref) {
   const sfs = State.settings || {};
   return sfs.scriptureAbbreviateBooks ? _abbreviateRef(ref) : ref;
@@ -2561,9 +2572,10 @@ function buildVerseHTML(book, chapter, verse, ref) {
   const dRef = _formatRef(ref);
   const refOnly = !!sfs.scriptureShowRefOnly;
   const extraLSStyle = sfs.scriptureAdditionalLineSpacing ? 'line-height:1.8;' : '';
+  const roc = _getRefOutlineCss(sfs);
   return `
-    <div class="verse-ref-label">${dRef} &nbsp;·&nbsp; ${State.currentTranslation}</div>
-    ${refOnly ? '' : `<div class="verse-body-text" style="text-transform:${transform};${extraLSStyle}"><span class="verse-sup" style="color:var(--gold)">${verse}</span>${text}</div>`}
+    <div class="verse-ref-label" style="${roc}">${dRef} &nbsp;·&nbsp; ${State.currentTranslation}</div>
+    ${refOnly ? '' : `<div class="verse-body-text" style="text-transform:${transform};${extraLSStyle}"><span class="verse-sup" style="color:var(--gold);${roc}">${verse}</span>${text}</div>`}
     <div class="verse-trans-label">${State.currentTranslation} &nbsp;·&nbsp; ${dRef}</div>
   `;
 }
@@ -2586,12 +2598,13 @@ function buildVerseRangeHTML(book, chapter, startVerse, endVerse, ref) {
   const refOnly = !!sfs.scriptureShowRefOnly;
   const breakOnNew = !!sfs.scriptureBreakOnNewVerse;
   const sep = breakOnNew ? '<br>' : '  ';
+  const roc = _getRefOutlineCss(sfs);
   const body = verses.map(v =>
-    `<span class="verse-sup" style="color:var(--gold)">${v.verse}</span>${v.text}`
+    `<span class="verse-sup" style="color:var(--gold);${roc}">${v.verse}</span>${v.text}`
   ).join(sep);
   const extraLSStyle = sfs.scriptureAdditionalLineSpacing ? 'line-height:1.8;' : '';
   return `
-    <div class="verse-ref-label">${dRef} &nbsp;·&nbsp; ${State.currentTranslation}</div>
+    <div class="verse-ref-label" style="${roc}">${dRef} &nbsp;·&nbsp; ${State.currentTranslation}</div>
     ${refOnly ? '' : `<div class="verse-body-text" style="text-transform:${transform};${extraLSStyle}">${body}</div>`}
     <div class="verse-trans-label">${State.currentTranslation} &nbsp;·&nbsp; ${dRef}</div>
   `;
@@ -2656,8 +2669,9 @@ function _updateLiveDisplayRange(book, chapter, startVerse, endVerse, ref, verse
   const refOnly = !!sfs.scriptureShowRefOnly;
   const sep = breakOnNew ? '<br>' : '  ';
   const _rangeRefColor = t?.refColor || t?.accentColor || '#c9a84c';
+  const _rangeRoc = _getRefOutlineCss(sfs);
   const combinedText = verses.map(v => {
-    const num = showVerseNums ? `<span class="verse-sup" style="color:${_rangeRefColor}">${v.verse}</span>` : '';
+    const num = showVerseNums ? `<span class="verse-sup" style="color:${_rangeRefColor};${_rangeRoc}">${v.verse}</span>` : '';
     return num + v.text;
   }).join(sep);
 
@@ -3147,8 +3161,9 @@ function renderBoxThemeToElement(display, themeData, payload = {}) {
             const esc = s => String(s||'').replace(/&/g,'&amp;').replace(/</g,'&lt;').replace(/>/g,'&gt;');
             const safeNum = n => String(parseInt(n, 10) || 0);
             const htmlSep = breakOnNew ? '<br>' : '  ';
+            const _boxRoc = _getRefOutlineCss(payload);
             contentHTML = payload.rangeVerses.map(v =>
-              `<span class="verse-sup" style="color:${_boxNumColor}">${safeNum(v.verse)}</span>${esc(v.text)}`
+              `<span class="verse-sup" style="color:${_boxNumColor};${_boxRoc}">${safeNum(v.verse)}</span>${esc(v.text)}`
             ).join(htmlSep);
             useHTML = true;
           }
@@ -3158,7 +3173,8 @@ function renderBoxThemeToElement(display, themeData, payload = {}) {
             content = payload.verse + ' ' + content;
             const esc = s => String(s||'').replace(/&/g,'&amp;').replace(/</g,'&lt;').replace(/>/g,'&gt;');
             const safeNum = n => String(parseInt(n, 10) || 0);
-            contentHTML = `<span class="verse-sup" style="color:${_boxNumColor}">${safeNum(payload.verse)}</span>${esc(payload.text ?? box.text ?? '')}`;
+            const _boxSingleRoc = _getRefOutlineCss(payload);
+            contentHTML = `<span class="verse-sup" style="color:${_boxNumColor};${_boxSingleRoc}">${safeNum(payload.verse)}</span>${esc(payload.text ?? box.text ?? '')}`;
             useHTML = true;
           }
         }
@@ -3597,8 +3613,9 @@ function updateLiveDisplay(book, chapter, verse, ref) {
   const sfs = State.settings || {};
   const showVerseNums = (sfs.showVerseNumbers !== false) && (t?.showVerseNum !== false);
   const _liveRefColor = t?.refColor || t?.accentColor || '#c9a84c';
+  const _liveRoc = _getRefOutlineCss(sfs);
   const verseNum = showVerseNums
-    ? `<span class="verse-sup" style="color:${_liveRefColor}">${verse}</span>` : '';
+    ? `<span class="verse-sup" style="color:${_liveRefColor};${_liveRoc}">${verse}</span>` : '';
   const partLabel = (parts && parts.length > 1)
     ? `<span style="font-size:10px;opacity:.5;margin-left:6px">${partIdx+1}/${parts.length}</span>` : '';
   const sfFamily = sfs.scriptureFontFamily || 'Calibri';
