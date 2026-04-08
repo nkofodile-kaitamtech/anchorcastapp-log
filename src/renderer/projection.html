@@ -384,9 +384,11 @@
     const width = Math.max(120, Number(box?.w || 1680) - 40);
     const height = Math.max(80, Number(box?.h || 680) - 40);
     const lineSpacing = Number(box?.lineSpacing || 1.4);
+    const isBold = box.bold || (box.fontWeight && Number(box.fontWeight) >= 700);
+    const charRatio = isBold ? 0.62 : 0.58;
     let size = base;
     while (size > 16) {
-      const approxCharWidth = Math.max(5, size * 0.5);
+      const approxCharWidth = Math.max(5, size * charRatio);
       const charsPerLine = Math.max(6, Math.floor(width / approxCharWidth));
       const wrappedLines = raw.split(/\n+/).reduce((sum, line) => sum + Math.max(1, Math.ceil((line.length || 1) / charsPerLine)), 0);
       const maxLines = Math.max(1, Math.floor(height / (size * lineSpacing)));
@@ -553,6 +555,11 @@
         }) : box;
         if (isMain && userFont.fontSize) fitBox.fontSize = userFont.fontSize;
         if (isMain && userFont.lineSpacing) fitBox.lineSpacing = userFont.lineSpacing;
+        if (isMain && userFont.fontStyle) {
+          const ufBold = userFont.fontStyle === 'bold' || userFont.fontStyle === 'bold-italic';
+          fitBox.bold = ufBold;
+          fitBox.fontWeight = ufBold ? 700 : 400;
+        }
         const fittedSize = fitProjectionBoxFontSize(fitBox, plainContent);
         const baseCss = `
           font-family:'${box.fontFamily === 'Cinzel' ? 'Crimson Pro' : (box.fontFamily||'Crimson Pro')}',Georgia,serif;

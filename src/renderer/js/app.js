@@ -2958,9 +2958,11 @@ function _fitBoxFontSize(box = {}, content = '') {
   const width = Math.max(120, Number(box.w || 1680) - 32);
   const height = Math.max(80, Number(box.h || 680) - 32);
   const lineSpacing = Number(box.lineSpacing || 1.4);
+  const isBold = box.bold || (box.fontWeight && Number(box.fontWeight) >= 700);
+  const charRatio = isBold ? 0.62 : 0.58;
   let size = base;
   while (size > 16) {
-    const approxCharWidth = Math.max(5, size * 0.5);
+    const approxCharWidth = Math.max(5, size * charRatio);
     const charsPerLine = Math.max(6, Math.floor(width / approxCharWidth));
     const wrappedLines = raw.split(/\n+/).reduce((sum, line) => sum + Math.max(1, Math.ceil((line.length || 1) / charsPerLine)), 0);
     const maxLines = Math.max(1, Math.floor(height / (size * lineSpacing)));
@@ -3103,6 +3105,11 @@ function renderBoxThemeToElement(display, themeData, payload = {}) {
       fitBox.h = Math.max(60, box.h - ((uf.marginTop ?? 0) + (uf.marginBottom ?? 0)));
       if (uf.fontSize) fitBox.fontSize = uf.fontSize;
       if (uf.lineSpacing) fitBox.lineSpacing = uf.lineSpacing;
+      if (uf.fontStyle) {
+        const ufBold = uf.fontStyle === 'bold' || uf.fontStyle === 'bold-italic';
+        fitBox.bold = ufBold;
+        fitBox.fontWeight = ufBold ? 700 : 400;
+      }
       fittedFontSize = _fitBoxFontSize(fitBox, content);
     }
     const fs = Math.max(7, fittedFontSize * sc) + 'px';
