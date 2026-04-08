@@ -2521,14 +2521,50 @@ function getVerseText(book, chapter, verse) {
   return BibleDB.getVerse(book, chapter, verse, State.currentTranslation);
 }
 
+const _BOOK_ABBREVS = {
+  'Genesis':'Gen','Exodus':'Ex','Leviticus':'Lev','Numbers':'Num','Deuteronomy':'Deut',
+  'Joshua':'Josh','Judges':'Judg','Ruth':'Ruth','1 Samuel':'1 Sam','2 Samuel':'2 Sam',
+  '1 Kings':'1 Kgs','2 Kings':'2 Kgs','1 Chronicles':'1 Chr','2 Chronicles':'2 Chr',
+  'Ezra':'Ezra','Nehemiah':'Neh','Esther':'Esth','Job':'Job','Psalms':'Ps','Psalm':'Ps',
+  'Proverbs':'Prov','Ecclesiastes':'Eccl','Song of Solomon':'Song',
+  'Isaiah':'Isa','Jeremiah':'Jer','Lamentations':'Lam','Ezekiel':'Ezek','Daniel':'Dan',
+  'Hosea':'Hos','Joel':'Joel','Amos':'Amos','Obadiah':'Obad','Jonah':'Jonah',
+  'Micah':'Mic','Nahum':'Nah','Habakkuk':'Hab','Zephaniah':'Zeph','Haggai':'Hag',
+  'Zechariah':'Zech','Malachi':'Mal',
+  'Matthew':'Matt','Mark':'Mark','Luke':'Luke','John':'John','Acts':'Acts',
+  'Romans':'Rom','1 Corinthians':'1 Cor','2 Corinthians':'2 Cor',
+  'Galatians':'Gal','Ephesians':'Eph','Philippians':'Phil','Colossians':'Col',
+  '1 Thessalonians':'1 Thess','2 Thessalonians':'2 Thess',
+  '1 Timothy':'1 Tim','2 Timothy':'2 Tim','Titus':'Titus','Philemon':'Phlm',
+  'Hebrews':'Heb','James':'Jas','1 Peter':'1 Pet','2 Peter':'2 Pet',
+  '1 John':'1 John','2 John':'2 John','3 John':'3 John','Jude':'Jude','Revelation':'Rev'
+};
+
+function _abbreviateRef(ref) {
+  if (!ref) return ref;
+  for (const [full, abbr] of Object.entries(_BOOK_ABBREVS)) {
+    if (ref.startsWith(full)) return abbr + ref.slice(full.length);
+  }
+  return ref;
+}
+
+function _formatRef(ref) {
+  const sfs = State.settings || {};
+  return sfs.scriptureAbbreviateBooks ? _abbreviateRef(ref) : ref;
+}
+
 function buildVerseHTML(book, chapter, verse, ref) {
   const text = getVerseText(book, chapter, verse);
   if (!text) return null;
   const transform = _getScriptureTransform();
+  const sfs = State.settings || {};
+  const dRef = _formatRef(ref);
+  const refOnly = !!sfs.scriptureShowRefOnly;
+  const extraLSStyle = sfs.scriptureAdditionalLineSpacing ? 'line-height:1.8;' : '';
   return `
-    <div class="verse-ref-label">${ref} &nbsp;·&nbsp; ${State.currentTranslation}</div>
-    <div class="verse-body-text" style="text-transform:${transform}"><span class="verse-sup">${verse}</span>${text}</div>
-    <div class="verse-trans-label">${State.currentTranslation} &nbsp;·&nbsp; ${book} ${chapter}:${verse}</div>
+    <div class="verse-ref-label">${dRef} &nbsp;·&nbsp; ${State.currentTranslation}</div>
+    ${refOnly ? '' : `<div class="verse-body-text" style="text-transform:${transform};${extraLSStyle}"><span class="verse-sup">${verse}</span>${text}</div>`}
+    <div class="verse-trans-label">${State.currentTranslation} &nbsp;·&nbsp; ${dRef}</div>
   `;
 }
 
@@ -2545,13 +2581,19 @@ function buildVerseRangeHTML(book, chapter, startVerse, endVerse, ref) {
   const verses = buildVerseRangeText(book, chapter, startVerse, endVerse);
   if (!verses.length) return null;
   const transform = _getScriptureTransform();
+  const sfs = State.settings || {};
+  const dRef = _formatRef(ref);
+  const refOnly = !!sfs.scriptureShowRefOnly;
+  const breakOnNew = !!sfs.scriptureBreakOnNewVerse;
+  const sep = breakOnNew ? '<br>' : '  ';
   const body = verses.map(v =>
     `<span class="verse-sup">${v.verse}</span>${v.text}`
-  ).join('  ');
+  ).join(sep);
+  const extraLSStyle = sfs.scriptureAdditionalLineSpacing ? 'line-height:1.8;' : '';
   return `
-    <div class="verse-ref-label">${ref} &nbsp;·&nbsp; ${State.currentTranslation}</div>
-    <div class="verse-body-text" style="text-transform:${transform}">${body}</div>
-    <div class="verse-trans-label">${State.currentTranslation} &nbsp;·&nbsp; ${ref}</div>
+    <div class="verse-ref-label">${dRef} &nbsp;·&nbsp; ${State.currentTranslation}</div>
+    ${refOnly ? '' : `<div class="verse-body-text" style="text-transform:${transform};${extraLSStyle}">${body}</div>`}
+    <div class="verse-trans-label">${State.currentTranslation} &nbsp;·&nbsp; ${dRef}</div>
   `;
 }
 
@@ -2610,10 +2652,13 @@ function _updateLiveDisplayRange(book, chapter, startVerse, endVerse, ref, verse
 
   const sfs = State.settings || {};
   const showVerseNums = (sfs.showVerseNumbers !== false) && (t?.showVerseNum !== false);
+  const breakOnNew = !!sfs.scriptureBreakOnNewVerse;
+  const refOnly = !!sfs.scriptureShowRefOnly;
+  const sep = breakOnNew ? '<br>' : '  ';
   const combinedText = verses.map(v => {
     const num = showVerseNums ? `<span class="verse-sup">${v.verse}</span>` : '';
     return num + v.text;
-  }).join('  ');
+  }).join(sep);
 
   if (t?.boxes?.length) {
     const boxHost = liveSurface.overlay ? textTarget : (() => {
@@ -2630,6 +2675,10 @@ function _updateLiveDisplayRange(book, chapter, startVerse, endVerse, ref, verse
       showVerseNumbers: showVerseNums,
       scriptureShowReference: _scrSfs.scriptureShowReference !== false,
       scriptureTextTransform: _getScriptureTransform(),
+      scriptureAbbreviateBooks: !!_scrSfs.scriptureAbbreviateBooks,
+      scriptureShowRefOnly: !!_scrSfs.scriptureShowRefOnly,
+      scriptureAdditionalLineSpacing: !!_scrSfs.scriptureAdditionalLineSpacing,
+      scriptureBreakOnNewVerse: !!_scrSfs.scriptureBreakOnNewVerse,
       rangeVerses: verses,
       fontOverrides: {
         fontFamily: _scrSfs.scriptureFontFamily, fontSize: _scrSfs.scriptureFontSize,
@@ -2689,14 +2738,17 @@ function _updateLiveDisplayRange(book, chapter, startVerse, endVerse, ref, verse
 
   const showRef = sfs.scriptureShowReference !== false;
   const refPos = sfs.scriptureRefPosition || 'top';
-  const refHtml = showRef ? `<div class="verse-ref-label" style="order:${refPos==='bottom'?'2':'0'}">${ref} · ${State.currentTranslation}</div>` : '';
+  const dRef = _formatRef(ref);
+  const refHtml = showRef ? `<div class="verse-ref-label" style="order:${refPos==='bottom'?'2':'0'}">${dRef} · ${State.currentTranslation}</div>` : '';
 
+  const extraLS = sfs.scriptureAdditionalLineSpacing ? 0.4 : 0;
+  const effLS = extraLS ? Math.min(ls + extraLS, 2.4) : ls;
   const vAlignMap = { top: 'flex-start', center: 'center', bottom: 'flex-end' };
-  const bodyStyle = `font-size:${scaledFs}px;font-weight:${fontWeight};font-style:${fontItalic};text-align:${sfAlign};line-height:${ls};text-transform:${transform};max-width:none;${outline}${shadow}`;
+  const bodyStyle = `font-size:${scaledFs}px;font-weight:${fontWeight};font-style:${fontItalic};text-align:${sfAlign};line-height:${effLS};text-transform:${transform};max-width:none;${outline}${shadow}`;
 
   textTarget.innerHTML = `
     ${refPos !== 'bottom' ? refHtml : ''}
-    <div class="verse-body-text" style="${bodyStyle};order:1">${combinedText}</div>
+    ${refOnly ? '' : `<div class="verse-body-text" style="${bodyStyle};order:1">${combinedText}</div>`}
     ${refPos === 'bottom' ? refHtml : ''}
   `;
   display.style.display = 'flex';
@@ -2727,6 +2779,10 @@ function _syncProjectionRange(book, chapter, startVerse, endVerse, ref, verses) 
     scriptureRefLocation: sfs.scriptureRefLocation || 'each',
     scriptureShowReference: sfs.scriptureShowReference !== false,
     scriptureTextTransform: _getScriptureTransform(),
+    scriptureAbbreviateBooks: !!sfs.scriptureAbbreviateBooks,
+    scriptureShowRefOnly: !!sfs.scriptureShowRefOnly,
+    scriptureAdditionalLineSpacing: !!sfs.scriptureAdditionalLineSpacing,
+    scriptureBreakOnNewVerse: !!sfs.scriptureBreakOnNewVerse,
     overlayOptions: getOverlayTextPrefs('scripture'),
     scriptureFont: {
       fontFamily:      sfs.scriptureFontFamily || 'Calibri',
@@ -3016,7 +3072,6 @@ function renderBoxThemeToElement(display, themeData, payload = {}) {
       parts.push(`font-weight:${(fst==='bold'||fst==='bold-italic')?'700':'400'}`);
       parts.push(`font-style:${(fst==='italic'||fst==='bold-italic')?'italic':'normal'}`);
     }
-    if (sf.lineSpacing) parts.push(`line-height:${sf.lineSpacing}`);
     if (sf.textAlign) parts.push(`text-align:${sf.textAlign}`);
     if (sf.underline) parts.push('text-decoration:underline');
     if (sf.fontOpacity != null) parts.push(`opacity:${sf.fontOpacity / 100}`);
@@ -3052,28 +3107,35 @@ function renderBoxThemeToElement(display, themeData, payload = {}) {
     let useHTML = false;
     if (role === 'main') {
       const isSong = Array.isArray(payload.lines);
-      const showNums = !isSong && (payload.showVerseNumbers !== false);
-      if (!isSong && payload.rangeVerses && payload.rangeVerses.length > 0) {
-        content = payload.rangeVerses.map(v => {
-          const num = showNums ? v.verse + ' ' : '';
-          return num + v.text;
-        }).join('  ');
-        if (showNums) {
-          const esc = s => String(s||'').replace(/&/g,'&amp;').replace(/</g,'&lt;').replace(/>/g,'&gt;');
-          const safeNum = n => String(parseInt(n, 10) || 0);
-          contentHTML = payload.rangeVerses.map(v =>
-            `<span class="verse-sup">${safeNum(v.verse)}</span>${esc(v.text)}`
-          ).join('  ');
-          useHTML = true;
-        }
+      if (!isSong && payload.scriptureShowRefOnly) {
+        content = '';
       } else {
-        content = isSong ? payload.lines.join('\n') : (payload.text ?? box.text ?? '');
-        if (showNums && payload.verse) {
-          content = payload.verse + ' ' + content;
-          const esc = s => String(s||'').replace(/&/g,'&amp;').replace(/</g,'&lt;').replace(/>/g,'&gt;');
-          const safeNum = n => String(parseInt(n, 10) || 0);
-          contentHTML = `<span class="verse-sup">${safeNum(payload.verse)}</span>${esc(payload.text ?? box.text ?? '')}`;
-          useHTML = true;
+        const showNums = !isSong && (payload.showVerseNumbers !== false);
+        const breakOnNew = !!payload.scriptureBreakOnNewVerse;
+        if (!isSong && payload.rangeVerses && payload.rangeVerses.length > 0) {
+          const sep = breakOnNew ? '\n' : '  ';
+          content = payload.rangeVerses.map(v => {
+            const num = showNums ? v.verse + ' ' : '';
+            return num + v.text;
+          }).join(sep);
+          if (showNums) {
+            const esc = s => String(s||'').replace(/&/g,'&amp;').replace(/</g,'&lt;').replace(/>/g,'&gt;');
+            const safeNum = n => String(parseInt(n, 10) || 0);
+            const htmlSep = breakOnNew ? '<br>' : '  ';
+            contentHTML = payload.rangeVerses.map(v =>
+              `<span class="verse-sup">${safeNum(v.verse)}</span>${esc(v.text)}`
+            ).join(htmlSep);
+            useHTML = true;
+          }
+        } else {
+          content = isSong ? payload.lines.join('\n') : (payload.text ?? box.text ?? '');
+          if (showNums && payload.verse) {
+            content = payload.verse + ' ' + content;
+            const esc = s => String(s||'').replace(/&/g,'&amp;').replace(/</g,'&lt;').replace(/>/g,'&gt;');
+            const safeNum = n => String(parseInt(n, 10) || 0);
+            contentHTML = `<span class="verse-sup">${safeNum(payload.verse)}</span>${esc(payload.text ?? box.text ?? '')}`;
+            useHTML = true;
+          }
         }
       }
     } else if (role === 'ref') {
@@ -3081,7 +3143,9 @@ function renderBoxThemeToElement(display, themeData, payload = {}) {
       if (!isSong && payload.scriptureShowReference === false) {
         content = '';
       } else {
-        content = payload.ref ? `${payload.ref}${payload.translation ? ' · ' + payload.translation : ''}` : (box.text || '');
+        let dRef = payload.ref;
+        if (!isSong && payload.scriptureAbbreviateBooks && dRef) dRef = _abbreviateRef(dRef);
+        content = dRef ? `${dRef}${payload.translation ? ' · ' + payload.translation : ''}` : (box.text || '');
       }
     } else if (role === 'title') {
       content = payload.title || payload.name || payload.ref || box.text || '';
@@ -3117,10 +3181,12 @@ function renderBoxThemeToElement(display, themeData, payload = {}) {
       ? (uf.verticalAlign === 'top' ? 'flex-start' : uf.verticalAlign === 'bottom' ? 'flex-end' : 'center')
       : (box.valign==='top'?'flex-start':box.valign==='bottom'?'flex-end':'center');
 
+    const baseLS = box.lineSpacing || 1.4;
+    const effLS = (isMain && payload.scriptureAdditionalLineSpacing) ? Math.min(baseLS + 0.4, 2.4) : baseLS;
     const baseDivCss = `width:100%;white-space:pre-wrap;text-align:${box.align||'center'};
           font-family:'${box.fontFamily||'DM Sans'}',serif;font-size:${fs};color:${box.color||'#fff'};
           font-weight:${box.fontWeight || (box.bold?700:400)};font-style:${box.italic?'italic':'normal'};
-          line-height:${box.lineSpacing || 1.4};letter-spacing:${(box.letterSpacing || 0) * sc}px;
+          line-height:${effLS};letter-spacing:${(box.letterSpacing || 0) * sc}px;
           text-transform:${transform};text-shadow:${shadowStyle}`;
     const fontOvCss = isMain ? _buildLiveBoxFontOverrides(uf) : '';
     const finalDivCss = fontOvCss ? baseDivCss + ';' + fontOvCss : baseDivCss;
@@ -3454,6 +3520,10 @@ function updateLiveDisplay(book, chapter, verse, ref) {
       showVerseNumbers: showVerseNums,
       scriptureShowReference: _scrSfs.scriptureShowReference !== false,
       scriptureTextTransform: _getScriptureTransform(),
+      scriptureAbbreviateBooks: !!_scrSfs.scriptureAbbreviateBooks,
+      scriptureShowRefOnly: !!_scrSfs.scriptureShowRefOnly,
+      scriptureAdditionalLineSpacing: !!_scrSfs.scriptureAdditionalLineSpacing,
+      scriptureBreakOnNewVerse: !!_scrSfs.scriptureBreakOnNewVerse,
       fontOverrides: {
         fontFamily: _scrSfs.scriptureFontFamily, fontSize: _scrSfs.scriptureFontSize,
         fontColor: _scrSfs.scriptureFontColor, fontStyle: _scrSfs.scriptureFontStyle,
@@ -3515,12 +3585,16 @@ function updateLiveDisplay(book, chapter, verse, ref) {
     shadowCss = `text-shadow:${sx}px ${sy}px ${sb}px rgba(${_sr},${_sg},${_sb},${so});`;
   }
 
-  const bodyStyle = `font-size:${scaledFs}px;text-transform:${transform};font-family:'${sfFamily}',serif;font-weight:${sfWeight};font-style:${sfItalic};text-decoration:${sfUnderline};opacity:${sfOpacity};line-height:${sfLineH};text-align:${sfAlign};color:${sfColor};max-width:none;${outlineCss}${shadowCss}`;
+  const extraLS = sfs.scriptureAdditionalLineSpacing ? 0.4 : 0;
+  const effLineH = extraLS ? Math.min(sfLineH + extraLS, 2.4) : sfLineH;
+  const bodyStyle = `font-size:${scaledFs}px;text-transform:${transform};font-family:'${sfFamily}',serif;font-weight:${sfWeight};font-style:${sfItalic};text-decoration:${sfUnderline};opacity:${sfOpacity};line-height:${effLineH};text-align:${sfAlign};color:${sfColor};max-width:none;${outlineCss}${shadowCss}`;
 
   const showRef = sfs.scriptureShowReference !== false;
+  const refOnly = !!sfs.scriptureShowRefOnly;
   const effectiveRefPos = showRef ? refPos : 'hidden';
-  const refHtml   = `<div class="verse-ref-label">${ref} &nbsp;·&nbsp; ${State.currentTranslation}${partLabel}</div>`;
-  const textHtml  = `<div class="verse-body-text" style="${bodyStyle}">${verseNum}${partText || ''}</div>`;
+  const dRef = _formatRef(ref);
+  const refHtml   = `<div class="verse-ref-label">${dRef} &nbsp;·&nbsp; ${State.currentTranslation}${partLabel}</div>`;
+  const textHtml  = refOnly ? '' : `<div class="verse-body-text" style="${bodyStyle}">${verseNum}${partText || ''}</div>`;
   if (effectiveRefPos === 'hidden') {
     textTarget.innerHTML = textHtml;
   } else if (effectiveRefPos === 'bottom') {
@@ -3693,6 +3767,10 @@ function syncProjection() {
     scriptureRefLocation: sfs.scriptureRefLocation || 'each',
     scriptureShowReference: sfs.scriptureShowReference !== false,
     scriptureTextTransform: _getScriptureTransform(),
+    scriptureAbbreviateBooks: !!sfs.scriptureAbbreviateBooks,
+    scriptureShowRefOnly: !!sfs.scriptureShowRefOnly,
+    scriptureAdditionalLineSpacing: !!sfs.scriptureAdditionalLineSpacing,
+    scriptureBreakOnNewVerse: !!sfs.scriptureBreakOnNewVerse,
     overlayOptions: getOverlayTextPrefs('scripture'),
     scriptureFont: {
       fontFamily:      sfs.scriptureFontFamily || 'Calibri',

@@ -155,8 +155,13 @@ The remote control page is served at `/remote` from `server.js`. Architecture:
 - Verse numbers use `color: inherit` and relative `font-size: 0.55em` to match the scripture font color in both projection (`.verse-num`) and live display (`.verse-sup`)
 - Box-based themes: `renderBoxThemeToElement` computes range content before calling `_fitBoxFontSize` so font auto-sizing accounts for the full range text length; user margins subtracted from box dimensions before fitting
 - Box-based themes use `innerHTML` with `getBoxContentHTML()` (projection) / `contentHTML` (app.js) for main box to render `<span class="verse-num">` / `<span class="verse-sup">` superscript verse numbers; non-main boxes and songs continue using `textContent`
-- Font size in `_buildBoxFontOverrides` / `_buildLiveBoxFontOverrides` no longer emits `font-size` — the fitted size from `fitProjectionBoxFontSize` / `_fitBoxFontSize` is authoritative and cannot be overridden by user settings; user fontSize/lineSpacing are fed into the fitter instead
+- Font size in `_buildBoxFontOverrides` / `_buildLiveBoxFontOverrides` no longer emits `font-size` or `line-height` — the fitted size from `fitProjectionBoxFontSize` / `_fitBoxFontSize` is authoritative; user fontSize/lineSpacing are fed into the fitter and base CSS instead
 - `State.previewVerse` and `State.liveVerse` store `endVerse` when a range is active; `rangeVerses` array stored in `State.liveVerse`
+- **Display options** (Options → Scripture → General → Display Options) are fully wired:
+  - `scriptureAbbreviateBooks`: replaces full book names with abbreviations (Gen, Ex, Lev…) via `_abbreviateRef()` / `_formatRef()` in all rendering paths (preview, live, projection standard/box)
+  - `scriptureAdditionalLineSpacing`: adds 0.4 to line-height (capped at 2.4) in preview, live display, projection standard/box, and renderBoxThemeToElement
+  - `scriptureShowRefOnly`: hides the verse body text, showing only the reference line in all rendering paths
+  - `scriptureBreakOnNewVerse`: in ranges, inserts `<br>` (HTML) or `\n` (plain) between each verse instead of inline double-space
 
 ### Desktop-only features (unavailable in web mode)
 - NDI video output (requires native C++ addon)

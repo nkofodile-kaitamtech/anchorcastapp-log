@@ -322,12 +322,15 @@
 
     if (role === 'main') {
       if (isSong) return (data.lines || []).join('\n');
+      if (data.scriptureShowRefOnly) return '';
       const showNums = (data.showVerseNumbers !== false) && (data.themeData?.showVerseNum !== false);
+      const breakOnNew = !!data.scriptureBreakOnNewVerse;
       if (data.rangeVerses && data.rangeVerses.length > 0) {
+        const sep = breakOnNew ? '\n' : '  ';
         return data.rangeVerses.map(v => {
           const num = showNums ? v.verse + ' ' : '';
           return num + v.text;
-        }).join('  ');
+        }).join(sep);
       }
       let text = data.text || box.text || '';
       if (showNums && data.verse) text = data.verse + ' ' + text;
@@ -338,7 +341,8 @@
         return data.title ? `${data.title}${data.sectionLabel ? ' · ' + data.sectionLabel : ''}` : (box.text || '');
       }
       if (data.scriptureShowReference === false) return '';
-      return data.ref ? `${data.ref}${data.translation ? ' · ' + data.translation : ''}` : (box.text || '');
+      const dRef = data.scriptureAbbreviateBooks ? _abbreviateRef(data.ref) : data.ref;
+      return dRef ? `${dRef}${data.translation ? ' · ' + data.translation : ''}` : (box.text || '');
     }
     if (role === 'title') {
       return data.title || data.name || box.text || '';
@@ -353,14 +357,17 @@
     const role = (box.role || '').toLowerCase();
     const isSong = Array.isArray(data.lines);
     if (role !== 'main' || isSong) return null;
+    if (data.scriptureShowRefOnly) return '';
     const showNums = (data.showVerseNumbers !== false) && (data.themeData?.showVerseNum !== false);
     if (!showNums) return null;
     const esc = s => String(s||'').replace(/&/g,'&amp;').replace(/</g,'&lt;').replace(/>/g,'&gt;');
     const safeNum = n => String(parseInt(n, 10) || 0);
+    const breakOnNew = !!data.scriptureBreakOnNewVerse;
     if (data.rangeVerses && data.rangeVerses.length > 0) {
+      const sep = breakOnNew ? '<br>' : '  ';
       return data.rangeVerses.map(v =>
         `<span class="verse-num">${safeNum(v.verse)}</span>${esc(v.text)}`
-      ).join('  ');
+      ).join(sep);
     }
     if (data.verse) {
       const text = data.text || box.text || '';
@@ -561,10 +568,12 @@
           fitBox.fontWeight = ufBold ? 700 : 400;
         }
         const fittedSize = fitProjectionBoxFontSize(fitBox, plainContent);
+        const boxLS = box.lineSpacing || 1.6;
+        const effBoxLS = (isMain && data.scriptureAdditionalLineSpacing) ? Math.min(boxLS + 0.4, 2.4) : boxLS;
         const baseCss = `
           font-family:'${box.fontFamily === 'Cinzel' ? 'Crimson Pro' : (box.fontFamily||'Crimson Pro')}',Georgia,serif;
           font-size:${(fittedSize / 19.2).toFixed(4)}vw;
-          line-height:${box.lineSpacing||1.6};
+          line-height:${effBoxLS};
           color:${box.color||'#fff'};
           font-weight:${box.bold ? '700' : (box.fontWeight || '400')};
           font-style:${box.italic?'italic':'normal'};
@@ -613,6 +622,32 @@
     return `rgba(${r},${g},${b},${alpha})`;
   }
 
+  const _BOOK_ABBREVS = {
+    'Genesis':'Gen','Exodus':'Ex','Leviticus':'Lev','Numbers':'Num','Deuteronomy':'Deut',
+    'Joshua':'Josh','Judges':'Judg','Ruth':'Ruth','1 Samuel':'1 Sam','2 Samuel':'2 Sam',
+    '1 Kings':'1 Kgs','2 Kings':'2 Kgs','1 Chronicles':'1 Chr','2 Chronicles':'2 Chr',
+    'Ezra':'Ezra','Nehemiah':'Neh','Esther':'Esth','Job':'Job','Psalms':'Ps','Psalm':'Ps',
+    'Proverbs':'Prov','Ecclesiastes':'Eccl','Song of Solomon':'Song',
+    'Isaiah':'Isa','Jeremiah':'Jer','Lamentations':'Lam','Ezekiel':'Ezek','Daniel':'Dan',
+    'Hosea':'Hos','Joel':'Joel','Amos':'Amos','Obadiah':'Obad','Jonah':'Jonah',
+    'Micah':'Mic','Nahum':'Nah','Habakkuk':'Hab','Zephaniah':'Zeph','Haggai':'Hag',
+    'Zechariah':'Zech','Malachi':'Mal',
+    'Matthew':'Matt','Mark':'Mark','Luke':'Luke','John':'John','Acts':'Acts',
+    'Romans':'Rom','1 Corinthians':'1 Cor','2 Corinthians':'2 Cor',
+    'Galatians':'Gal','Ephesians':'Eph','Philippians':'Phil','Colossians':'Col',
+    '1 Thessalonians':'1 Thess','2 Thessalonians':'2 Thess',
+    '1 Timothy':'1 Tim','2 Timothy':'2 Tim','Titus':'Titus','Philemon':'Phlm',
+    'Hebrews':'Heb','James':'Jas','1 Peter':'1 Pet','2 Peter':'2 Pet',
+    '1 John':'1 John','2 John':'2 John','3 John':'3 John','Jude':'Jude','Revelation':'Rev'
+  };
+  function _abbreviateRef(ref) {
+    if (!ref) return ref;
+    for (const [full, abbr] of Object.entries(_BOOK_ABBREVS)) {
+      if (ref.startsWith(full)) return abbr + ref.slice(full.length);
+    }
+    return ref;
+  }
+
   function _buildBoxFontOverrides(sf) {
     if (!sf || typeof sf !== 'object') return '';
     const parts = [];
@@ -626,7 +661,6 @@
       parts.push(`font-weight:${(fst==='bold'||fst==='bold-italic')?'700':'400'}`);
       parts.push(`font-style:${(fst==='italic'||fst==='bold-italic')?'italic':'normal'}`);
     }
-    if (sf.lineSpacing) parts.push(`line-height:${sf.lineSpacing}`);
     if (sf.textAlign) parts.push(`text-align:${sf.textAlign}`);
     if (sf.underline) parts.push('text-decoration:underline');
     if (sf.fontOpacity != null) parts.push(`opacity:${sf.fontOpacity / 100}`);
@@ -822,14 +856,20 @@ function showVerse(data, options = {}) {
     const scriptureTransform = (data.themeData?.textTransform && data.themeData.textTransform !== 'none')
       ? (data.scriptureTextTransform || data.themeData.textTransform)
       : (data.scriptureTextTransform || 'none');
-    const refText = `${data.ref}${data.translation ? '  ·  ' + data.translation : ''}`;
+    const dispRef = data.scriptureAbbreviateBooks ? _abbreviateRef(data.ref) : data.ref;
+    const refText = `${dispRef}${data.translation ? '  ·  ' + data.translation : ''}`;
     const showNums = (data.showVerseNumbers !== false) && (data.themeData?.showVerseNum !== false);
+    const refOnly = !!data.scriptureShowRefOnly;
+    const breakOnNew = !!data.scriptureBreakOnNewVerse;
     let verseHtml;
-    if (data.rangeVerses && data.rangeVerses.length > 0) {
+    if (refOnly) {
+      verseHtml = '';
+    } else if (data.rangeVerses && data.rangeVerses.length > 0) {
+      const sep = breakOnNew ? '<br>' : '  ';
       verseHtml = data.rangeVerses.map(v => {
         const num = showNums ? `<span class="verse-num">${v.verse}</span>` : '';
         return num + v.text;
-      }).join('  ');
+      }).join(sep);
     } else {
       const verseNum = showNums ? `<span class="verse-num">${data.verse}</span>` : '';
       verseHtml = verseNum + (data.text || '');
@@ -861,14 +901,16 @@ function showVerse(data, options = {}) {
       shadowCss = `text-shadow:${sf.shadowX||0}px ${sf.shadowY||0}px ${sf.shadowBlur||0}px rgba(${sr},${sg},${sb},${so});`;
     }
 
+    const baseLS = sf.lineSpacing || 1.4;
+    const effLS = data.scriptureAdditionalLineSpacing ? Math.min(baseLS + 0.4, 2.4) : baseLS;
     verseEl.style.cssText = `
       font-family:'${sfFamily}',serif;
-      font-size:clamp(24px,${sfSize / 1920 * 100}vw,${sfSize}px);
+      font-size:${(sfSize / 19.2).toFixed(4)}vw;
       color:${sfColor};
       text-align:${sfAlign};
       font-weight:${sfWeight};
       font-style:${sfItalic};
-      line-height:${sf.lineSpacing || 1.4};
+      line-height:${effLS};
       text-decoration:${sf.underline ? 'underline' : 'none'};
       opacity:${(sf.fontOpacity ?? 100) / 100};
       text-transform:${scriptureTransform};
