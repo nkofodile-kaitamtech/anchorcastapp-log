@@ -3126,7 +3126,24 @@ function updateLiveDisplay(book, chapter, verse, ref) {
   const sfLineH  = sfs.scriptureLineSpacing || 1.4;
   const sfAlign  = sfs.scriptureTextAlign || 'center';
 
-  const bodyStyle = `text-transform:${transform};font-family:'${sfFamily}',serif;font-weight:${sfWeight};font-style:${sfItalic};text-decoration:${sfUnderline};opacity:${sfOpacity};line-height:${sfLineH};text-align:${sfAlign};color:${sfColor}`;
+  let outlineCss = '';
+  const outStyle = sfs.scriptureOutlineStyle || 'outer';
+  if (outStyle !== 'none') {
+    const oo = (sfs.scriptureOutlineOpacity ?? 100) / 100;
+    const oc = sfs.scriptureOutlineColor || '#000';
+    const _r = parseInt(oc.slice(1,3),16)||0, _g = parseInt(oc.slice(3,5),16)||0, _b = parseInt(oc.slice(5,7),16)||0;
+    outlineCss = `-webkit-text-stroke:${sfs.scriptureOutlineWidth||12}px rgba(${_r},${_g},${_b},${oo});paint-order:stroke fill;`;
+  }
+
+  let shadowCss = '';
+  if (sfs.scriptureShadowEnabled !== false) {
+    const so = (sfs.scriptureShadowOpacity ?? 80) / 100;
+    const sc = sfs.scriptureShadowColor || '#000000';
+    const _sr = parseInt(sc.slice(1,3),16)||0, _sg = parseInt(sc.slice(3,5),16)||0, _sb = parseInt(sc.slice(5,7),16)||0;
+    shadowCss = `text-shadow:${sfs.scriptureShadowX||0}px ${sfs.scriptureShadowY||0}px ${sfs.scriptureShadowBlur||0}px rgba(${_sr},${_sg},${_sb},${so});`;
+  }
+
+  const bodyStyle = `text-transform:${transform};font-family:'${sfFamily}',serif;font-weight:${sfWeight};font-style:${sfItalic};text-decoration:${sfUnderline};opacity:${sfOpacity};line-height:${sfLineH};text-align:${sfAlign};color:${sfColor};${outlineCss}${shadowCss}`;
 
   const showRef = sfs.scriptureShowReference !== false;
   const effectiveRefPos = showRef ? refPos : 'hidden';
