@@ -406,22 +406,26 @@
           <div class="form-group">
             <label class="form-label">Font Name</label>
             <select class="form-select" id="songFontFamily">
+              <option value="Calibri" selected>Calibri</option>
+              <option value="Arial">Arial</option>
               <option value="DM Sans">DM Sans</option>
               <option value="Crimson Pro">Crimson Pro</option>
               <option value="Cinzel">Cinzel</option>
-              <option value="Arial">Arial</option>
-              <option value="Calibri">Calibri</option>
               <option value="Georgia">Georgia</option>
               <option value="Times New Roman">Times New Roman</option>
               <option value="Verdana">Verdana</option>
               <option value="Trebuchet MS">Trebuchet MS</option>
               <option value="Tahoma">Tahoma</option>
               <option value="Impact">Impact</option>
+              <option value="Segoe UI">Segoe UI</option>
+              <option value="Open Sans">Open Sans</option>
+              <option value="Roboto">Roboto</option>
+              <option value="Lato">Lato</option>
             </select>
           </div>
           <div class="form-group">
             <label class="form-label">Size</label>
-            <input class="form-input" type="number" id="songFontSize" value="56" min="12" max="200" step="2">
+            <input class="form-input" type="number" id="songFontSize" value="64" min="12" max="200" step="2">
           </div>
         </div>
         <div class="form-row">
@@ -440,10 +444,20 @@
           </div>
         </div>
         <div class="form-row">
-          <div class="form-group">
-            <label class="form-label">Line Spacing</label>
-            <input class="form-input" type="number" id="songLineSpacing" value="1.6" min="1.0" max="3.0" step="0.1">
+          <div class="form-group" style="display:flex;gap:16px;align-items:center;padding-top:6px">
+            <label class="check-group" style="margin:0">
+              <input type="checkbox" id="songUnderline">
+              <div><div class="check-label">Underline</div></div>
+            </label>
           </div>
+          <div class="form-group">
+            <label class="form-label">Opacity (%)</label>
+            <input class="form-input" type="number" id="songFontOpacity" value="100" min="0" max="100" step="5">
+          </div>
+        </div>
+
+        <div class="section-title" style="margin-top:16px">Alignment</div>
+        <div class="form-row">
           <div class="form-group">
             <label class="form-label">Text Alignment</label>
             <select class="form-select" id="songTextAlign">
@@ -452,28 +466,48 @@
               <option value="right">Right</option>
             </select>
           </div>
-        </div>
-
-        <div class="section-title">Outline</div>
-        <label class="check-group" style="margin-bottom:12px">
-          <input type="checkbox" id="songOutlineEnabled">
-          <div>
-            <div class="check-label">Enable Text Outline</div>
-            <div class="check-sub">Adds a coloured outline around song lyrics for readability on bright backgrounds.</div>
+          <div class="form-group">
+            <label class="form-label">Line Spacing</label>
+            <input class="form-input" type="number" id="songLineSpacing" value="1.4" min="1.0" max="3.0" step="0.1">
           </div>
-        </label>
+        </div>
+        <button class="btn-cancel" type="button" onclick="resetSongFontDefaults()" style="margin-top:12px">Reset</button>
+
+        <div class="section-title" style="margin-top:24px">Outline</div>
         <div class="form-row">
           <div class="form-group">
-            <label class="form-label">Outline Color</label>
-            <input type="color" id="songOutlineColor" value="#000000" style="width:100%;height:36px;border:1px solid var(--border);border-radius:6px;background:var(--input);cursor:pointer">
+            <label class="form-label">Style</label>
+            <select class="form-select" id="songOutlineStyle">
+              <option value="none">None</option>
+              <option value="outer" selected>Outer</option>
+              <option value="inner">Inner</option>
+            </select>
           </div>
           <div class="form-group">
-            <label class="form-label">Outline Width (px)</label>
-            <input class="form-input" type="number" id="songOutlineWidth" value="2" min="1" max="20" step="1">
+            <label class="form-label">Color</label>
+            <input type="color" id="songOutlineColor" value="#000000" style="width:100%;height:36px;border:1px solid var(--border);border-radius:6px;background:var(--input);cursor:pointer">
           </div>
         </div>
+        <div class="form-row">
+          <div class="form-group">
+            <label class="form-label">Join</label>
+            <select class="form-select" id="songOutlineJoin">
+              <option value="round" selected>Round</option>
+              <option value="bevel">Bevel</option>
+              <option value="miter">Miter</option>
+            </select>
+          </div>
+          <div class="form-group">
+            <label class="form-label">Size (px)</label>
+            <input class="form-input" type="number" id="songOutlineWidth" value="11" min="0" max="40" step="1">
+          </div>
+        </div>
+        <div class="form-group">
+          <label class="form-label">Outline Opacity (%)</label>
+          <input class="form-input" type="number" id="songOutlineOpacity" value="100" min="0" max="100" step="5">
+        </div>
 
-        <div class="section-title">Shadow</div>
+        <div class="section-title" style="margin-top:24px">Shadow</div>
         <label class="check-group" style="margin-bottom:12px">
           <input type="checkbox" id="songShadowEnabled" checked>
           <div>
@@ -506,29 +540,28 @@
           <input class="form-input" type="number" id="songShadowOpacity" value="80" min="0" max="100" step="5">
         </div>
 
-        <div class="section-title">Margins</div>
+        <div class="section-title" style="margin-top:24px">Margins</div>
         <div class="form-hint" style="margin-bottom:12px">Controls the padding around song lyrics on the projection screen (in pixels).</div>
         <div class="form-row">
           <div class="form-group">
-            <label class="form-label">Top</label>
-            <input class="form-input" type="number" id="songMarginTop" value="80" min="0" max="400" step="10">
+            <label class="form-label">Left</label>
+            <input class="form-input" type="number" id="songMarginLeft" value="38" min="0" max="400" step="2">
           </div>
           <div class="form-group">
-            <label class="form-label">Bottom</label>
-            <input class="form-input" type="number" id="songMarginBottom" value="80" min="0" max="400" step="10">
+            <label class="form-label">Top</label>
+            <input class="form-input" type="number" id="songMarginTop" value="22" min="0" max="400" step="2">
           </div>
         </div>
         <div class="form-row">
           <div class="form-group">
-            <label class="form-label">Left</label>
-            <input class="form-input" type="number" id="songMarginLeft" value="80" min="0" max="400" step="10">
+            <label class="form-label">Right</label>
+            <input class="form-input" type="number" id="songMarginRight" value="38" min="0" max="400" step="2">
           </div>
           <div class="form-group">
-            <label class="form-label">Right</label>
-            <input class="form-input" type="number" id="songMarginRight" value="80" min="0" max="400" step="10">
+            <label class="form-label">Bottom</label>
+            <input class="form-input" type="number" id="songMarginBottom" value="22" min="0" max="400" step="2">
           </div>
         </div>
-        <button class="btn-cancel" type="button" onclick="resetSongFontDefaults()" style="margin-top:8px">Reset to Defaults</button>
       </div>
 
       <!-- ════════════════════════════════════════════════
@@ -561,6 +594,70 @@
           </table>
         </div>
         <button class="btn-save" type="button" onclick="addSectionLabel()" style="padding:8px 20px">Add</button>
+      </div>
+
+      <!-- ════════════════════════════════════════════════
+           SONGS — Format
+      ════════════════════════════════════════════════ -->
+      <div class="pane" id="pane-song-format">
+
+        <div class="section-title">Auto Sizing</div>
+        <div style="margin-bottom:14px">
+          <label class="check-group" style="margin-bottom:6px">
+            <input type="radio" name="songAutoSize" id="songAutoSizeNone" value="none">
+            <div><div class="check-label">Do not auto size text</div></div>
+          </label>
+          <label class="check-group" style="margin-bottom:6px">
+            <input type="radio" name="songAutoSize" id="songAutoSizeResize" value="resize" checked>
+            <div><div class="check-label">Resize text to fit element</div></div>
+          </label>
+          <label class="check-group" style="margin-left:28px">
+            <input type="checkbox" id="songNormalizeSize" checked>
+            <div><div class="check-label">Normalize text size across slides</div></div>
+          </label>
+        </div>
+
+        <div class="section-title">Formatting</div>
+        <label class="check-group" style="margin-bottom:8px">
+          <input type="checkbox" id="songWordWrap" checked>
+          <div><div class="check-label">Word Wrapping</div></div>
+        </label>
+        <label class="check-group" style="margin-bottom:8px">
+          <input type="checkbox" id="songCapitalizeAll">
+          <div><div class="check-label">Capitalize all words</div></div>
+        </label>
+        <label class="check-group" style="margin-bottom:8px">
+          <input type="checkbox" id="songCapitalizeFirst">
+          <div><div class="check-label">Capitalize first word of each line</div></div>
+        </label>
+        <label class="check-group" style="margin-bottom:12px">
+          <input type="checkbox" id="songAutoCapitalizeWords">
+          <div>
+            <div class="check-label">Automatically capitalize first character of these words</div>
+          </div>
+        </label>
+        <div class="form-group">
+          <textarea class="form-input" id="songCapitalizeWordList" rows="8" style="font-family:monospace;font-size:12px;line-height:1.6;resize:vertical">CHRIST
+FATHER
+GOD
+HE
+HIS
+HIM
+HIMSELF
+HOLY
+JESUS
+LORD
+SAVIOR
+SAVIOUR
+SON
+SPIRIT
+THEE
+THOU
+THY
+YOU
+YOUR</textarea>
+          <div class="form-hint">One word per line. These words will always start with an uppercase letter when found in lyrics.</div>
+        </div>
       </div>
 
       <!-- ════════════════════════════════════════════════
@@ -902,7 +999,7 @@
 
 const SECTION_TABS = {
   main:       ['General'],
-  song:       ['General', 'Font', 'Labels'],
+  song:       ['General', 'Font', 'Labels', 'Format'],
   scripture:  ['General'],
   pres:       ['General'],
   audio:      ['General', 'Learning'],
@@ -1761,9 +1858,13 @@ async function saveSettings() {
       songFontStyle:        document.getElementById('songFontStyle')?.value || 'bold',
       songLineSpacing:      parseFloat(document.getElementById('songLineSpacing')?.value || '1.6'),
       songTextAlign:        document.getElementById('songTextAlign')?.value || 'center',
-      songOutlineEnabled:   document.getElementById('songOutlineEnabled')?.checked ?? false,
+      songUnderline:        document.getElementById('songUnderline')?.checked ?? false,
+      songFontOpacity:      parseInt(document.getElementById('songFontOpacity')?.value || '100'),
+      songOutlineStyle:     document.getElementById('songOutlineStyle')?.value || 'outer',
       songOutlineColor:     document.getElementById('songOutlineColor')?.value || '#000000',
-      songOutlineWidth:     parseInt(document.getElementById('songOutlineWidth')?.value || '2'),
+      songOutlineJoin:      document.getElementById('songOutlineJoin')?.value || 'round',
+      songOutlineWidth:     parseInt(document.getElementById('songOutlineWidth')?.value || '11'),
+      songOutlineOpacity:   parseInt(document.getElementById('songOutlineOpacity')?.value || '100'),
       songShadowEnabled:    document.getElementById('songShadowEnabled')?.checked ?? true,
       songShadowColor:      document.getElementById('songShadowColor')?.value || '#000000',
       songShadowBlur:       parseInt(document.getElementById('songShadowBlur')?.value || '8'),
@@ -1798,6 +1899,13 @@ async function saveSettings() {
       songAutoBackupSunday: document.getElementById('songAutoBackupSunday')?.checked ?? true,
       showVerseChorusLabel: document.getElementById('showVerseChorusLabel')?.checked ?? true,
       songSectionLabels:   getSectionLabelsData(),
+      songAutoSize:        document.querySelector('input[name="songAutoSize"]:checked')?.value || 'resize',
+      songNormalizeSize:   document.getElementById('songNormalizeSize')?.checked ?? true,
+      songWordWrap:        document.getElementById('songWordWrap')?.checked ?? true,
+      songCapitalizeAll:   document.getElementById('songCapitalizeAll')?.checked ?? false,
+      songCapitalizeFirst: document.getElementById('songCapitalizeFirst')?.checked ?? false,
+      songAutoCapitalizeWords: document.getElementById('songAutoCapitalizeWords')?.checked ?? false,
+      songCapitalizeWordList: (document.getElementById('songCapitalizeWordList')?.value || '').split('\n').map(w => w.trim()).filter(Boolean),
       adaptiveEnabled:      document.getElementById('adaptiveEnabled')?.checked ?? true,
       adaptiveLearningEnabled: document.getElementById('adaptiveLearningEnabled')?.checked ?? true,
     });
@@ -1959,9 +2067,13 @@ async function init() {
   if (s.songFontStyle)        document.getElementById('songFontStyle').value = s.songFontStyle;
   if (s.songLineSpacing)      document.getElementById('songLineSpacing').value = s.songLineSpacing;
   if (s.songTextAlign)        document.getElementById('songTextAlign').value = s.songTextAlign;
-  document.getElementById('songOutlineEnabled').checked = !!s.songOutlineEnabled;
+  document.getElementById('songUnderline').checked = !!s.songUnderline;
+  if (s.songFontOpacity != null) document.getElementById('songFontOpacity').value = s.songFontOpacity;
+  if (s.songOutlineStyle)     document.getElementById('songOutlineStyle').value = s.songOutlineStyle;
   if (s.songOutlineColor)     document.getElementById('songOutlineColor').value = s.songOutlineColor;
-  if (s.songOutlineWidth)     document.getElementById('songOutlineWidth').value = s.songOutlineWidth;
+  if (s.songOutlineJoin)      document.getElementById('songOutlineJoin').value = s.songOutlineJoin;
+  if (s.songOutlineWidth != null) document.getElementById('songOutlineWidth').value = s.songOutlineWidth;
+  if (s.songOutlineOpacity != null) document.getElementById('songOutlineOpacity').value = s.songOutlineOpacity;
   document.getElementById('songShadowEnabled').checked = s.songShadowEnabled !== false;
   if (s.songShadowColor)      document.getElementById('songShadowColor').value = s.songShadowColor;
   if (s.songShadowBlur != null) document.getElementById('songShadowBlur').value = s.songShadowBlur;
@@ -1993,6 +2105,14 @@ async function init() {
   document.getElementById('showVerseChorusLabel').checked = s.showVerseChorusLabel !== false;
   if (Array.isArray(s.songSectionLabels)) _sectionLabels = s.songSectionLabels;
   renderSectionLabelsTable();
+  if (s.songAutoSize === 'none') document.getElementById('songAutoSizeNone').checked = true;
+  else document.getElementById('songAutoSizeResize').checked = true;
+  if (s.songNormalizeSize === false) document.getElementById('songNormalizeSize').checked = false;
+  if (s.songWordWrap === false) document.getElementById('songWordWrap').checked = false;
+  document.getElementById('songCapitalizeAll').checked = !!s.songCapitalizeAll;
+  document.getElementById('songCapitalizeFirst').checked = !!s.songCapitalizeFirst;
+  document.getElementById('songAutoCapitalizeWords').checked = !!s.songAutoCapitalizeWords;
+  if (Array.isArray(s.songCapitalizeWordList)) document.getElementById('songCapitalizeWordList').value = s.songCapitalizeWordList.join('\n');
 
   const info = await window.electronAPI.getAppInfo();
   const vEls = document.querySelectorAll('#versionInfo');
@@ -2095,25 +2215,29 @@ function removeSectionLabel(idx) {
 }
 
 function resetSongFontDefaults() {
-  document.getElementById('songFontFamily').value = 'DM Sans';
-  document.getElementById('songFontSize').value = '56';
+  document.getElementById('songFontFamily').value = 'Calibri';
+  document.getElementById('songFontSize').value = '64';
   document.getElementById('songFontColor').value = '#ffffff';
   document.getElementById('songFontStyle').value = 'bold';
-  document.getElementById('songLineSpacing').value = '1.6';
+  document.getElementById('songUnderline').checked = false;
+  document.getElementById('songFontOpacity').value = '100';
+  document.getElementById('songLineSpacing').value = '1.4';
   document.getElementById('songTextAlign').value = 'center';
-  document.getElementById('songOutlineEnabled').checked = false;
+  document.getElementById('songOutlineStyle').value = 'outer';
   document.getElementById('songOutlineColor').value = '#000000';
-  document.getElementById('songOutlineWidth').value = '2';
+  document.getElementById('songOutlineJoin').value = 'round';
+  document.getElementById('songOutlineWidth').value = '11';
+  document.getElementById('songOutlineOpacity').value = '100';
   document.getElementById('songShadowEnabled').checked = true;
   document.getElementById('songShadowColor').value = '#000000';
   document.getElementById('songShadowBlur').value = '8';
   document.getElementById('songShadowX').value = '2';
   document.getElementById('songShadowY').value = '2';
   document.getElementById('songShadowOpacity').value = '80';
-  document.getElementById('songMarginTop').value = '80';
-  document.getElementById('songMarginBottom').value = '80';
-  document.getElementById('songMarginLeft').value = '80';
-  document.getElementById('songMarginRight').value = '80';
+  document.getElementById('songMarginLeft').value = '38';
+  document.getElementById('songMarginTop').value = '22';
+  document.getElementById('songMarginRight').value = '38';
+  document.getElementById('songMarginBottom').value = '22';
 }
 
 init();

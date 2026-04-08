@@ -112,20 +112,22 @@ The remote control page is served at `/remote` from `server.js`. Architecture:
 - Top-level `require`: `https`, `crypto`, `os`, `fs`, `path`, `http`, `child_process` — no inline requires in hot paths
 
 ### Song Settings (EasyWorship-style)
-- Settings → Songs has three tabs: General, Font, Labels
-- Font tab has sections: Font, Outline, Shadow, Margins
-- Font: family (`songFontFamily`), size (`songFontSize`), color (`songFontColor`), style (`songFontStyle`: normal/bold/italic/bold-italic), line spacing (`songLineSpacing`), alignment (`songTextAlign`)
-- Outline: enable toggle (`songOutlineEnabled`), color (`songOutlineColor`), width (`songOutlineWidth`) — uses `-webkit-text-stroke`
+- Settings → Songs has four tabs: General, Font, Labels, Format
+- Font tab has sections: Font, Alignment, Outline, Shadow, Margins
+- Font: family (`songFontFamily`, default Calibri), size (`songFontSize`, default 64), color (`songFontColor`), style (`songFontStyle`: normal/bold/italic/bold-italic), underline (`songUnderline`), opacity (`songFontOpacity`)
+- Outline: style (`songOutlineStyle`: none/outer/inner), color, join (`songOutlineJoin`: round/bevel/miter), width (default 11), opacity — uses `-webkit-text-stroke` with rgba
 - Shadow: enable toggle (`songShadowEnabled`), color/blur/X/Y/opacity — full RGBA shadow with configurable offset
 - Margins: top/bottom/left/right (`songMarginTop/Bottom/Left/Right`) — controls projection padding
 - Applied in: `renderSongLiveDisplay()` (app.js live preview), `sendSongToProjection()` → `showSong()` (projection.html)
-- `setSongFontTab(el, tabName)` switches between Font/Outline/Shadow/Margins panes
-- `resetSongFontDefaults()` restores factory values
-- Default font: DM Sans (loaded in projection.html Google Fonts import)
+- Margins: left/top/right/bottom (defaults: 38/22/38/22 matching EasyWorship)
+- `resetSongFontDefaults()` restores EasyWorship-matching factory values
+- Default font: Calibri (loaded in projection.html Google Fonts import alongside DM Sans, Crimson Pro, Cinzel)
 - Cinzel override: both live preview and projection force Cinzel → Crimson Pro for song lyrics
 - Labels tab: configurable section labels (Verse, Chorus, Bridge, Pre-Chorus, Ending, Intro, Interlude, Tag, Misc) with background/text colors and keyboard shortcuts
 - Labels saved as `songSectionLabels` array in settings.json, `showVerseChorusLabel` toggle
 - `_getSectionLabelStyle(label)` in app.js matches section label to configured colors for song slide list and card views
+- Format tab: Auto Sizing (none/resize + normalize across slides), Formatting (word wrap, capitalize all/first, auto-capitalize word list)
+- Format settings saved as `songAutoSize`, `songNormalizeSize`, `songWordWrap`, `songCapitalizeAll`, `songCapitalizeFirst`, `songAutoCapitalizeWords`, `songCapitalizeWordList` (array of words)
 
 ### Desktop-only features (unavailable in web mode)
 - NDI video output (requires native C++ addon)

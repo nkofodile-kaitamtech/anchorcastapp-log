@@ -2932,11 +2932,16 @@ function renderSongLiveDisplay(song, sec, lines, themeData, mode = 'present') {
   }
 
   let outline = '';
-  if (sfs.songOutlineEnabled) {
-    const ow = sfs.songOutlineWidth || 2;
+  const outStyle = sfs.songOutlineStyle || 'outer';
+  if (outStyle !== 'none') {
+    const ow = sfs.songOutlineWidth ?? 11;
     const oc = sfs.songOutlineColor || '#000000';
-    outline = `-webkit-text-stroke:${ow}px ${oc};paint-order:stroke fill;`;
+    const oo = (sfs.songOutlineOpacity ?? 100) / 100;
+    const r = parseInt(oc.slice(1,3),16), g = parseInt(oc.slice(3,5),16), b = parseInt(oc.slice(5,7),16);
+    outline = `-webkit-text-stroke:${ow}px rgba(${r},${g},${b},${oo});paint-order:stroke fill;`;
   }
+  const underline = sfs.songUnderline ? 'text-decoration:underline;' : '';
+  const fontOpacity = (sfs.songFontOpacity ?? 100) / 100;
 
   const tr  = _getSongTransform(themeData, sec);
   const pad = themeData.padding || 80;
@@ -2963,7 +2968,7 @@ function renderSongLiveDisplay(song, sec, lines, themeData, mode = 'present') {
       padding:${scaledPad}px;text-align:center;overflow:hidden;background:transparent`;
   }
 
-  const lyricStyle = `font-size:${displayFs};color:${col};font-family:'${ff}',serif;font-weight:${fontWeight};font-style:${fontItalic};line-height:${ls};text-shadow:${sh};text-transform:${tr};text-align:${textAlign};${outline}`;
+  const lyricStyle = `font-size:${displayFs};color:${col};font-family:'${ff}',serif;font-weight:${fontWeight};font-style:${fontItalic};line-height:${ls};text-shadow:${sh};text-transform:${tr};text-align:${textAlign};opacity:${fontOpacity};${underline}${outline}`;
   textTarget.innerHTML = `
     <div style="position:relative;z-index:1;width:100%;text-transform:none">
       ${showMeta ? `<div style="font-size:${displayMetaFs};color:${themeData.accentColor||'#c9a84c'};
@@ -4780,21 +4785,30 @@ async function sendSongToProjection(song, idx) {
       fontSize:        sfs.songFontSize || 0,
       fontColor:       sfs.songFontColor || '',
       fontStyle:       sfs.songFontStyle || 'bold',
+      underline:       !!sfs.songUnderline,
+      fontOpacity:     sfs.songFontOpacity ?? 100,
       lineSpacing:     sfs.songLineSpacing || 0,
       textAlign:       sfs.songTextAlign || 'center',
-      outlineEnabled:  !!sfs.songOutlineEnabled,
+      outlineStyle:    sfs.songOutlineStyle || 'outer',
       outlineColor:    sfs.songOutlineColor || '#000000',
-      outlineWidth:    sfs.songOutlineWidth || 2,
+      outlineJoin:     sfs.songOutlineJoin || 'round',
+      outlineWidth:    sfs.songOutlineWidth ?? 11,
+      outlineOpacity:  sfs.songOutlineOpacity ?? 100,
       shadowEnabled:   sfs.songShadowEnabled !== false,
       shadowColor:     sfs.songShadowColor || '#000000',
       shadowBlur:      sfs.songShadowBlur ?? 8,
       shadowX:         sfs.songShadowX ?? 2,
       shadowY:         sfs.songShadowY ?? 2,
       shadowOpacity:   sfs.songShadowOpacity ?? 80,
-      marginTop:       sfs.songMarginTop ?? 80,
-      marginBottom:    sfs.songMarginBottom ?? 80,
-      marginLeft:      sfs.songMarginLeft ?? 80,
-      marginRight:     sfs.songMarginRight ?? 80,
+      marginTop:       sfs.songMarginTop ?? 22,
+      marginBottom:    sfs.songMarginBottom ?? 22,
+      marginLeft:      sfs.songMarginLeft ?? 38,
+      marginRight:     sfs.songMarginRight ?? 38,
+      wordWrap:        sfs.songWordWrap !== false,
+      autoSize:        sfs.songAutoSize || 'resize',
+      normalizeSize:   sfs.songNormalizeSize !== false,
+      capitalizeAll:   !!sfs.songCapitalizeAll,
+      capitalizeFirst: !!sfs.songCapitalizeFirst,
     },
   };
   if (window.electronAPI) {
