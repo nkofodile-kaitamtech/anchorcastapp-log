@@ -825,12 +825,13 @@ function buildMenu(){
     ]},
     // ── Tools ─────────────────────────────────────────────────────────────
     {label:'Tools',submenu:[
-      {label:'Generate Sermon Notes',accelerator:'CmdOrCtrl+Shift+N',click:()=>mainWindow?.webContents.send('open-sermon-notes')},
+      {label:'Song Manager',accelerator:'CmdOrCtrl+M',click:()=>createSongManagerWindow()},
+      {label:'Bible Manager',accelerator:'CmdOrCtrl+B',click:createBibleManagerWindow},
       {label:'Theme Designer',accelerator:'CmdOrCtrl+T',click:createThemeWindow},
       {label:'Presentation Editor',accelerator:'CmdOrCtrl+E',click:createPresentationEditorWindow},
-      {label:'Song Manager',accelerator:'CmdOrCtrl+M',click:()=>createSongManagerWindow()},
-      {label:'Bible Manager',click:createBibleManagerWindow},
       {label:'Sermon History',accelerator:'CmdOrCtrl+H',click:createHistoryWindow},
+      {type:'separator'},
+      {label:'Generate Sermon Notes',accelerator:'CmdOrCtrl+Shift+N',click:()=>mainWindow?.webContents.send('open-sermon-notes')},
       {type:'separator'},
       {label:'Remote Control URL…',click:showRemoteUrl},
       {label:'External Output…',click:()=>mainWindow?.webContents.send('open-ndi-panel')},

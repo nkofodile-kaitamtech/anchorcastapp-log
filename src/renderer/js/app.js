@@ -1242,6 +1242,13 @@ function handleKeyboard(e) {
     return;
   }
 
+  // Ctrl+B → Bible Manager
+  if ((e.ctrlKey || e.metaKey) && (e.key === 'b' || e.key === 'B') && !e.shiftKey) {
+    e.preventDefault();
+    wmAction('bible-manager');
+    return;
+  }
+
   // Don't fire shortcuts when user is typing
   if (isInput) return;
 
