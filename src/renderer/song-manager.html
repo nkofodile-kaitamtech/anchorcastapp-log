@@ -1086,8 +1086,26 @@ async function geniusSearch() {
   try {
     const resp = await window.electronAPI.geniusSearch({ query: q });
     if (resp.error) {
-      document.getElementById('geniusResults').innerHTML =
-        `<div class="genius-status" style="color:var(--live)">⚠ ${escHtml(resp.error)}</div>`;
+      const isApiKeyMissing = resp.error.toLowerCase().includes('api key') || resp.error.toLowerCase().includes('not configured');
+      if (isApiKeyMissing) {
+        document.getElementById('geniusResults').innerHTML =
+          `<div class="genius-status" style="text-align:left;padding:20px 16px;line-height:1.8">
+            <div style="color:var(--gold);font-weight:700;font-size:13px;margin-bottom:8px">⚠ Genius API Key Required</div>
+            <div style="color:var(--text-dim);font-size:12px">
+              To search song lyrics, you need a free Genius API key.<br><br>
+              <strong style="color:var(--text)">How to get one:</strong><br>
+              1. Go to <a href="https://genius.com/api-clients" target="_blank" rel="noopener" style="color:var(--gold);text-decoration:underline;cursor:pointer">genius.com/api-clients</a><br>
+              2. Sign up or log in (free)<br>
+              3. Click <strong style="color:var(--text)">"New API Client"</strong> and fill in any app name<br>
+              4. Copy the <strong style="color:var(--text)">Client Access Token</strong><br>
+              5. Paste it in <strong style="color:var(--text)">Settings → Audio → Genius API Key</strong><br><br>
+              <span style="color:var(--text-dim);font-size:11px">It's completely free and takes less than a minute.</span>
+            </div>
+          </div>`;
+      } else {
+        document.getElementById('geniusResults').innerHTML =
+          `<div class="genius-status" style="color:var(--live)">⚠ ${escHtml(resp.error)}</div>`;
+      }
       return;
     }
     _geniusSetResults(resp.results || []);
