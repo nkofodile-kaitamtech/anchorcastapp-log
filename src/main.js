@@ -540,6 +540,7 @@ function createMainWindow(){
         try { splashWindow.close(); } catch(e) {}
         splashWindow = null;
       }
+      mainWindow.maximize();
       mainWindow.show();
       if(isDev) mainWindow.webContents.openDevTools({mode:'detach'});
     };
