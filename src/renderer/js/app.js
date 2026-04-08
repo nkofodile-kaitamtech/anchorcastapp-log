@@ -5555,6 +5555,14 @@ function toggleAlertsPopup() {
   if (p) p.style.display = p.style.display === 'none' ? 'flex' : 'none';
 }
 
+function toggleAlertsModal() {
+  const o = document.getElementById('alertsOverlay');
+  if (!o) return;
+  o.classList.toggle('show');
+  const p = document.getElementById('alertsPopup');
+  if (p && o.classList.contains('show')) p.style.display = 'none';
+}
+
 document.addEventListener('DOMContentLoaded', () => {
   document.getElementById('nurseryAlertSendBtn')?.addEventListener('click', () => sendNurseryAlert());
   document.getElementById('nurseryAlertHideBtn')?.addEventListener('click', () => clearNurseryAlert());
@@ -5562,6 +5570,17 @@ document.addEventListener('DOMContentLoaded', () => {
   document.getElementById('messageAlertHideBtn')?.addEventListener('click', () => clearMessageAlert());
   document.getElementById('nurseryAlertInput')?.addEventListener('keydown', (e) => { if (e.key === 'Enter') sendNurseryAlert(); });
   document.getElementById('messageAlertInput')?.addEventListener('keydown', (e) => { if (e.key === 'Enter') sendMessageAlert(); });
+
+  document.getElementById('alertsTbBtn')?.addEventListener('click', () => toggleAlertsModal());
+  document.getElementById('nurseryAlertModalSendBtn')?.addEventListener('click', () => sendNurseryAlert('modal'));
+  document.getElementById('nurseryAlertModalHideBtn')?.addEventListener('click', () => clearNurseryAlert());
+  document.getElementById('messageAlertModalSendBtn')?.addEventListener('click', () => sendMessageAlert('modal'));
+  document.getElementById('messageAlertModalHideBtn')?.addEventListener('click', () => clearMessageAlert());
+  document.getElementById('nurseryAlertModalInput')?.addEventListener('keydown', (e) => { if (e.key === 'Enter') sendNurseryAlert('modal'); });
+  document.getElementById('messageAlertModalInput')?.addEventListener('keydown', (e) => { if (e.key === 'Enter') sendMessageAlert('modal'); });
+
+  const alertsOv = document.getElementById('alertsOverlay');
+  if (alertsOv) alertsOv.addEventListener('click', (e) => { if (e.target === alertsOv) alertsOv.classList.remove('show'); });
 });
 
 function _getAlertSettings() {
@@ -5592,9 +5611,10 @@ function _getAlertSettings() {
   };
 }
 
-async function sendNurseryAlert() {
+async function sendNurseryAlert(source) {
   try {
-    const text = document.getElementById('nurseryAlertInput')?.value?.trim() || '';
+    const inputId = source === 'modal' ? 'nurseryAlertModalInput' : 'nurseryAlertInput';
+    const text = document.getElementById(inputId)?.value?.trim() || '';
     if (!text) { toast('Type a nursery alert message first'); return; }
     const cfg = _getAlertSettings();
     if (!cfg.nursery.enabled) { toast('Nursery alerts are disabled in Settings'); return; }
@@ -5621,9 +5641,10 @@ async function clearNurseryAlert() {
   }
 }
 
-async function sendMessageAlert() {
+async function sendMessageAlert(source) {
   try {
-    const text = document.getElementById('messageAlertInput')?.value?.trim() || '';
+    const inputId = source === 'modal' ? 'messageAlertModalInput' : 'messageAlertInput';
+    const text = document.getElementById(inputId)?.value?.trim() || '';
     if (!text) { toast('Type a message alert first'); return; }
     const cfg = _getAlertSettings();
     if (!cfg.message.enabled) { toast('Message alerts are disabled in Settings'); return; }

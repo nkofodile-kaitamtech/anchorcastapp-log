@@ -136,6 +136,7 @@
     <button class="tb-btn" id="themeBtn" title="Theme Designer (Cmd+T)">🎨 Themes</button>
     <button class="tb-btn" id="songsBtn" title="Song Manager">🎵 Songs</button>
     <button class="tb-btn" id="remoteBtn" title="Remote Control URL">📱 Remote</button>
+    <button class="tb-btn" id="alertsTbBtn" title="Alerts" style="position:relative">🔔 Alerts</button>
     <div class="tb-divider"></div>
     <button class="tb-btn icon" id="settingsBtn" title="Settings">⚙</button>
     <button class="tb-btn icon" id="notesBtn" title="Generate sermon notes">✦</button>
@@ -1086,6 +1087,42 @@
 <script src="js/bible.js"></script>
 <script src="js/ai-detection.js"></script>
 <script src="js/transcript-memory.js"></script>
+<div class="modal-overlay" id="alertsOverlay">
+  <div class="modal" style="width:480px">
+    <div class="modal-header">
+      <div class="modal-title">🔔 Alerts</div>
+      <button class="modal-close" onclick="toggleAlertsModal()">&times;</button>
+    </div>
+    <div class="modal-body" style="padding:16px 20px;display:flex;flex-direction:column;gap:16px">
+      <div>
+        <div style="display:flex;align-items:center;gap:8px;margin-bottom:8px">
+          <span style="font-size:13px;font-weight:700;color:var(--gold);letter-spacing:.06em;text-transform:uppercase">Nursery Alert</span>
+          <span style="font-size:10px;color:var(--text-dim)">(static notification overlay)</span>
+        </div>
+        <div style="display:flex;align-items:center;gap:8px">
+          <input id="nurseryAlertModalInput" type="text" placeholder="e.g. Room 3, Child #42…"
+            style="flex:1;font-size:12px;padding:8px 12px;background:var(--deep);border:1px solid var(--border-lit);color:var(--text);border-radius:6px;font-family:inherit">
+          <button class="btn-sm" id="nurseryAlertModalSendBtn" style="padding:6px 14px;font-size:11px;background:var(--gold);color:#000;font-weight:600;border-radius:6px">Send</button>
+          <button class="btn-sm" id="nurseryAlertModalHideBtn" style="padding:6px 14px;font-size:11px;border-radius:6px">Hide</button>
+        </div>
+      </div>
+      <div style="border-top:1px solid var(--border);padding-top:16px">
+        <div style="display:flex;align-items:center;gap:8px;margin-bottom:8px">
+          <span style="font-size:13px;font-weight:700;color:var(--gold);letter-spacing:.06em;text-transform:uppercase">Message Alert</span>
+          <span style="font-size:10px;color:var(--text-dim)">(scrolling text overlay)</span>
+        </div>
+        <div style="display:flex;align-items:center;gap:8px">
+          <input id="messageAlertModalInput" type="text" placeholder="e.g. Happy Birthday John…"
+            style="flex:1;font-size:12px;padding:8px 12px;background:var(--deep);border:1px solid var(--border-lit);color:var(--text);border-radius:6px;font-family:inherit">
+          <button class="btn-sm" id="messageAlertModalSendBtn" style="padding:6px 14px;font-size:11px;background:var(--gold);color:#000;font-weight:600;border-radius:6px">Send</button>
+          <button class="btn-sm" id="messageAlertModalHideBtn" style="padding:6px 14px;font-size:11px;border-radius:6px">Hide</button>
+        </div>
+        <div id="messageAlertModalQueue" style="font-size:10px;color:var(--text-dim);margin-top:6px;display:none"></div>
+      </div>
+    </div>
+  </div>
+</div>
+
 <script src="js/app.js"></script>
 <!-- ── CONTEXT MENU (right-click on presentation library) ─────────────── -->
 <div id="presContextMenu" style="display:none;position:fixed;z-index:800;
