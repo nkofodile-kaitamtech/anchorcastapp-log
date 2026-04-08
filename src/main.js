@@ -527,17 +527,13 @@ function createMainWindow(){
       contextIsolation:true,
       preload:path.join(__dirname,'preload.js'),
       webSecurity: false,  // allows file:// media from localhost origin
-      paintWhenInitiallyHidden: true,
     },
     titleBarStyle:process.platform==='darwin'?'hiddenInset':'default',
     trafficLightPosition:{x:16,y:12},
   });
-  mainWindow.maximize();
   // Load from localhost so Web Speech API / getUserMedia works
   mainWindow.loadURL(`http://127.0.0.1:${rendererPort}/index.html`);
-  let _rtsReady = false, _loadReady = false;
-  const _revealWhenReady = () => {
-    if (!_rtsReady || !_loadReady) return;
+  mainWindow.webContents.once('did-finish-load',()=>{
     const elapsed = Date.now() - splashShownAt;
     const reveal = () => {
       if(splashWindow && !splashWindow.isDestroyed()){
@@ -545,13 +541,12 @@ function createMainWindow(){
         splashWindow = null;
       }
       mainWindow.show();
+      mainWindow.maximize();
       if(isDev) mainWindow.webContents.openDevTools({mode:'detach'});
     };
     const wait = Math.max(0, MIN_SPLASH_MS - elapsed);
     setTimeout(reveal, wait);
-  };
-  mainWindow.once('ready-to-show',()=>{ _rtsReady = true; _revealWhenReady(); });
-  mainWindow.webContents.once('did-finish-load',()=>{ _loadReady = true; _revealWhenReady(); });
+  });
   mainWindow.on('closed',()=>{
     mainWindow=null;
     if(projectionWindow){projectionWindow.close();projectionWindow=null;}
