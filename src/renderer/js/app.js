@@ -1431,10 +1431,13 @@ async function openRemotePopover() {
 
     <div id="remoteUrlSection" style="display:${enabled ? 'block' : 'none'}">
       <div style="font-size:10px;font-weight:600;color:var(--text-sub);text-transform:uppercase;letter-spacing:.7px;margin-bottom:6px">Open on phone/tablet (same WiFi):</div>
-      <div style="background:var(--void);border:1px solid var(--border-lit);border-radius:6px;padding:10px 12px;display:flex;align-items:center;gap:8px;margin-bottom:10px">
-        <div style="font-family:'Courier New',monospace;font-size:12px;color:var(--gold-bright);flex:1;word-break:break-all">${url || '—'}</div>
+      <div style="background:var(--void);border:1px solid var(--border-lit);border-radius:6px;padding:10px 12px;display:flex;align-items:center;gap:8px;margin-bottom:8px">
+        <div style="font-family:'Courier New',monospace;font-size:12px;color:var(--gold-bright);flex:1;word-break:break-all" id="remoteUrlText">${url || '—'}</div>
         <button id="remoteCopyBtn" title="Copy URL" style="padding:4px 8px;background:var(--gold-glow);border:1px solid var(--gold-dim);border-radius:4px;color:var(--gold);font-size:10px;font-weight:700;cursor:pointer;font-family:inherit;white-space:nowrap;flex-shrink:0">Copy</button>
       </div>
+      <button id="remoteShareBtn" title="Copy shareable message for WhatsApp / SMS" style="width:100%;padding:7px 10px;background:var(--card);border:1px solid var(--border-lit);border-radius:6px;color:var(--text);font-size:11px;font-weight:600;cursor:pointer;font-family:inherit;display:flex;align-items:center;justify-content:center;gap:6px;margin-bottom:10px;transition:background .15s">
+        📋 Copy Link to Share via WhatsApp / SMS
+      </button>
       <div style="font-size:10px;color:var(--text-dim);line-height:1.6">
         Port: <strong style="color:var(--text)">${data.port}</strong>
         &nbsp;·&nbsp; IP: <strong style="color:var(--text)">${data.ip || '—'}</strong>
@@ -1507,7 +1510,20 @@ async function openRemotePopover() {
 
   // Copy URL
   pop.querySelector('#remoteCopyBtn')?.addEventListener('click', () => {
-    if (url) { navigator.clipboard?.writeText(url).catch(()=>{}); toast('📋 URL copied!'); }
+    const currentUrl = pop.querySelector('#remoteUrlText')?.textContent || url;
+    if (currentUrl && currentUrl !== '—') { navigator.clipboard?.writeText(currentUrl).catch(()=>{}); toast('📋 URL copied!'); }
+  });
+
+  // Copy shareable message
+  pop.querySelector('#remoteShareBtn')?.addEventListener('click', () => {
+    const currentUrl = pop.querySelector('#remoteUrlText')?.textContent || url;
+    if (!currentUrl || currentUrl === '—') return;
+    const msg = `📱 AnchorCast Remote Control\n\nOpen this link on your phone or tablet to control the worship presentation:\n\n${currentUrl}\n\n(Make sure you're connected to the same WiFi network)`;
+    navigator.clipboard?.writeText(msg).then(() => {
+      const btn = pop.querySelector('#remoteShareBtn');
+      if (btn) { btn.textContent = '✓ Copied! Paste in WhatsApp or SMS'; setTimeout(() => { btn.innerHTML = '📋 Copy Link to Share via WhatsApp / SMS'; }, 2000); }
+      toast('📋 Shareable message copied to clipboard!');
+    }).catch(()=>{ toast('⚠ Could not copy to clipboard'); });
   });
 
   // Open settings
