@@ -6218,6 +6218,11 @@ ipcMain.handle('show-caption', (_, data) => {
   return { success: true };
 });
 
+ipcMain.handle('show-alert', (_, data) => {
+  if (projectionWindow) projectionWindow.webContents.send('show-alert', data);
+  return { success: true };
+});
+
 // ── Schedule (save/load service plans) ────────────────────────────────────────
 // Save schedule — shows input dialog to name it, saves to schedules dir
 ipcMain.handle('save-schedule', async (_, { name, items }) => {

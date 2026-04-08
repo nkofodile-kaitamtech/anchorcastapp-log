@@ -682,6 +682,27 @@
         document.body.appendChild(el);
       });
 
+      const _isSongBox = Array.isArray(data.lines);
+      if (_isSongBox && data.showSongMetadata) {
+        const _hasMetaBox = t.boxes.some(b => {
+          const _r = (b.role || '').toLowerCase();
+          return _r === 'ref' || _r === 'title' || _r === 'subtitle';
+        });
+        if (!_hasMetaBox && (data.title || data.sectionLabel)) {
+          const _mainBox = t.boxes.find(b => (b.role||'').toLowerCase() === 'main') || t.boxes[0];
+          const _metaLabel = (data.title || '') + (data.sectionLabel ? ' \u00B7 ' + data.sectionLabel : '');
+          const _metaEl = document.createElement('div');
+          _metaEl.className = 'theme-box-el';
+          const _mTop = Math.max(0, (_mainBox?.y ?? 100) - 50);
+          _metaEl.style.cssText = `position:absolute;left:${toP(_mainBox?.x ?? 120, W)};top:${toP(_mTop, H)};
+            width:${toP(_mainBox?.w ?? 1680, W)};text-align:center;
+            font-size:clamp(11px,1.1vw,18px);color:${t.accentColor||'#c9a84c'};
+            letter-spacing:0.18em;text-transform:uppercase;font-family:sans-serif;opacity:0.8;z-index:4`;
+          _metaEl.textContent = _metaLabel;
+          document.body.appendChild(_metaEl);
+        }
+      }
+
       // Hide the default stage (we use custom boxes)
       stage.style.display = 'none';
       return;

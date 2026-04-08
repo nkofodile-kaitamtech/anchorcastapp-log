@@ -3272,6 +3272,27 @@ function renderBoxThemeToElement(display, themeData, payload = {}) {
       </div>`;
   });
 
+  const isSong = Array.isArray(payload.lines);
+  if (isSong && payload.showSongMetadata) {
+    const hasMetaBox = themeData.boxes.some(b => {
+      const r = (b.role || '').toLowerCase();
+      return r === 'ref' || r === 'title' || r === 'subtitle';
+    });
+    if (!hasMetaBox && (payload.title || payload.sectionLabel)) {
+      const mainBox = themeData.boxes.find(b => (b.role||'').toLowerCase() === 'main') || themeData.boxes[0];
+      const metaX = (mainBox?.x ?? 120) * sc;
+      const metaW = (mainBox?.w ?? 1680) * sc;
+      const metaTop = Math.max(0, (mainBox?.y ?? 100) * sc - 28 * sc);
+      const accent = themeData.accentColor || '#c9a84c';
+      const metaFs = Math.max(8, 13 * sc);
+      const label = payload.title + (payload.sectionLabel ? ' \u00B7 ' + payload.sectionLabel : '');
+      const esc = s => String(s||'').replace(/&/g,'&amp;').replace(/</g,'&lt;').replace(/>/g,'&gt;');
+      html += `<div style="position:absolute;left:${metaX}px;top:${metaTop}px;width:${metaW}px;
+        text-align:center;font-size:${metaFs}px;color:${accent};letter-spacing:0.18em;
+        text-transform:uppercase;font-family:sans-serif;opacity:0.8;z-index:2">${esc(label)}</div>`;
+    }
+  }
+
   display.innerHTML = html;
   return true;
 }
@@ -5511,11 +5532,6 @@ function toggleTimerPopup() {
   if (p) p.style.display = p.style.display === 'none' ? 'flex' : 'none';
 }
 
-function toggleCaptionPopup() {
-  const p = document.getElementById('captionPopup');
-  if (p) p.style.display = p.style.display === 'none' ? 'flex' : 'none';
-}
-
 async function startProjectionTimer() {
   const mode    = document.getElementById('timerMode')?.value || 'countdown';
   const minutes = parseInt(document.getElementById('timerMinutes')?.value || '5');
@@ -5529,18 +5545,6 @@ async function startProjectionTimer() {
 async function stopProjectionTimer() {
   if (window.electronAPI) await window.electronAPI.stopTimer();
   toast('⏱ Timer stopped');
-}
-
-async function sendCaption() {
-  const text = document.getElementById('captionInput')?.value?.trim() || '';
-  if (window.electronAPI) await window.electronAPI.showCaption({ text });
-  toast(text ? `💬 Caption: "${text.slice(0,30)}"` : '💬 Caption cleared');
-}
-
-async function clearCaption() {
-  if (document.getElementById('captionInput')) document.getElementById('captionInput').value = '';
-  if (window.electronAPI) await window.electronAPI.showCaption({ text: '' });
-  toast('💬 Caption cleared');
 }
 
 // ─── ALERTS ───────────────────────────────────────────────────────────────────

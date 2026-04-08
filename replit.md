@@ -171,10 +171,11 @@ The remote control page is served at `/remote` from `server.js`. Architecture:
 - **Message Alert**: scrolling text overlay; position: top/bottom of screen; configurable scroll speed and repeat count; black background by default (Calibri 48px wheat)
 - Settings keys: `nurseryAlertEnabled`, `nurseryAlertBgColor`, `nurseryAlertBgOpacity`, `nurseryAlertPosition`, `nurseryAlertFontSize`, `nurseryAlertFontColor`, `nurseryAlertFontFamily`, `nurseryAlertAutoRemove`, `nurseryAlertAutoRemoveTime`, `messageAlertEnabled`, `messageAlertBgColor`, `messageAlertBgOpacity`, `messageAlertPosition`, `messageAlertScrollSpeed`, `messageAlertFontSize`, `messageAlertFontColor`, `messageAlertFontFamily`, `messageAlertRepeatCount`
 - Live Display toolbar: bell icon opens Alerts popup with Nursery Alert + Message Alert inputs (Send/Hide buttons)
-- IPC: `showAlert` via `electron-shim.js` → `module: 'alert'` render state (SSE); alerts are overlays that don't replace the main projection state
+- IPC: `showAlert` in preload.js → `show-alert` IPC handler in main.js → projection window; web mode uses `electron-shim.js` → `module: 'alert'` render state (SSE); alerts are overlays that don't replace the main projection state
 - Projection: `nursery-alert-layer` (static, positioned) + `message-alert-layer` (scrolling via CSS animation `alertScroll`); z-index above caption/timer layers
 - Auto-remove: nursery alerts auto-dismiss after configured seconds via `setTimeout` in app.js
-- `showVerseChorusLabel` checkbox (Settings → Songs → Labels): now controls metadata display in both built-in themes AND custom/box themes; gated in `renderBoxThemeToElement` (app.js) and `getBoxContent` (projection.html) for ref/title/subtitle roles
+- Live Caption UI removed (replaced by Alert system); server-side caption handler still exists for backward compat
+- `showVerseChorusLabel` checkbox (Settings → Songs → Labels): controls metadata display in built-in themes AND custom/box themes; for box themes without ref/title/subtitle role boxes, an auto-injected metadata label is rendered above the main content box (both app.js `renderBoxThemeToElement` and projection.html box loop)
 
 ### Desktop-only features (unavailable in web mode)
 - NDI video output (requires native C++ addon)

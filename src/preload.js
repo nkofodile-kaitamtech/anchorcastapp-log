@@ -31,6 +31,7 @@ contextBridge.exposeInMainWorld('electronAPI',{
   showTimer:      (d)    =>ipcRenderer.invoke('show-timer',d),
   stopTimer:      ()     =>ipcRenderer.invoke('stop-timer'),
   showCaption:    (d)    =>ipcRenderer.invoke('show-caption',d),
+  showAlert:      (d)    =>ipcRenderer.invoke('show-alert',d),
   clearProjection:()     =>ipcRenderer.invoke('clear-projection'),
   getDisplays:    ()     =>ipcRenderer.invoke('get-displays'),
   // Settings
@@ -143,7 +144,7 @@ contextBridge.exposeInMainWorld('electronAPI',{
       'projection-opened','projection-closed',
       'shortcut-go-live','shortcut-next','shortcut-prev','shortcut-clear',
       'show-verse','show-song','show-media','clear-verse',
-      'show-timer','stop-timer','show-caption',
+      'show-timer','stop-timer','show-caption','show-alert',
       'http-server-started',
       'remote-present','remote-queue-add','remote-set-translation','remote-present-song','remote-present-media',
       'remote-control',

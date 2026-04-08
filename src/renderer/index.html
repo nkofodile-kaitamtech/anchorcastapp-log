@@ -597,9 +597,7 @@
           <div class="panel-title">📺 Live Display</div>
           <div class="panel-actions">
             <!-- Timer controls -->
-            <button class="icon-btn" id="timerBtn" title="Countdown timer" onclick="toggleTimerPopup()" style="font-size:11px">⏱</button>
-            <!-- Caption -->
-            <button class="icon-btn" id="captionBtn" title="Live caption" onclick="toggleCaptionPopup()" style="font-size:11px">💬</button>
+            <button class="icon-btn" id="timerBtn" title="Countdown timer" onclick="toggleTimerPopup()" style="font-size:11px;opacity:0.7"><svg width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><circle cx="12" cy="13" r="8"/><path d="M12 9v4l2 2"/><path d="M5 3l2 2"/><path d="M19 3l-2 2"/><line x1="12" y1="1" x2="12" y2="3"/></svg></button>
             <!-- Alerts -->
             <button class="icon-btn" id="alertsBtn" title="Alerts" onclick="toggleAlertsPopup()" style="font-size:11px">🔔</button>
             <button class="icon-btn remove" id="clearLiveBtn" title="Clear live display">✕</button>
@@ -620,15 +618,6 @@
             style="flex:1;min-width:60px;font-size:10px;padding:3px 6px;background:var(--card);border:1px solid var(--border-lit);color:var(--text);border-radius:4px;font-family:inherit">
           <button class="btn-sm" id="timerStartBtn" style="font-size:10px;padding:3px 8px" onclick="startProjectionTimer()">▶ Start</button>
           <button class="btn-sm" id="timerStopBtn"  style="font-size:10px;padding:3px 8px" onclick="stopProjectionTimer()">⏹ Stop</button>
-        </div>
-
-        <!-- Caption popup -->
-        <div id="captionPopup" style="display:none;padding:6px 10px;background:var(--deep);border-bottom:1px solid var(--border);gap:6px;display:none;align-items:center">
-          <input id="captionInput" type="text" placeholder="Type caption text…"
-            style="flex:1;font-size:11px;padding:4px 8px;background:var(--card);border:1px solid var(--border-lit);color:var(--text);border-radius:4px;font-family:inherit"
-            onkeydown="if(event.key==='Enter')sendCaption()">
-          <button class="btn-sm" style="font-size:10px;padding:3px 8px" onclick="sendCaption()">Send</button>
-          <button class="btn-sm" style="font-size:10px;padding:3px 8px" onclick="clearCaption()">Clear Screen</button>
         </div>
 
         <!-- Alerts popup -->
