@@ -532,6 +532,38 @@
       </div>
 
       <!-- ════════════════════════════════════════════════
+           SONGS — Labels
+      ════════════════════════════════════════════════ -->
+      <div class="pane" id="pane-song-labels">
+
+        <div class="section-title">Labels for Importing and Color Coding</div>
+        <div class="form-hint" style="margin-bottom:14px">Configure section labels used for song importing, display colour coding, and keyboard shortcuts. These labels are matched when importing songs from other apps.</div>
+
+        <label class="check-group" style="margin-bottom:14px">
+          <input type="checkbox" id="showVerseChorusLabel" checked>
+          <div>
+            <div class="check-label">Show Verse / Chorus Label</div>
+            <div class="check-sub">Display the section label (e.g. "Chorus", "Verse 1") above lyrics on the Live Display and projection.</div>
+          </div>
+        </label>
+
+        <div style="border:1px solid var(--border);border-radius:8px;overflow:hidden;margin-bottom:14px">
+          <table style="width:100%;border-collapse:collapse;font-size:12px">
+            <thead>
+              <tr style="background:rgba(255,255,255,.04)">
+                <th style="text-align:left;padding:8px 10px;color:var(--gold);font-size:10px;letter-spacing:.1em;text-transform:uppercase;font-weight:600">Label</th>
+                <th style="text-align:center;padding:8px 10px;color:var(--gold);font-size:10px;letter-spacing:.1em;text-transform:uppercase;font-weight:600;width:100px">Colors</th>
+                <th style="text-align:left;padding:8px 10px;color:var(--gold);font-size:10px;letter-spacing:.1em;text-transform:uppercase;font-weight:600;width:120px">Shortcut</th>
+                <th style="width:36px"></th>
+              </tr>
+            </thead>
+            <tbody id="sectionLabelsBody"></tbody>
+          </table>
+        </div>
+        <button class="btn-save" type="button" onclick="addSectionLabel()" style="padding:8px 20px">Add</button>
+      </div>
+
+      <!-- ════════════════════════════════════════════════
            SCRIPTURE — General
       ════════════════════════════════════════════════ -->
       <div class="pane" id="pane-scripture-general">
@@ -870,7 +902,7 @@
 
 const SECTION_TABS = {
   main:       ['General'],
-  song:       ['General', 'Font'],
+  song:       ['General', 'Font', 'Labels'],
   scripture:  ['General'],
   pres:       ['General'],
   audio:      ['General', 'Learning'],
@@ -1764,6 +1796,8 @@ async function saveSettings() {
       showVerseNumbers:     document.getElementById('showVerseNumbers')?.checked ?? true,
       autoFlowScripture:    document.getElementById('autoFlowScripture')?.checked ?? true,
       songAutoBackupSunday: document.getElementById('songAutoBackupSunday')?.checked ?? true,
+      showVerseChorusLabel: document.getElementById('showVerseChorusLabel')?.checked ?? true,
+      songSectionLabels:   getSectionLabelsData(),
       adaptiveEnabled:      document.getElementById('adaptiveEnabled')?.checked ?? true,
       adaptiveLearningEnabled: document.getElementById('adaptiveLearningEnabled')?.checked ?? true,
     });
@@ -1956,6 +1990,9 @@ async function init() {
   if (s.onlineMode === false) document.getElementById('detectionMode').value = 'offline';
   if (s.showVerseNumbers === false) document.getElementById('showVerseNumbers').checked = false;
   if (s.autoFlowScripture === false) document.getElementById('autoFlowScripture').checked = false;
+  document.getElementById('showVerseChorusLabel').checked = s.showVerseChorusLabel !== false;
+  if (Array.isArray(s.songSectionLabels)) _sectionLabels = s.songSectionLabels;
+  renderSectionLabelsTable();
 
   const info = await window.electronAPI.getAppInfo();
   const vEls = document.querySelectorAll('#versionInfo');
@@ -1995,6 +2032,67 @@ async function init() {
   } catch(e) {}
 }
 
+
+const DEFAULT_SECTION_LABELS = [
+  { name: 'VERSE',        bgColor: '#4a5568', textColor: '#ffffff', shortcut: 'V, NUM.' },
+  { name: 'CHORUS',       bgColor: '#9b2c6d', textColor: '#ffffff', shortcut: 'C' },
+  { name: 'BRIDGE',       bgColor: '#6b46c1', textColor: '#ffffff', shortcut: 'B, NUM.' },
+  { name: 'PRE-CHORUS',   bgColor: '#2b6cb0', textColor: '#ffffff', shortcut: 'P' },
+  { name: 'ENDING',       bgColor: '#c53030', textColor: '#ffffff', shortcut: 'E, NUM.' },
+  { name: 'INTRO',        bgColor: '#276749', textColor: '#ffffff', shortcut: 'I' },
+  { name: 'INTERLUDE',    bgColor: '#2c7a7b', textColor: '#ffffff', shortcut: 'INT' },
+  { name: 'TAG',          bgColor: '#744210', textColor: '#ffffff', shortcut: 'T' },
+  { name: 'MISC',         bgColor: '#4a5568', textColor: '#ffffff', shortcut: 'M' },
+];
+let _sectionLabels = JSON.parse(JSON.stringify(DEFAULT_SECTION_LABELS));
+
+function getSectionLabelsData() {
+  const rows = document.querySelectorAll('#sectionLabelsBody tr');
+  const labels = [];
+  rows.forEach(row => {
+    const name = row.querySelector('.sl-name')?.value || '';
+    const bgColor = row.querySelector('.sl-bg')?.value || '#4a5568';
+    const textColor = row.querySelector('.sl-text')?.value || '#ffffff';
+    const shortcut = row.querySelector('.sl-shortcut')?.value || '';
+    if (name.trim()) labels.push({ name: name.trim().toUpperCase(), bgColor, textColor, shortcut });
+  });
+  return labels;
+}
+
+function renderSectionLabelsTable() {
+  const tbody = document.getElementById('sectionLabelsBody');
+  if (!tbody) return;
+  tbody.innerHTML = _sectionLabels.map((lb, i) => `
+    <tr style="border-top:1px solid var(--border)">
+      <td style="padding:6px 10px">
+        <input class="form-input sl-name" value="${lb.name}" style="font-size:11px;font-weight:700;text-transform:uppercase;padding:5px 8px;background:${lb.bgColor};color:${lb.textColor};border:none;border-radius:4px;width:100%">
+      </td>
+      <td style="padding:6px 10px;text-align:center">
+        <div style="display:flex;gap:4px;justify-content:center">
+          <input type="color" class="sl-bg" value="${lb.bgColor}" title="Background color" style="width:28px;height:28px;border:1px solid var(--border);border-radius:4px;cursor:pointer;padding:0" onchange="this.closest('tr').querySelector('.sl-name').style.background=this.value">
+          <input type="color" class="sl-text" value="${lb.textColor}" title="Text color" style="width:28px;height:28px;border:1px solid var(--border);border-radius:4px;cursor:pointer;padding:0" onchange="this.closest('tr').querySelector('.sl-name').style.color=this.value">
+        </div>
+      </td>
+      <td style="padding:6px 10px">
+        <input class="form-input sl-shortcut" value="${lb.shortcut}" placeholder="Key" style="font-size:11px;padding:5px 8px;width:100%">
+      </td>
+      <td style="padding:6px 4px;text-align:center">
+        <button type="button" onclick="removeSectionLabel(${i})" style="background:none;border:none;color:var(--dim);cursor:pointer;font-size:14px;padding:4px" title="Remove">—</button>
+      </td>
+    </tr>
+  `).join('');
+}
+
+function addSectionLabel() {
+  _sectionLabels.push({ name: 'NEW', bgColor: '#4a5568', textColor: '#ffffff', shortcut: '' });
+  renderSectionLabelsTable();
+}
+
+function removeSectionLabel(idx) {
+  _sectionLabels = getSectionLabelsData();
+  _sectionLabels.splice(idx, 1);
+  renderSectionLabelsTable();
+}
 
 function resetSongFontDefaults() {
   document.getElementById('songFontFamily').value = 'DM Sans';

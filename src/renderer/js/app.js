@@ -2693,6 +2693,16 @@ function _getScriptureTransform() {
   return State.settings?.scriptureTextTransform || 'none';
 }
 
+function _getSectionLabelStyle(label) {
+  if (!label) return '';
+  const labels = State.settings?.songSectionLabels;
+  if (!Array.isArray(labels) || !labels.length) return '';
+  const norm = label.replace(/\s*\d+$/, '').toUpperCase().trim();
+  const match = labels.find(l => norm === l.name || norm.startsWith(l.name));
+  if (!match) return '';
+  return `background:${match.bgColor};color:${match.textColor};padding:1px 6px;border-radius:3px;font-size:9px`;
+}
+
 function _getSongTransform(themeData = null, sec = null) {
   const explicit = State.settings?.songTextTransform;
   if (explicit && explicit !== 'theme') return explicit;
@@ -4668,7 +4678,7 @@ function renderSongSlides() {
         title="Click → Live Display · Double-click → Projection">
       <div class="song-slide-num">${i + 1}</div>
       <div class="song-slide-content">
-        <div class="song-slide-tag">${escapeHtml(sec.label || `Slide ${i + 1}`)}</div>
+        <div class="song-slide-tag" style="${_getSectionLabelStyle(sec.label)}">${escapeHtml(sec.label || `Slide ${i + 1}`)}</div>
         <div class="song-slide-lyrics">${lyricsHtml || '<em style="color:var(--text-dim);font-size:10px">(empty)</em>'}</div>
       </div>
       <div class="song-slide-actions">
@@ -6981,7 +6991,7 @@ function renderSongSlideCards(song, container) {
 
     card.innerHTML = `
       <span class="slide-card-num">${i + 1}</span>
-      ${sec.label ? `<span class="slide-card-label">${escapeHtml(sec.label)}</span>` : ''}
+      ${sec.label ? `<span class="slide-card-label" style="${_getSectionLabelStyle(sec.label)}">${escapeHtml(sec.label)}</span>` : ''}
       <div class="slide-card-content">${lines.map(l => escapeHtml(l)).join('<br>')}</div>
       <div class="slide-card-footer">${escapeHtml(song.title || '')}</div>`;
 

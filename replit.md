@@ -111,8 +111,9 @@ The remote control page is served at `/remote` from `server.js`. Architecture:
 - Shared helpers: `nodeToWeb()` (Node→Web ReadableStream), `STOPWORDS` set — defined once at module level
 - Top-level `require`: `https`, `crypto`, `os`, `fs`, `path`, `http`, `child_process` — no inline requires in hot paths
 
-### Song Font Settings (EasyWorship-style)
-- Settings → Songs has tabbed controls: Font, Outline, Shadow, Margins
+### Song Settings (EasyWorship-style)
+- Settings → Songs has three tabs: General, Font, Labels
+- Font tab has sections: Font, Outline, Shadow, Margins
 - Font: family (`songFontFamily`), size (`songFontSize`), color (`songFontColor`), style (`songFontStyle`: normal/bold/italic/bold-italic), line spacing (`songLineSpacing`), alignment (`songTextAlign`)
 - Outline: enable toggle (`songOutlineEnabled`), color (`songOutlineColor`), width (`songOutlineWidth`) — uses `-webkit-text-stroke`
 - Shadow: enable toggle (`songShadowEnabled`), color/blur/X/Y/opacity — full RGBA shadow with configurable offset
@@ -122,6 +123,9 @@ The remote control page is served at `/remote` from `server.js`. Architecture:
 - `resetSongFontDefaults()` restores factory values
 - Default font: DM Sans (loaded in projection.html Google Fonts import)
 - Cinzel override: both live preview and projection force Cinzel → Crimson Pro for song lyrics
+- Labels tab: configurable section labels (Verse, Chorus, Bridge, Pre-Chorus, Ending, Intro, Interlude, Tag, Misc) with background/text colors and keyboard shortcuts
+- Labels saved as `songSectionLabels` array in settings.json, `showVerseChorusLabel` toggle
+- `_getSectionLabelStyle(label)` in app.js matches section label to configured colors for song slide list and card views
 
 ### Desktop-only features (unavailable in web mode)
 - NDI video output (requires native C++ addon)
