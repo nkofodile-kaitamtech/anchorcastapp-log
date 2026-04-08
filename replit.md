@@ -111,6 +111,18 @@ The remote control page is served at `/remote` from `server.js`. Architecture:
 - Shared helpers: `nodeToWeb()` (Node→Web ReadableStream), `STOPWORDS` set — defined once at module level
 - Top-level `require`: `https`, `crypto`, `os`, `fs`, `path`, `http`, `child_process` — no inline requires in hot paths
 
+### Song Font Settings (EasyWorship-style)
+- Settings → Songs has tabbed controls: Font, Outline, Shadow, Margins
+- Font: family (`songFontFamily`), size (`songFontSize`), color (`songFontColor`), style (`songFontStyle`: normal/bold/italic/bold-italic), line spacing (`songLineSpacing`), alignment (`songTextAlign`)
+- Outline: enable toggle (`songOutlineEnabled`), color (`songOutlineColor`), width (`songOutlineWidth`) — uses `-webkit-text-stroke`
+- Shadow: enable toggle (`songShadowEnabled`), color/blur/X/Y/opacity — full RGBA shadow with configurable offset
+- Margins: top/bottom/left/right (`songMarginTop/Bottom/Left/Right`) — controls projection padding
+- Applied in: `renderSongLiveDisplay()` (app.js live preview), `sendSongToProjection()` → `showSong()` (projection.html)
+- `setSongFontTab(el, tabName)` switches between Font/Outline/Shadow/Margins panes
+- `resetSongFontDefaults()` restores factory values
+- Default font: DM Sans (loaded in projection.html Google Fonts import)
+- Cinzel override: both live preview and projection force Cinzel → Crimson Pro for song lyrics
+
 ### Desktop-only features (unavailable in web mode)
 - NDI video output (requires native C++ addon)
 - Local Whisper transcription (requires Python + GPU)

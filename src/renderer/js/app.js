@@ -2898,13 +2898,36 @@ function renderSongLiveDisplay(song, sec, lines, themeData, mode = 'present') {
     return;
   }
 
-  // FIX: Cinzel is all-caps only — override to Crimson Pro for song lyrics
-  const rawFf = themeData.fontFamily || 'Crimson Pro';
+  const sfs = State.settings || {};
+  const rawFf = sfs.songFontFamily || themeData.fontFamily || 'Crimson Pro';
   const ff  = (rawFf === 'Cinzel') ? 'Crimson Pro' : rawFf;
-  const fs  = themeData.fontSize   || 52;
-  const ls  = themeData.lineSpacing || 1.4;
-  const col = themeData.textColor  || '#fff';
-  const sh  = themeData.shadowOn ? '0 2px 10px rgba(0,0,0,.9)' : 'none';
+  const fs  = sfs.songFontSize     || themeData.fontSize   || 52;
+  const ls  = sfs.songLineSpacing  || themeData.lineSpacing || 1.4;
+  const col = sfs.songFontColor    || themeData.textColor  || '#fff';
+  const fontStyle = sfs.songFontStyle || 'bold';
+  const fontWeight = (fontStyle === 'bold' || fontStyle === 'bold-italic') ? 'bold' : 'normal';
+  const fontItalic = (fontStyle === 'italic' || fontStyle === 'bold-italic') ? 'italic' : 'normal';
+  const textAlign = sfs.songTextAlign || 'center';
+
+  let sh = 'none';
+  if (sfs.songShadowEnabled === true) {
+    const sx = sfs.songShadowX ?? 2, sy = sfs.songShadowY ?? 2;
+    const sb = sfs.songShadowBlur ?? 8;
+    const so = (sfs.songShadowOpacity ?? 80) / 100;
+    const sc = sfs.songShadowColor || '#000000';
+    const r = parseInt(sc.slice(1,3),16), g = parseInt(sc.slice(3,5),16), b = parseInt(sc.slice(5,7),16);
+    sh = `${sx}px ${sy}px ${sb}px rgba(${r},${g},${b},${so})`;
+  } else if (sfs.songShadowEnabled !== false && themeData.shadowOn) {
+    sh = '0 2px 10px rgba(0,0,0,.9)';
+  }
+
+  let outline = '';
+  if (sfs.songOutlineEnabled) {
+    const ow = sfs.songOutlineWidth || 2;
+    const oc = sfs.songOutlineColor || '#000000';
+    outline = `-webkit-text-stroke:${ow}px ${oc};paint-order:stroke fill;`;
+  }
+
   const tr  = _getSongTransform(themeData, sec);
   const pad = themeData.padding || 80;
   const bg  = _getBgCss(themeData);
@@ -2930,14 +2953,13 @@ function renderSongLiveDisplay(song, sec, lines, themeData, mode = 'present') {
       padding:${scaledPad}px;text-align:center;overflow:hidden;background:transparent`;
   }
 
+  const lyricStyle = `font-size:${displayFs};color:${col};font-family:'${ff}',serif;font-weight:${fontWeight};font-style:${fontItalic};line-height:${ls};text-shadow:${sh};text-transform:${tr};text-align:${textAlign};${outline}`;
   textTarget.innerHTML = `
     <div style="position:relative;z-index:1;width:100%;text-transform:none">
       ${showMeta ? `<div style="font-size:${displayMetaFs};color:${themeData.accentColor||'#c9a84c'};
         letter-spacing:.18em;text-transform:uppercase;margin-bottom:clamp(4px,1vh,10px);
         font-family:'${ff}',serif;opacity:.75">${_escapeHtmlBasic(song.title)}${sec.label ? ' · ' + _escapeHtmlBasic(sec.label) : ''}</div>` : ''}
-      ${sec?.richHtml ? `<div class="song-lyric-block" style="font-size:${displayFs};color:${col};font-family:'${ff}',serif;font-style:${themeData.fontStyle||'normal'};line-height:${ls};text-shadow:${sh};text-transform:${tr}">${_sanitizeSongHtml(sec.richHtml)}</div>` : lines.map(l=>`<div class="song-lyric-block" style="font-size:${displayFs};
-        color:${col};font-family:'${ff}',serif;font-style:${themeData.fontStyle||'normal'};
-        line-height:${ls};text-shadow:${sh};text-transform:${tr}">${_escapeHtmlBasic(l)}</div>`).join('')}
+      ${sec?.richHtml ? `<div class="song-lyric-block" style="${lyricStyle}">${_sanitizeSongHtml(sec.richHtml)}</div>` : lines.map(l=>`<div class="song-lyric-block" style="${lyricStyle}">${_escapeHtmlBasic(l)}</div>`).join('')}
     </div>`;
   textTarget.querySelectorAll('.song-lyric-block, .song-lyric-block *, div[style], span[style], p[style], br').forEach(el => { try { el.style.textTransform = tr; } catch(_) {} });
   if (liveEmpty) liveEmpty.style.display = 'none';
@@ -4731,6 +4753,7 @@ async function sendSongToProjection(song, idx) {
   const sec   = song.sections[idx];
   const lines = (sec.lines || []).filter(l => l.trim());
   const themeData = getActiveSongThemeData();
+  const sfs = State.settings || {};
   const songPayload = {
     title:             song.title,
     author:            song.author || '',
@@ -4738,10 +4761,31 @@ async function sendSongToProjection(song, idx) {
     lines,
     themeData,
     theme:             State.currentSongTheme || 'song_sanctuary',
-    songVerticalAlign: State.settings?.songVerticalAlign || 'center',
-    showSongMetadata: State.settings?.showSongMetadata === true,
+    songVerticalAlign: sfs.songVerticalAlign || 'center',
+    showSongMetadata:  sfs.showSongMetadata === true,
     songTextTransform: _getSongTransform(themeData, sec),
-    overlayOptions: getOverlayTextPrefs('song'),
+    overlayOptions:    getOverlayTextPrefs('song'),
+    songFont: {
+      fontFamily:      sfs.songFontFamily || '',
+      fontSize:        sfs.songFontSize || 0,
+      fontColor:       sfs.songFontColor || '',
+      fontStyle:       sfs.songFontStyle || 'bold',
+      lineSpacing:     sfs.songLineSpacing || 0,
+      textAlign:       sfs.songTextAlign || 'center',
+      outlineEnabled:  !!sfs.songOutlineEnabled,
+      outlineColor:    sfs.songOutlineColor || '#000000',
+      outlineWidth:    sfs.songOutlineWidth || 2,
+      shadowEnabled:   sfs.songShadowEnabled !== false,
+      shadowColor:     sfs.songShadowColor || '#000000',
+      shadowBlur:      sfs.songShadowBlur ?? 8,
+      shadowX:         sfs.songShadowX ?? 2,
+      shadowY:         sfs.songShadowY ?? 2,
+      shadowOpacity:   sfs.songShadowOpacity ?? 80,
+      marginTop:       sfs.songMarginTop ?? 80,
+      marginBottom:    sfs.songMarginBottom ?? 80,
+      marginLeft:      sfs.songMarginLeft ?? 80,
+      marginRight:     sfs.songMarginRight ?? 80,
+    },
   };
   if (window.electronAPI) {
     await window.electronAPI.projectSong(songPayload);

@@ -347,6 +347,147 @@
           </div>
         </div>
 
+        <div class="section-title">Song Font</div>
+        <div style="display:flex;gap:0;margin-bottom:12px;border-bottom:1px solid var(--border)">
+          <div class="sf-tab active" data-sftab="font" onclick="setSongFontTab(this,'font')" style="padding:6px 16px;cursor:pointer;font-size:11px;letter-spacing:.1em;text-transform:uppercase;color:var(--gold);border-bottom:2px solid var(--gold)">Font</div>
+          <div class="sf-tab" data-sftab="outline" onclick="setSongFontTab(this,'outline')" style="padding:6px 16px;cursor:pointer;font-size:11px;letter-spacing:.1em;text-transform:uppercase;color:var(--dim);border-bottom:2px solid transparent">Outline</div>
+          <div class="sf-tab" data-sftab="shadow" onclick="setSongFontTab(this,'shadow')" style="padding:6px 16px;cursor:pointer;font-size:11px;letter-spacing:.1em;text-transform:uppercase;color:var(--dim);border-bottom:2px solid transparent">Shadow</div>
+          <div class="sf-tab" data-sftab="margins" onclick="setSongFontTab(this,'margins')" style="padding:6px 16px;cursor:pointer;font-size:11px;letter-spacing:.1em;text-transform:uppercase;color:var(--dim);border-bottom:2px solid transparent">Margins</div>
+        </div>
+
+        <div class="sf-pane" id="sfPane-font">
+          <div class="form-row">
+            <div class="form-group">
+              <label class="form-label">Font Name</label>
+              <select class="form-select" id="songFontFamily">
+                <option value="DM Sans">DM Sans</option>
+                <option value="Crimson Pro">Crimson Pro</option>
+                <option value="Cinzel">Cinzel</option>
+                <option value="Arial">Arial</option>
+                <option value="Calibri">Calibri</option>
+                <option value="Georgia">Georgia</option>
+                <option value="Times New Roman">Times New Roman</option>
+                <option value="Verdana">Verdana</option>
+                <option value="Trebuchet MS">Trebuchet MS</option>
+                <option value="Tahoma">Tahoma</option>
+                <option value="Impact">Impact</option>
+              </select>
+            </div>
+            <div class="form-group">
+              <label class="form-label">Size</label>
+              <input class="form-input" type="number" id="songFontSize" value="56" min="12" max="200" step="2">
+            </div>
+          </div>
+          <div class="form-row">
+            <div class="form-group">
+              <label class="form-label">Color</label>
+              <input type="color" id="songFontColor" value="#ffffff" style="width:100%;height:36px;border:1px solid var(--border);border-radius:6px;background:var(--input);cursor:pointer">
+            </div>
+            <div class="form-group">
+              <label class="form-label">Style</label>
+              <select class="form-select" id="songFontStyle">
+                <option value="normal">Normal</option>
+                <option value="bold" selected>Bold</option>
+                <option value="italic">Italic</option>
+                <option value="bold-italic">Bold Italic</option>
+              </select>
+            </div>
+          </div>
+          <div class="form-row">
+            <div class="form-group">
+              <label class="form-label">Line Spacing</label>
+              <input class="form-input" type="number" id="songLineSpacing" value="1.6" min="1.0" max="3.0" step="0.1">
+            </div>
+            <div class="form-group">
+              <label class="form-label">Text Alignment</label>
+              <select class="form-select" id="songTextAlign">
+                <option value="center" selected>Center</option>
+                <option value="left">Left</option>
+                <option value="right">Right</option>
+              </select>
+            </div>
+          </div>
+        </div>
+
+        <div class="sf-pane" id="sfPane-outline" style="display:none">
+          <label class="check-group" style="margin-bottom:12px">
+            <input type="checkbox" id="songOutlineEnabled">
+            <div>
+              <div class="check-label">Enable Text Outline</div>
+              <div class="check-sub">Adds a coloured outline around song lyrics for readability on bright backgrounds.</div>
+            </div>
+          </label>
+          <div class="form-row">
+            <div class="form-group">
+              <label class="form-label">Outline Color</label>
+              <input type="color" id="songOutlineColor" value="#000000" style="width:100%;height:36px;border:1px solid var(--border);border-radius:6px;background:var(--input);cursor:pointer">
+            </div>
+            <div class="form-group">
+              <label class="form-label">Outline Width (px)</label>
+              <input class="form-input" type="number" id="songOutlineWidth" value="2" min="1" max="20" step="1">
+            </div>
+          </div>
+        </div>
+
+        <div class="sf-pane" id="sfPane-shadow" style="display:none">
+          <label class="check-group" style="margin-bottom:12px">
+            <input type="checkbox" id="songShadowEnabled" checked>
+            <div>
+              <div class="check-label">Enable Text Shadow</div>
+              <div class="check-sub">Adds a drop shadow behind lyrics for depth and contrast.</div>
+            </div>
+          </label>
+          <div class="form-row">
+            <div class="form-group">
+              <label class="form-label">Shadow Color</label>
+              <input type="color" id="songShadowColor" value="#000000" style="width:100%;height:36px;border:1px solid var(--border);border-radius:6px;background:var(--input);cursor:pointer">
+            </div>
+            <div class="form-group">
+              <label class="form-label">Shadow Blur (px)</label>
+              <input class="form-input" type="number" id="songShadowBlur" value="8" min="0" max="50" step="1">
+            </div>
+          </div>
+          <div class="form-row">
+            <div class="form-group">
+              <label class="form-label">Offset X (px)</label>
+              <input class="form-input" type="number" id="songShadowX" value="2" min="-20" max="20" step="1">
+            </div>
+            <div class="form-group">
+              <label class="form-label">Offset Y (px)</label>
+              <input class="form-input" type="number" id="songShadowY" value="2" min="-20" max="20" step="1">
+            </div>
+          </div>
+          <div class="form-group">
+            <label class="form-label">Shadow Opacity (%)</label>
+            <input class="form-input" type="number" id="songShadowOpacity" value="80" min="0" max="100" step="5">
+          </div>
+        </div>
+
+        <div class="sf-pane" id="sfPane-margins" style="display:none">
+          <div class="form-hint" style="margin-bottom:12px">Controls the padding around song lyrics on the projection screen (in pixels).</div>
+          <div class="form-row">
+            <div class="form-group">
+              <label class="form-label">Top</label>
+              <input class="form-input" type="number" id="songMarginTop" value="80" min="0" max="400" step="10">
+            </div>
+            <div class="form-group">
+              <label class="form-label">Bottom</label>
+              <input class="form-input" type="number" id="songMarginBottom" value="80" min="0" max="400" step="10">
+            </div>
+          </div>
+          <div class="form-row">
+            <div class="form-group">
+              <label class="form-label">Left</label>
+              <input class="form-input" type="number" id="songMarginLeft" value="80" min="0" max="400" step="10">
+            </div>
+            <div class="form-group">
+              <label class="form-label">Right</label>
+              <input class="form-input" type="number" id="songMarginRight" value="80" min="0" max="400" step="10">
+            </div>
+          </div>
+          <button class="btn-cancel" type="button" onclick="resetSongFontDefaults()" style="margin-top:8px">Reset to Defaults</button>
+        </div>
+
 <div class="section-title">Overlay on Media</div>
 <label class="check-group">
   <input type="checkbox" id="overlayTextOnMedia">
@@ -1588,6 +1729,25 @@ async function saveSettings() {
       songVerticalAlign:    document.getElementById('songVerticalAlign')?.value || 'center',
       songTextTransform:    document.getElementById('songTextTransform')?.value || 'none',
       showSongMetadata:     document.getElementById('showSongMetadata')?.value === 'true',
+      songFontFamily:       document.getElementById('songFontFamily')?.value || 'DM Sans',
+      songFontSize:         parseInt(document.getElementById('songFontSize')?.value || '56'),
+      songFontColor:        document.getElementById('songFontColor')?.value || '#ffffff',
+      songFontStyle:        document.getElementById('songFontStyle')?.value || 'bold',
+      songLineSpacing:      parseFloat(document.getElementById('songLineSpacing')?.value || '1.6'),
+      songTextAlign:        document.getElementById('songTextAlign')?.value || 'center',
+      songOutlineEnabled:   document.getElementById('songOutlineEnabled')?.checked ?? false,
+      songOutlineColor:     document.getElementById('songOutlineColor')?.value || '#000000',
+      songOutlineWidth:     parseInt(document.getElementById('songOutlineWidth')?.value || '2'),
+      songShadowEnabled:    document.getElementById('songShadowEnabled')?.checked ?? true,
+      songShadowColor:      document.getElementById('songShadowColor')?.value || '#000000',
+      songShadowBlur:       parseInt(document.getElementById('songShadowBlur')?.value || '8'),
+      songShadowX:          parseInt(document.getElementById('songShadowX')?.value || '2'),
+      songShadowY:          parseInt(document.getElementById('songShadowY')?.value || '2'),
+      songShadowOpacity:    parseInt(document.getElementById('songShadowOpacity')?.value || '80'),
+      songMarginTop:        parseInt(document.getElementById('songMarginTop')?.value || '80'),
+      songMarginBottom:     parseInt(document.getElementById('songMarginBottom')?.value || '80'),
+      songMarginLeft:       parseInt(document.getElementById('songMarginLeft')?.value || '80'),
+      songMarginRight:      parseInt(document.getElementById('songMarginRight')?.value || '80'),
       overlayTextOnMedia:   document.getElementById('overlayTextOnMedia')?.checked ?? false,
       overlayTextOnMediaSongs: document.getElementById('overlayTextOnMediaSongs')?.checked ?? true,
       overlayTextOnMediaScripture: document.getElementById('overlayTextOnMediaScripture')?.checked ?? true,
@@ -1765,6 +1925,25 @@ async function init() {
   if (s.songVerticalAlign)    document.getElementById('songVerticalAlign').value = s.songVerticalAlign;
   if (s.songTextTransform)    document.getElementById('songTextTransform').value = s.songTextTransform;
   document.getElementById('showSongMetadata').value = String(!!s.showSongMetadata);
+  if (s.songFontFamily)       document.getElementById('songFontFamily').value = s.songFontFamily;
+  if (s.songFontSize)         document.getElementById('songFontSize').value = s.songFontSize;
+  if (s.songFontColor)        document.getElementById('songFontColor').value = s.songFontColor;
+  if (s.songFontStyle)        document.getElementById('songFontStyle').value = s.songFontStyle;
+  if (s.songLineSpacing)      document.getElementById('songLineSpacing').value = s.songLineSpacing;
+  if (s.songTextAlign)        document.getElementById('songTextAlign').value = s.songTextAlign;
+  document.getElementById('songOutlineEnabled').checked = !!s.songOutlineEnabled;
+  if (s.songOutlineColor)     document.getElementById('songOutlineColor').value = s.songOutlineColor;
+  if (s.songOutlineWidth)     document.getElementById('songOutlineWidth').value = s.songOutlineWidth;
+  document.getElementById('songShadowEnabled').checked = s.songShadowEnabled !== false;
+  if (s.songShadowColor)      document.getElementById('songShadowColor').value = s.songShadowColor;
+  if (s.songShadowBlur != null) document.getElementById('songShadowBlur').value = s.songShadowBlur;
+  if (s.songShadowX != null)  document.getElementById('songShadowX').value = s.songShadowX;
+  if (s.songShadowY != null)  document.getElementById('songShadowY').value = s.songShadowY;
+  if (s.songShadowOpacity != null) document.getElementById('songShadowOpacity').value = s.songShadowOpacity;
+  if (s.songMarginTop != null) document.getElementById('songMarginTop').value = s.songMarginTop;
+  if (s.songMarginBottom != null) document.getElementById('songMarginBottom').value = s.songMarginBottom;
+  if (s.songMarginLeft != null) document.getElementById('songMarginLeft').value = s.songMarginLeft;
+  if (s.songMarginRight != null) document.getElementById('songMarginRight').value = s.songMarginRight;
   document.getElementById('overlayTextOnMedia').checked = !!s.overlayTextOnMedia;
   document.getElementById('overlayTextOnMediaSongs').checked = s.overlayTextOnMediaSongs !== false;
   document.getElementById('overlayTextOnMediaScripture').checked = s.overlayTextOnMediaScripture !== false;
@@ -1820,6 +1999,42 @@ async function init() {
       sel.appendChild(opt);
     });
   } catch(e) {}
+}
+
+function setSongFontTab(el, tab) {
+  document.querySelectorAll('.sf-tab').forEach(t => {
+    t.classList.remove('active');
+    t.style.color = 'var(--dim)';
+    t.style.borderBottom = '2px solid transparent';
+  });
+  el.classList.add('active');
+  el.style.color = 'var(--gold)';
+  el.style.borderBottom = '2px solid var(--gold)';
+  document.querySelectorAll('.sf-pane').forEach(p => p.style.display = 'none');
+  const pane = document.getElementById('sfPane-' + tab);
+  if (pane) pane.style.display = '';
+}
+
+function resetSongFontDefaults() {
+  document.getElementById('songFontFamily').value = 'DM Sans';
+  document.getElementById('songFontSize').value = '56';
+  document.getElementById('songFontColor').value = '#ffffff';
+  document.getElementById('songFontStyle').value = 'bold';
+  document.getElementById('songLineSpacing').value = '1.6';
+  document.getElementById('songTextAlign').value = 'center';
+  document.getElementById('songOutlineEnabled').checked = false;
+  document.getElementById('songOutlineColor').value = '#000000';
+  document.getElementById('songOutlineWidth').value = '2';
+  document.getElementById('songShadowEnabled').checked = true;
+  document.getElementById('songShadowColor').value = '#000000';
+  document.getElementById('songShadowBlur').value = '8';
+  document.getElementById('songShadowX').value = '2';
+  document.getElementById('songShadowY').value = '2';
+  document.getElementById('songShadowOpacity').value = '80';
+  document.getElementById('songMarginTop').value = '80';
+  document.getElementById('songMarginBottom').value = '80';
+  document.getElementById('songMarginLeft').value = '80';
+  document.getElementById('songMarginRight').value = '80';
 }
 
 init();
