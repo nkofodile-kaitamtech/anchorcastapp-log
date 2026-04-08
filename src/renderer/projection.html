@@ -563,10 +563,10 @@
         const fittedSize = fitProjectionBoxFontSize(fitBox, plainContent);
         const baseCss = `
           font-family:'${box.fontFamily === 'Cinzel' ? 'Crimson Pro' : (box.fontFamily||'Crimson Pro')}',Georgia,serif;
-          font-size:clamp(16px,${fittedSize/16}vw,${fittedSize}px);
+          font-size:${(fittedSize / 19.2).toFixed(4)}vw;
           line-height:${box.lineSpacing||1.6};
           color:${box.color||'#fff'};
-          font-weight:${box.bold?'700':'400'};
+          font-weight:${box.bold ? '700' : (box.fontWeight || '400')};
           font-style:${box.italic?'italic':'normal'};
           text-shadow:0 2px 12px rgba(0,0,0,0.9);
           width:100%;
@@ -595,7 +595,7 @@
     // ── Legacy property-based format (backward compat) ──
     // FIX: Cinzel is all-caps only — swap to Crimson Pro for song/scripture body text
     const _safeFont = (t.fontFamily === 'Cinzel' && (isSong || !t.category)) ? 'Crimson Pro' : (t.fontFamily || 'Crimson Pro');
-    const fontSize = `clamp(24px, ${(t.fontSize||52)/16}vw, ${t.fontSize||52}px)`;
+    const fontSize = `${((t.fontSize||52) / 19.2).toFixed(4)}vw`;
     verseEl.style.cssText = `
       font-family: '${_safeFont}', Georgia, serif;
       font-size: ${fontSize}; line-height: 1.6; color: ${t.textColor || '#ede6d8'};
