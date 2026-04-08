@@ -336,14 +336,7 @@
             </select>
             <div class="form-hint">Where lyrics appear vertically on screen.</div>
           </div>
-          <div class="form-group">
-            <label class="form-label">Song Metadata on Screen</label>
-            <select class="form-select" id="showSongMetadata">
-              <option value="false">Hide title / section label</option>
-              <option value="true">Show title / section label</option>
-            </select>
-            <div class="form-hint">Controls whether song title and section labels appear on projection and Live Display.</div>
-          </div>
+          <div class="form-group"></div>
         </div>
 
 <div class="section-title">Overlay on Media</div>
@@ -2209,7 +2202,7 @@ async function saveSettings() {
       displayMode:          document.getElementById('displayMode')?.value || 'manual',
       songVerticalAlign:    document.getElementById('songVerticalAlignFont')?.value || document.getElementById('songVerticalAlign')?.value || '',
       songTextTransform:    document.querySelector('input[name="songTextTransform"]:checked')?.value || 'none',
-      showSongMetadata:     document.getElementById('showSongMetadata')?.value === 'true',
+      showSongMetadata:     document.getElementById('showVerseChorusLabel')?.checked ?? false,
       songFontFamily:       document.getElementById('songFontFamily')?.value || 'DM Sans',
       songFontSize:         parseInt(document.getElementById('songFontSize')?.value || '56'),
       songFontColor:        document.getElementById('songFontColor')?.value || '#ffffff',
@@ -2501,7 +2494,7 @@ async function init() {
     document.getElementById('songVerticalAlignFont').value = s.songVerticalAlign;
   }
   if (s.songTextTransform) { const r = document.querySelector(`input[name="songTextTransform"][value="${s.songTextTransform}"]`); if (r) r.checked = true; }
-  document.getElementById('showSongMetadata').value = String(!!s.showSongMetadata);
+  document.getElementById('showVerseChorusLabel').checked = !!(s.showSongMetadata ?? s.showVerseChorusLabel);
   if (s.songFontFamily)       document.getElementById('songFontFamily').value = s.songFontFamily;
   if (s.songFontSize)         document.getElementById('songFontSize').value = s.songFontSize;
   if (s.songFontColor)        document.getElementById('songFontColor').value = s.songFontColor;
@@ -2586,7 +2579,6 @@ async function init() {
   if (s.onlineMode === false) document.getElementById('detectionMode').value = 'offline';
   if (s.showVerseNumbers === false) document.getElementById('showVerseNumbers').checked = false;
   if (s.autoFlowScripture === false) document.getElementById('autoFlowScripture').checked = false;
-  document.getElementById('showVerseChorusLabel').checked = s.showVerseChorusLabel !== false;
   if (Array.isArray(s.songSectionLabels)) _sectionLabels = s.songSectionLabels;
   renderSectionLabelsTable();
   if (s.songAutoSize === 'none') document.getElementById('songAutoSizeNone').checked = true;

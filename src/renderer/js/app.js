@@ -939,15 +939,16 @@ function setupElectronEvents() {
     }
 
     // General settings change — re-render the active live module
-    if (State.isLive && State.liveContentType === 'song' && State.currentSongId != null && State.currentSongSlideIdx != null) {
+    if (State.liveContentType === 'song' && State.currentSongId != null && State.currentSongSlideIdx != null) {
       State.liveVerse = null;
       const song = (State.songs || []).find(s => String(s.id) === String(State.currentSongId));
       if (song?.sections?.[State.currentSongSlideIdx]) {
         const sec = song.sections[State.currentSongSlideIdx];
         const lines = (sec.lines || []).filter(l => l.trim());
         const themeData = getActiveSongThemeData();
-        renderSongLiveDisplay(song, sec, lines, themeData, 'present');
-        await sendSongToProjection(song, State.currentSongSlideIdx);
+        const songMode = State.isLive ? 'present' : 'preview';
+        renderSongLiveDisplay(song, sec, lines, themeData, songMode);
+        if (State.isLive) await sendSongToProjection(song, State.currentSongSlideIdx);
       }
     } else if (State.isLive && State.liveContentType === 'scripture' && State.liveVerse) {
       const { book, chapter, verse, ref } = State.liveVerse;
@@ -3331,6 +3332,12 @@ function renderSongLiveDisplay(song, sec, lines, themeData, mode = 'present') {
   const liveEmpty   = document.getElementById('liveEmpty');
   if (!liveDisplay) return;
   const liveSurface = mode === 'present' ? getLiveTextTarget('song') : { host: liveDisplay, overlay: false };
+  if (mode !== 'present') {
+    liveDisplay.querySelectorAll('video,audio').forEach(m => { try { m.pause(); } catch(e) {} });
+    liveDisplay.innerHTML = '';
+    liveDisplay.style.display = 'flex';
+    if (liveEmpty) liveEmpty.style.display = 'none';
+  }
   const textTarget = liveSurface.host || liveDisplay;
   liveDisplay.style.textTransform = 'none';
   textTarget.style.textTransform = 'none';
@@ -3989,7 +3996,7 @@ function remoteStepScripture(dir) {
   // presentation), do NOT navigate bible verses — the remote scripture mode
   // PREV/NEXT should be silent in that case. liveVerse is only set for scripture
   // content so we cannot use it as the sole check; check liveContentType first.
-  if (State.liveContentType && State.liveContentType !== 'scripture') {
+  if (State.isLive && State.liveContentType && State.liveContentType !== 'scripture') {
     toast('\u26A0 ' + State.liveContentType.charAt(0).toUpperCase() + State.liveContentType.slice(1) + ' is live \u2014 clear it first');
     return;
   }
@@ -5363,6 +5370,8 @@ function _songSlideClickHandler(e) {
 // ── Preview slide (shows in Live Display canvas + projection if Go Live) ──────
 async function previewSongSlide(idx) {
   State.currentSongSlideIdx = idx;
+  State.liveContentType = 'song';
+  State.liveVerse = null;
   // Update active class on list rows (list mode)
   document.querySelectorAll('#songSlidesList .song-slide-row').forEach(el => {
     el.classList.toggle('active', parseInt(el.dataset.idx, 10) === idx);
