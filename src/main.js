@@ -536,12 +536,14 @@ function createMainWindow(){
   mainWindow.webContents.once('did-finish-load',()=>{
     const elapsed = Date.now() - splashShownAt;
     const reveal = () => {
-      if(splashWindow && !splashWindow.isDestroyed()){
-        try { splashWindow.close(); } catch(e) {}
-        splashWindow = null;
-      }
       mainWindow.show();
       mainWindow.maximize();
+      setTimeout(() => {
+        if(splashWindow && !splashWindow.isDestroyed()){
+          try { splashWindow.close(); } catch(e) {}
+          splashWindow = null;
+        }
+      }, 150);
       if(isDev) mainWindow.webContents.openDevTools({mode:'detach'});
     };
     const wait = Math.max(0, MIN_SPLASH_MS - elapsed);
