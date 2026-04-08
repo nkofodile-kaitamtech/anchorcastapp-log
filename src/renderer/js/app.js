@@ -2688,7 +2688,10 @@ function _escapeHtmlBasic(s) {
 }
 
 function _getScriptureTransform() {
-  return State.settings?.scriptureTextTransform || 'none';
+  const s = State.settings || {};
+  if (s.scriptureCapitalizeAll) return 'uppercase';
+  if (s.scriptureCapitalizeFirst) return 'capitalize';
+  return s.scriptureTextTransform || 'none';
 }
 
 function _getSectionLabelStyle(label) {
@@ -2819,8 +2822,17 @@ function renderBoxThemeToElement(display, themeData, payload = {}) {
     let content = box.text || '';
     if (role === 'main') {
       content = Array.isArray(payload.lines) ? payload.lines.join('\n') : (payload.text ?? box.text ?? '');
+      const isSong = Array.isArray(payload.lines);
+      if (!isSong && payload.showVerseNumbers !== false && payload.verse) {
+        content = payload.verse + ' ' + content;
+      }
     } else if (role === 'ref') {
-      content = payload.ref ? `${payload.ref}${payload.translation ? ' · ' + payload.translation : ''}` : (box.text || '');
+      const isSong = Array.isArray(payload.lines);
+      if (!isSong && payload.scriptureShowReference === false) {
+        content = '';
+      } else {
+        content = payload.ref ? `${payload.ref}${payload.translation ? ' · ' + payload.translation : ''}` : (box.text || '');
+      }
     } else if (role === 'title') {
       content = payload.title || payload.name || payload.ref || box.text || '';
     } else if (role === 'subtitle') {
@@ -3157,7 +3169,7 @@ function updateLiveDisplay(book, chapter, verse, ref) {
 
   const t = getActiveThemeData();
   if (!liveSurface.overlay && t && !t?.boxes?.length) _applyLiveThemeBackground(display, t);
-  const transform = document.documentElement.style.getPropertyValue('--theme-text-transform') || State.settings?.scriptureTextTransform || 'none';
+  const transform = document.documentElement.style.getPropertyValue('--theme-text-transform') || _getScriptureTransform();
   const refPos = State.settings?.scriptureRefPosition || 'top';
 
   if (t?.boxes?.length) {
@@ -3167,11 +3179,15 @@ function updateLiveDisplay(book, chapter, verse, ref) {
       return getLiveThemeTextHost(display);
     })();
     const _scrSfs = State.settings || {};
+    const showVerseNums = (_scrSfs.showVerseNumbers !== false) && (t?.showVerseNum !== false);
     renderBoxThemeToElement(boxHost, t, {
       ref,
+      verse,
       translation: State.currentTranslation,
       text: partText || '',
-      scriptureTextTransform: transform,
+      showVerseNumbers: showVerseNums,
+      scriptureShowReference: _scrSfs.scriptureShowReference !== false,
+      scriptureTextTransform: _getScriptureTransform(),
       fontOverrides: {
         fontFamily: _scrSfs.scriptureFontFamily, fontSize: _scrSfs.scriptureFontSize,
         fontColor: _scrSfs.scriptureFontColor, fontStyle: _scrSfs.scriptureFontStyle,

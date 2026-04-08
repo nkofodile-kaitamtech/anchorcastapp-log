@@ -319,19 +319,20 @@
 
   function getBoxContent(box, data) {
     const role   = (box.role || '').toLowerCase();
-    // Determine module: 'song' data has data.lines array; scripture has data.text + data.ref
     const isSong = Array.isArray(data.lines);
 
     if (role === 'main') {
-      // Song: join lyric lines; Scripture: verse text
       if (isSong) return (data.lines || []).join('\n');
-      return data.text || box.text || '';
+      let text = data.text || box.text || '';
+      const showNums = (data.showVerseNumbers !== false) && (data.themeData?.showVerseNum !== false);
+      if (showNums && data.verse) text = data.verse + ' ' + text;
+      return text;
     }
     if (role === 'ref') {
       if (isSong) {
-        // In a song theme, ref box shows song title · section label
         return data.title ? `${data.title}${data.sectionLabel ? ' · ' + data.sectionLabel : ''}` : (box.text || '');
       }
+      if (data.scriptureShowReference === false) return '';
       return data.ref ? `${data.ref}${data.translation ? ' · ' + data.translation : ''}` : (box.text || '');
     }
     if (role === 'title') {
@@ -750,22 +751,26 @@ function showVerse(data, options = {}) {
       stage.style.display = 'none';
       const sf = data.scriptureFont || {};
       const fontOv = _buildBoxFontOverrides(sf);
-      if (fontOv) {
-        document.querySelectorAll('.theme-box-el').forEach(boxEl => {
-          const inner = boxEl.querySelector('div');
-          if (!inner) return;
-          const role = (inner.dataset.role || '').toLowerCase();
-          if (role === 'main') {
-            inner.style.cssText = inner.style.cssText + ';' + fontOv;
-            if (sf.marginTop != null || sf.marginBottom != null || sf.marginLeft != null || sf.marginRight != null) {
-              boxEl.style.padding = `${sf.marginTop??0}px ${sf.marginRight??0}px ${sf.marginBottom??0}px ${sf.marginLeft??0}px`;
-            }
-            if (sf.verticalAlign) {
-              boxEl.style.justifyContent = sf.verticalAlign==='top'?'flex-start':sf.verticalAlign==='bottom'?'flex-end':'center';
-            }
+      const scrTransform = data.scriptureTextTransform || 'none';
+      document.querySelectorAll('.theme-box-el').forEach(boxEl => {
+        const inner = boxEl.querySelector('div');
+        if (!inner) return;
+        const role = (inner.dataset.role || '').toLowerCase();
+        if (role === 'main') {
+          if (fontOv) inner.style.cssText = inner.style.cssText + ';' + fontOv;
+          inner.style.textTransform = scrTransform;
+          if (sf.marginTop != null || sf.marginBottom != null || sf.marginLeft != null || sf.marginRight != null) {
+            boxEl.style.padding = `${sf.marginTop??0}px ${sf.marginRight??0}px ${sf.marginBottom??0}px ${sf.marginLeft??0}px`;
           }
-        });
-      }
+          if (sf.verticalAlign) {
+            boxEl.style.justifyContent = sf.verticalAlign==='top'?'flex-start':sf.verticalAlign==='bottom'?'flex-end':'center';
+          }
+        }
+        if (role === 'ref' && data.scriptureShowReference === false) {
+          inner.textContent = '';
+          boxEl.style.display = 'none';
+        }
+      });
       return;
     }
 
