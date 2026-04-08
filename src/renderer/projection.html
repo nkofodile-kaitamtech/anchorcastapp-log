@@ -349,6 +349,26 @@
     return box.text || '';
   }
 
+  function getBoxContentHTML(box, data) {
+    const role = (box.role || '').toLowerCase();
+    const isSong = Array.isArray(data.lines);
+    if (role !== 'main' || isSong) return null;
+    const showNums = (data.showVerseNumbers !== false) && (data.themeData?.showVerseNum !== false);
+    if (!showNums) return null;
+    const esc = s => String(s||'').replace(/&/g,'&amp;').replace(/</g,'&lt;').replace(/>/g,'&gt;');
+    const safeNum = n => String(parseInt(n, 10) || 0);
+    if (data.rangeVerses && data.rangeVerses.length > 0) {
+      return data.rangeVerses.map(v =>
+        `<span class="verse-num">${safeNum(v.verse)}</span>${esc(v.text)}`
+      ).join('  ');
+    }
+    if (data.verse) {
+      const text = data.text || box.text || '';
+      return `<span class="verse-num">${safeNum(data.verse)}</span>${esc(text)}`;
+    }
+    return null;
+  }
+
   function getBoxTextTransform(box, data, theme) {
     return data.songTextTransform
       || data.scriptureTextTransform
@@ -527,9 +547,16 @@
           z-index:3;
         `;
         const inner = document.createElement('div');
+        const plainContent = getBoxContent(box, data);
+        const fitBox = isMain ? Object.assign({}, box, {
+          w: box.w - (mL + mR), h: box.h - (mT + mB)
+        }) : box;
+        if (isMain && userFont.fontSize) fitBox.fontSize = userFont.fontSize;
+        if (isMain && userFont.lineSpacing) fitBox.lineSpacing = userFont.lineSpacing;
+        const fittedSize = fitProjectionBoxFontSize(fitBox, plainContent);
         const baseCss = `
           font-family:'${box.fontFamily === 'Cinzel' ? 'Crimson Pro' : (box.fontFamily||'Crimson Pro')}',Georgia,serif;
-          font-size:clamp(16px,${fitProjectionBoxFontSize(box, getBoxContent(box, data))/16}vw,${fitProjectionBoxFontSize(box, getBoxContent(box, data))}px);
+          font-size:clamp(16px,${fittedSize/16}vw,${fittedSize}px);
           line-height:${box.lineSpacing||1.6};
           color:${box.color||'#fff'};
           font-weight:${box.bold?'700':'400'};
@@ -543,7 +570,12 @@
         const fontOv = isMain ? _buildBoxFontOverrides(userFont) : '';
         inner.style.cssText = fontOv ? baseCss + ';' + fontOv : baseCss;
         inner.dataset.role = role;
-        inner.textContent = getBoxContent(box, data);
+        const htmlContent = getBoxContentHTML(box, data);
+        if (htmlContent) {
+          inner.innerHTML = htmlContent;
+        } else {
+          inner.textContent = plainContent;
+        }
         el.appendChild(inner);
         document.body.appendChild(el);
       });
@@ -581,7 +613,6 @@
       const fam = sf.fontFamily === 'Cinzel' ? 'Crimson Pro' : sf.fontFamily;
       parts.push(`font-family:'${fam}',serif`);
     }
-    if (sf.fontSize) parts.push(`font-size:clamp(16px,${sf.fontSize/1920*100}vw,${sf.fontSize}px)`);
     if (sf.fontColor) parts.push(`color:${sf.fontColor}`);
     const fst = sf.fontStyle || '';
     if (fst) {

@@ -3008,7 +3008,6 @@ function renderBoxThemeToElement(display, themeData, payload = {}) {
       const fam = sf.fontFamily === 'Cinzel' ? 'Crimson Pro' : sf.fontFamily;
       parts.push(`font-family:'${fam}',serif`);
     }
-    if (sf.fontSize) parts.push(`font-size:${Math.max(7, sf.fontSize * sc)}px`);
     if (sf.fontColor) parts.push(`color:${sf.fontColor}`);
     const fst = sf.fontStyle || '';
     if (fst) {
@@ -3047,18 +3046,32 @@ function renderBoxThemeToElement(display, themeData, payload = {}) {
     const role = (box.role || '').toLowerCase();
     const isMain = (role === 'main');
     let content = box.text || '';
+    let contentHTML = '';
+    let useHTML = false;
     if (role === 'main') {
       const isSong = Array.isArray(payload.lines);
+      const showNums = !isSong && (payload.showVerseNumbers !== false);
       if (!isSong && payload.rangeVerses && payload.rangeVerses.length > 0) {
-        const showNums = payload.showVerseNumbers !== false;
         content = payload.rangeVerses.map(v => {
           const num = showNums ? v.verse + ' ' : '';
           return num + v.text;
         }).join('  ');
+        if (showNums) {
+          const esc = s => String(s||'').replace(/&/g,'&amp;').replace(/</g,'&lt;').replace(/>/g,'&gt;');
+          const safeNum = n => String(parseInt(n, 10) || 0);
+          contentHTML = payload.rangeVerses.map(v =>
+            `<span class="verse-sup">${safeNum(v.verse)}</span>${esc(v.text)}`
+          ).join('  ');
+          useHTML = true;
+        }
       } else {
         content = isSong ? payload.lines.join('\n') : (payload.text ?? box.text ?? '');
-        if (!isSong && payload.showVerseNumbers !== false && payload.verse) {
+        if (showNums && payload.verse) {
           content = payload.verse + ' ' + content;
+          const esc = s => String(s||'').replace(/&/g,'&amp;').replace(/</g,'&lt;').replace(/>/g,'&gt;');
+          const safeNum = n => String(parseInt(n, 10) || 0);
+          contentHTML = `<span class="verse-sup">${safeNum(payload.verse)}</span>${esc(payload.text ?? box.text ?? '')}`;
+          useHTML = true;
         }
       }
     } else if (role === 'ref') {
@@ -3073,9 +3086,6 @@ function renderBoxThemeToElement(display, themeData, payload = {}) {
     } else if (role === 'subtitle') {
       content = payload.sectionLabel || payload.subtitle || box.text || '';
     }
-    let fittedFontSize = box.fontSize || 52;
-    if (isMain) fittedFontSize = _fitBoxFontSize(box, content);
-    const fs = Math.max(7, fittedFontSize * sc) + 'px';
     const bgF = box.bgOpacity > 0 && box.bgFill ? `background:${rgbaFromHex(box.bgFill, box.bgOpacity/100)};` : '';
     const bord = box.borderW > 0 ? `border:${Math.max(1, box.borderW*sc)}px solid ${box.borderColor||'#fff'};` : '';
     const transform = forcedTextTransform || box.textTransform || globalTransform;
@@ -3085,6 +3095,17 @@ function renderBoxThemeToElement(display, themeData, payload = {}) {
     const mB = isMain && uf.marginBottom != null ? Math.max(1, uf.marginBottom * sc) : Math.max(6, 8*sc);
     const mL = isMain && uf.marginLeft != null ? Math.max(1, uf.marginLeft * sc) : Math.max(6, 8*sc);
     const mR = isMain && uf.marginRight != null ? Math.max(1, uf.marginRight * sc) : Math.max(6, 8*sc);
+
+    let fittedFontSize = box.fontSize || 52;
+    if (isMain) {
+      const fitBox = Object.assign({}, box);
+      fitBox.w = Math.max(100, box.w - ((uf.marginLeft ?? 0) + (uf.marginRight ?? 0)));
+      fitBox.h = Math.max(60, box.h - ((uf.marginTop ?? 0) + (uf.marginBottom ?? 0)));
+      if (uf.fontSize) fitBox.fontSize = uf.fontSize;
+      if (uf.lineSpacing) fitBox.lineSpacing = uf.lineSpacing;
+      fittedFontSize = _fitBoxFontSize(fitBox, content);
+    }
+    const fs = Math.max(7, fittedFontSize * sc) + 'px';
     const vAlign = isMain && uf.verticalAlign
       ? (uf.verticalAlign === 'top' ? 'flex-start' : uf.verticalAlign === 'bottom' ? 'flex-end' : 'center')
       : (box.valign==='top'?'flex-start':box.valign==='bottom'?'flex-end':'center');
@@ -3102,7 +3123,7 @@ function renderBoxThemeToElement(display, themeData, payload = {}) {
       justify-content:${vAlign};
       padding:${mT.toFixed(1)}px ${mR.toFixed(1)}px ${mB.toFixed(1)}px ${mL.toFixed(1)}px;box-sizing:border-box;${bgF}${bord}
       ${box.borderRadius ? `border-radius:${box.borderRadius*sc}px;` : ''}">
-        <div style="${finalDivCss}">${String(content || '')
+        <div style="${finalDivCss}">${useHTML ? contentHTML : String(content || '')
             .replace(/&/g,'&amp;').replace(/</g,'&lt;').replace(/>/g,'&gt;')
             .replace(/\n/g,'<br>')}</div>
       </div>`;

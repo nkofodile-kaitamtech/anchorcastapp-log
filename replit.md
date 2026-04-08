@@ -153,7 +153,9 @@ The remote control page is served at `/remote` from `server.js`. Architecture:
 - `presentVerseRange()` updates preview, live display, and projection; `_updateLiveDisplayRange()` handles live panel; `_syncProjectionRange()` sends `rangeVerses` array to projection
 - Projection `showVerse()` and `getBoxContent()` both handle `data.rangeVerses` for inline superscript verse number rendering in both standard and box-based themes
 - Verse numbers use `color: inherit` and relative `font-size: 0.55em` to match the scripture font color in both projection (`.verse-num`) and live display (`.verse-sup`)
-- Box-based themes: `renderBoxThemeToElement` computes range content before calling `_fitBoxFontSize` so font auto-sizing accounts for the full range text length
+- Box-based themes: `renderBoxThemeToElement` computes range content before calling `_fitBoxFontSize` so font auto-sizing accounts for the full range text length; user margins subtracted from box dimensions before fitting
+- Box-based themes use `innerHTML` with `getBoxContentHTML()` (projection) / `contentHTML` (app.js) for main box to render `<span class="verse-num">` / `<span class="verse-sup">` superscript verse numbers; non-main boxes and songs continue using `textContent`
+- Font size in `_buildBoxFontOverrides` / `_buildLiveBoxFontOverrides` no longer emits `font-size` — the fitted size from `fitProjectionBoxFontSize` / `_fitBoxFontSize` is authoritative and cannot be overridden by user settings; user fontSize/lineSpacing are fed into the fitter instead
 - `State.previewVerse` and `State.liveVerse` store `endVerse` when a range is active; `rangeVerses` array stored in `State.liveVerse`
 
 ### Desktop-only features (unavailable in web mode)
