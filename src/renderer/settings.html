@@ -328,16 +328,6 @@
             <div class="form-hint">Where lyrics appear vertically on screen.</div>
           </div>
           <div class="form-group">
-            <label class="form-label">Lyrics Capitalisation</label>
-            <select class="form-select" id="songTextTransform">
-              <option value="none" selected>Normal (as written)</option>
-              <option value="uppercase">ALL CAPITALS</option>
-              <option value="capitalize">Title Case</option>
-              <option value="lowercase">all lowercase</option>
-            </select>
-            <div class="form-hint">Applies to song lyrics on preview, Live Display, and projection.</div>
-          </div>
-          <div class="form-group">
             <label class="form-label">Song Metadata on Screen</label>
             <select class="form-select" id="showSongMetadata">
               <option value="false">Hide title / section label</option>
@@ -622,14 +612,29 @@
           <input type="checkbox" id="songWordWrap" checked>
           <div><div class="check-label">Word Wrapping</div></div>
         </label>
-        <label class="check-group" style="margin-bottom:8px">
-          <input type="checkbox" id="songCapitalizeAll">
-          <div><div class="check-label">Capitalize all words</div></div>
-        </label>
-        <label class="check-group" style="margin-bottom:8px">
-          <input type="checkbox" id="songCapitalizeFirst">
-          <div><div class="check-label">Capitalize first word of each line</div></div>
-        </label>
+
+        <div class="section-title" style="margin-top:16px">Lyrics Capitalisation</div>
+        <div style="margin-bottom:14px">
+          <label class="check-group" style="margin-bottom:6px">
+            <input type="radio" name="songTextTransform" id="songTextTransformNone" value="none" checked>
+            <div><div class="check-label">Normal (as written)</div></div>
+          </label>
+          <label class="check-group" style="margin-bottom:6px">
+            <input type="radio" name="songTextTransform" id="songTextTransformUpper" value="uppercase">
+            <div><div class="check-label">ALL CAPITALS</div></div>
+          </label>
+          <label class="check-group" style="margin-bottom:6px">
+            <input type="radio" name="songTextTransform" id="songTextTransformLower" value="lowercase">
+            <div><div class="check-label">all lowercase</div></div>
+          </label>
+          <label class="check-group" style="margin-bottom:6px">
+            <input type="radio" name="songTextTransform" id="songTextTransformTitle" value="capitalize">
+            <div><div class="check-label">Title Case</div></div>
+          </label>
+        </div>
+        <div class="form-hint" style="margin-bottom:14px">Applies to song lyrics on preview, Live Display, and projection.</div>
+
+        <div class="section-title">Auto-Capitalize Words</div>
         <label class="check-group" style="margin-bottom:12px">
           <input type="checkbox" id="songAutoCapitalizeWords">
           <div>
@@ -664,21 +669,7 @@ YOUR</textarea>
            SCRIPTURE — General
       ════════════════════════════════════════════════ -->
       <div class="pane" id="pane-scripture-general">
-        <div class="section-title">Scripture Layout</div>
-        <div class="form-row">
-          <div class="form-group">
-            <label class="form-label">Scripture Capitalization</label>
-            <select class="form-select" id="scriptureTextTransform">
-              <option value="none">Original casing</option>
-              <option value="uppercase">UPPERCASE</option>
-              <option value="lowercase">lowercase</option>
-              <option value="capitalize">Title Case</option>
-            </select>
-            <div class="form-hint">Applies to scripture text on preview, Live Display, and projection.</div>
-          </div>
-        </div>
-
-        <div class="section-title" style="margin-top:16px">Reference</div>
+        <div class="section-title">Reference</div>
         <label class="check-group" style="margin-bottom:8px">
           <input type="checkbox" id="showVerseNumbers" checked>
           <div>
@@ -972,14 +963,29 @@ YOUR</textarea>
           <input type="checkbox" id="scriptureWordWrap" checked>
           <div><div class="check-label">Word Wrapping</div></div>
         </label>
-        <label class="check-group" style="margin-bottom:8px">
-          <input type="checkbox" id="scriptureCapitalizeAll">
-          <div><div class="check-label">Capitalize all words</div></div>
-        </label>
-        <label class="check-group" style="margin-bottom:8px">
-          <input type="checkbox" id="scriptureCapitalizeFirst">
-          <div><div class="check-label">Capitalize first word of each line</div></div>
-        </label>
+
+        <div class="section-title" style="margin-top:16px">Scripture Capitalization</div>
+        <div style="margin-bottom:14px">
+          <label class="check-group" style="margin-bottom:6px">
+            <input type="radio" name="scriptureTextTransform" id="scriptureTextTransformNone" value="none" checked>
+            <div><div class="check-label">Original casing</div></div>
+          </label>
+          <label class="check-group" style="margin-bottom:6px">
+            <input type="radio" name="scriptureTextTransform" id="scriptureTextTransformUpper" value="uppercase">
+            <div><div class="check-label">UPPERCASE</div></div>
+          </label>
+          <label class="check-group" style="margin-bottom:6px">
+            <input type="radio" name="scriptureTextTransform" id="scriptureTextTransformLower" value="lowercase">
+            <div><div class="check-label">lowercase</div></div>
+          </label>
+          <label class="check-group" style="margin-bottom:6px">
+            <input type="radio" name="scriptureTextTransform" id="scriptureTextTransformTitle" value="capitalize">
+            <div><div class="check-label">Title Case</div></div>
+          </label>
+        </div>
+        <div class="form-hint" style="margin-bottom:14px">Applies to scripture text on preview, Live Display, and projection.</div>
+
+        <div class="section-title">Auto-Capitalize Words</div>
         <label class="check-group" style="margin-bottom:12px">
           <input type="checkbox" id="scriptureAutoCapitalizeWords">
           <div>
@@ -2148,7 +2154,7 @@ async function saveSettings() {
       fontSize:             document.getElementById('fontSize')?.value || 'medium',
       displayMode:          document.getElementById('displayMode')?.value || 'manual',
       songVerticalAlign:    document.getElementById('songVerticalAlign')?.value || 'center',
-      songTextTransform:    document.getElementById('songTextTransform')?.value || 'none',
+      songTextTransform:    document.querySelector('input[name="songTextTransform"]:checked')?.value || 'none',
       showSongMetadata:     document.getElementById('showSongMetadata')?.value === 'true',
       songFontFamily:       document.getElementById('songFontFamily')?.value || 'DM Sans',
       songFontSize:         parseInt(document.getElementById('songFontSize')?.value || '56'),
@@ -2178,7 +2184,7 @@ async function saveSettings() {
       overlayTextOnMediaScripture: document.getElementById('overlayTextOnMediaScripture')?.checked ?? true,
       overlayTextOnMediaLowerThird: document.getElementById('overlayTextOnMediaLowerThird')?.checked ?? false,
       overlayTextOnMediaDim: parseInt(document.getElementById('overlayTextOnMediaDim')?.value || '35'),
-      scriptureTextTransform: document.getElementById('scriptureTextTransform')?.value || 'none',
+      scriptureTextTransform: document.querySelector('input[name="scriptureTextTransform"]:checked')?.value || 'none',
       scriptureRefPosition: document.getElementById('scriptureRefPosition')?.value || 'top',
       scriptureRefLocation: document.getElementById('scriptureRefLocation')?.value || 'each',
       scriptureShowReference: document.getElementById('scriptureShowReference')?.checked ?? true,
@@ -2216,8 +2222,6 @@ async function saveSettings() {
       scriptureAutoSize:      document.querySelector('input[name="scriptureAutoSize"]:checked')?.value || 'resize',
       scriptureNormalizeSize: document.getElementById('scriptureNormalizeSize')?.checked ?? true,
       scriptureWordWrap:      document.getElementById('scriptureWordWrap')?.checked ?? true,
-      scriptureCapitalizeAll: document.getElementById('scriptureCapitalizeAll')?.checked ?? false,
-      scriptureCapitalizeFirst: document.getElementById('scriptureCapitalizeFirst')?.checked ?? false,
       scriptureAutoCapitalizeWords: document.getElementById('scriptureAutoCapitalizeWords')?.checked ?? false,
       scriptureCapitalizeWordList: (document.getElementById('scriptureCapitalizeWordList')?.value || '').split('\n').map(w => w.trim()).filter(Boolean),
       confidenceThreshold:  parseFloat(document.getElementById('confidence')?.value || '0.75'),
@@ -2240,8 +2244,6 @@ async function saveSettings() {
       songAutoSize:        document.querySelector('input[name="songAutoSize"]:checked')?.value || 'resize',
       songNormalizeSize:   document.getElementById('songNormalizeSize')?.checked ?? true,
       songWordWrap:        document.getElementById('songWordWrap')?.checked ?? true,
-      songCapitalizeAll:   document.getElementById('songCapitalizeAll')?.checked ?? false,
-      songCapitalizeFirst: document.getElementById('songCapitalizeFirst')?.checked ?? false,
       songAutoCapitalizeWords: document.getElementById('songAutoCapitalizeWords')?.checked ?? false,
       songCapitalizeWordList: (document.getElementById('songCapitalizeWordList')?.value || '').split('\n').map(w => w.trim()).filter(Boolean),
       adaptiveEnabled:      document.getElementById('adaptiveEnabled')?.checked ?? true,
@@ -2397,7 +2399,7 @@ async function init() {
   if (s.fontSize)             document.getElementById('fontSize').value = s.fontSize;
   if (s.displayMode)          document.getElementById('displayMode').value = s.displayMode;
   if (s.songVerticalAlign)    document.getElementById('songVerticalAlign').value = s.songVerticalAlign;
-  if (s.songTextTransform)    document.getElementById('songTextTransform').value = s.songTextTransform;
+  if (s.songTextTransform) { const r = document.querySelector(`input[name="songTextTransform"][value="${s.songTextTransform}"]`); if (r) r.checked = true; }
   document.getElementById('showSongMetadata').value = String(!!s.showSongMetadata);
   if (s.songFontFamily)       document.getElementById('songFontFamily').value = s.songFontFamily;
   if (s.songFontSize)         document.getElementById('songFontSize').value = s.songFontSize;
@@ -2427,7 +2429,7 @@ async function init() {
   document.getElementById('overlayTextOnMediaScripture').checked = s.overlayTextOnMediaScripture !== false;
   document.getElementById('overlayTextOnMediaLowerThird').checked = !!s.overlayTextOnMediaLowerThird;
   document.getElementById('overlayTextOnMediaDim').value = String(Number.isFinite(Number(s.overlayTextOnMediaDim)) ? Number(s.overlayTextOnMediaDim) : 35);
-  if (s.scriptureTextTransform) document.getElementById('scriptureTextTransform').value = s.scriptureTextTransform;
+  if (s.scriptureTextTransform) { const r = document.querySelector(`input[name="scriptureTextTransform"][value="${s.scriptureTextTransform}"]`); if (r) r.checked = true; }
   if (s.scriptureRefPosition) document.getElementById('scriptureRefPosition').value = s.scriptureRefPosition;
   if (s.scriptureRefLocation) document.getElementById('scriptureRefLocation').value = s.scriptureRefLocation;
   document.getElementById('scriptureShowReference').checked = s.scriptureShowReference !== false;
@@ -2466,8 +2468,6 @@ async function init() {
   else document.getElementById('scriptureAutoSizeResize').checked = true;
   if (s.scriptureNormalizeSize === false) document.getElementById('scriptureNormalizeSize').checked = false;
   if (s.scriptureWordWrap === false) document.getElementById('scriptureWordWrap').checked = false;
-  document.getElementById('scriptureCapitalizeAll').checked = !!s.scriptureCapitalizeAll;
-  document.getElementById('scriptureCapitalizeFirst').checked = !!s.scriptureCapitalizeFirst;
   document.getElementById('scriptureAutoCapitalizeWords').checked = !!s.scriptureAutoCapitalizeWords;
   if (Array.isArray(s.scriptureCapitalizeWordList)) document.getElementById('scriptureCapitalizeWordList').value = s.scriptureCapitalizeWordList.join('\n');
   if (s.confidenceThreshold)  document.getElementById('confidence').value = s.confidenceThreshold;
@@ -2488,8 +2488,6 @@ async function init() {
   else document.getElementById('songAutoSizeResize').checked = true;
   if (s.songNormalizeSize === false) document.getElementById('songNormalizeSize').checked = false;
   if (s.songWordWrap === false) document.getElementById('songWordWrap').checked = false;
-  document.getElementById('songCapitalizeAll').checked = !!s.songCapitalizeAll;
-  document.getElementById('songCapitalizeFirst').checked = !!s.songCapitalizeFirst;
   document.getElementById('songAutoCapitalizeWords').checked = !!s.songAutoCapitalizeWords;
   if (Array.isArray(s.songCapitalizeWordList)) document.getElementById('songCapitalizeWordList').value = s.songCapitalizeWordList.join('\n');
 
