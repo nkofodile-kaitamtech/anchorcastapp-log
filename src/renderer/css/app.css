@@ -468,7 +468,7 @@ body {
   color: var(--gold); letter-spacing: 2.5px; text-transform: uppercase;
   margin-bottom: 10px; opacity: 0.9;
 }
-.verse-sup { font-size: 0.55em; color: inherit; vertical-align: super; margin-right: 1px; }
+.verse-sup { font-size: 0.55em; color: inherit; vertical-align: super; margin-right: 1px; -webkit-text-stroke: 0px transparent !important; }
 .verse-body-text {
   font-family: 'Crimson Pro', 'Georgia', serif;
   font-size: 15px; line-height: 1.8;

@@ -2679,6 +2679,8 @@ function _updateLiveDisplayRange(book, chapter, startVerse, endVerse, ref, verse
       scriptureShowRefOnly: !!_scrSfs.scriptureShowRefOnly,
       scriptureAdditionalLineSpacing: !!_scrSfs.scriptureAdditionalLineSpacing,
       scriptureBreakOnNewVerse: !!_scrSfs.scriptureBreakOnNewVerse,
+      scriptureAutoSize: _scrSfs.scriptureAutoSize || 'resize',
+      scriptureNormalizeSize: _scrSfs.scriptureNormalizeSize !== false,
       rangeVerses: verses,
       fontOverrides: {
         fontFamily: _scrSfs.scriptureFontFamily, fontSize: _scrSfs.scriptureFontSize,
@@ -2783,6 +2785,8 @@ function _syncProjectionRange(book, chapter, startVerse, endVerse, ref, verses) 
     scriptureShowRefOnly: !!sfs.scriptureShowRefOnly,
     scriptureAdditionalLineSpacing: !!sfs.scriptureAdditionalLineSpacing,
     scriptureBreakOnNewVerse: !!sfs.scriptureBreakOnNewVerse,
+    scriptureAutoSize: sfs.scriptureAutoSize || 'resize',
+    scriptureNormalizeSize: sfs.scriptureNormalizeSize !== false,
     overlayOptions: getOverlayTextPrefs('scripture'),
     scriptureFont: {
       fontFamily:      sfs.scriptureFontFamily || 'Calibri',
@@ -3174,7 +3178,16 @@ function renderBoxThemeToElement(display, themeData, payload = {}) {
         fitBox.bold = ufBold;
         fitBox.fontWeight = ufBold ? 700 : 400;
       }
-      fittedFontSize = _fitBoxFontSize(fitBox, content);
+      const autoSize = payload.scriptureAutoSize || payload.autoSize || 'resize';
+      const normalizeSize = payload.scriptureNormalizeSize !== undefined ? payload.scriptureNormalizeSize : (payload.normalizeSize !== false);
+      if (autoSize === 'none') {
+        fittedFontSize = fitBox.fontSize || box.fontSize || 52;
+      } else if (normalizeSize) {
+        const _NORM_TEXT = 'And God blessed them saying Be fruitful and multiply and fill the waters in the seas and let fowl multiply in the earth and the evening and the morning were the fifth day';
+        fittedFontSize = _fitBoxFontSize(fitBox, _NORM_TEXT);
+      } else {
+        fittedFontSize = _fitBoxFontSize(fitBox, content);
+      }
     }
     const fs = Math.max(7, fittedFontSize * sc) + 'px';
     const vAlign = isMain && uf.verticalAlign
@@ -3524,6 +3537,8 @@ function updateLiveDisplay(book, chapter, verse, ref) {
       scriptureShowRefOnly: !!_scrSfs.scriptureShowRefOnly,
       scriptureAdditionalLineSpacing: !!_scrSfs.scriptureAdditionalLineSpacing,
       scriptureBreakOnNewVerse: !!_scrSfs.scriptureBreakOnNewVerse,
+      scriptureAutoSize: _scrSfs.scriptureAutoSize || 'resize',
+      scriptureNormalizeSize: _scrSfs.scriptureNormalizeSize !== false,
       fontOverrides: {
         fontFamily: _scrSfs.scriptureFontFamily, fontSize: _scrSfs.scriptureFontSize,
         fontColor: _scrSfs.scriptureFontColor, fontStyle: _scrSfs.scriptureFontStyle,
@@ -3771,6 +3786,8 @@ function syncProjection() {
     scriptureShowRefOnly: !!sfs.scriptureShowRefOnly,
     scriptureAdditionalLineSpacing: !!sfs.scriptureAdditionalLineSpacing,
     scriptureBreakOnNewVerse: !!sfs.scriptureBreakOnNewVerse,
+    scriptureAutoSize: sfs.scriptureAutoSize || 'resize',
+    scriptureNormalizeSize: sfs.scriptureNormalizeSize !== false,
     overlayOptions: getOverlayTextPrefs('scripture'),
     scriptureFont: {
       fontFamily:      sfs.scriptureFontFamily || 'Calibri',
