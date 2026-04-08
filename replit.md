@@ -129,6 +129,18 @@ The remote control page is served at `/remote` from `server.js`. Architecture:
 - Format tab: Auto Sizing (none/resize + normalize across slides), Formatting (word wrap, capitalize all/first, auto-capitalize word list)
 - Format settings saved as `songAutoSize`, `songNormalizeSize`, `songWordWrap`, `songCapitalizeAll`, `songCapitalizeFirst`, `songAutoCapitalizeWords`, `songCapitalizeWordList` (array of words)
 
+### Scripture Settings (EasyWorship-style)
+- Settings → Scripture has three tabs: General, Font, Format
+- General tab: Scripture Layout (capitalization), Reference (show verse numbers, show reference, position, location), Display Options (show complete passage, reference indent, abbreviate book names, additional line spacing, show ref only, break on new verse), Flow (auto flow scripture, minimum font size before breaking)
+- Font tab: Font (Calibri 80 Bold), Alignment (center, vertical bottom), Outline (outer, black, round, size 12, opacity 100%), Shadow, Margins (L/R=200, T/B=22)
+- Format tab: Auto Sizing (resize + normalize), Formatting (word wrap, capitalize options, sacred word list)
+- Scripture font settings keys: `scriptureFontFamily`, `scriptureFontSize` (80), `scriptureFontColor`, `scriptureFontStyle`, `scriptureUnderline`, `scriptureFontOpacity`, `scriptureLineSpacing`, `scriptureTextAlign`, `scriptureVerticalAlign` (bottom)
+- Outline: `scriptureOutlineStyle` (outer), `scriptureOutlineColor`, `scriptureOutlineJoin` (round), `scriptureOutlineWidth` (12), `scriptureOutlineOpacity`
+- Shadow: `scriptureShadowEnabled`, color/blur/X/Y/opacity
+- Margins: `scriptureMarginTop/Bottom/Left/Right` (22/22/200/200)
+- Applied in: `updateLiveDisplay()` (app.js live preview), `syncProjection()` → `showVerse()` (projection.html)
+- `resetScriptureFontDefaults()` restores EasyWorship-matching factory values
+
 ### Desktop-only features (unavailable in web mode)
 - NDI video output (requires native C++ addon)
 - Local Whisper transcription (requires Python + GPU)

@@ -3110,18 +3110,33 @@ function updateLiveDisplay(book, chapter, verse, ref) {
     return;
   }
 
-  const verseNum = t?.showVerseNum !== false
+  const sfs = State.settings || {};
+  const showVerseNums = (sfs.showVerseNumbers !== false) && (t?.showVerseNum !== false);
+  const verseNum = showVerseNums
     ? `<span class="verse-sup">${verse}</span>` : '';
   const partLabel = (parts && parts.length > 1)
     ? `<span style="font-size:10px;opacity:.5;margin-left:6px">${partIdx+1}/${parts.length}</span>` : '';
+  const sfFamily = sfs.scriptureFontFamily || 'Calibri';
+  const sfColor  = sfs.scriptureFontColor || '#ffffff';
+  const sfStyle  = sfs.scriptureFontStyle || 'bold';
+  const sfWeight = (sfStyle === 'bold' || sfStyle === 'bold-italic') ? 'bold' : 'normal';
+  const sfItalic = (sfStyle === 'italic' || sfStyle === 'bold-italic') ? 'italic' : 'normal';
+  const sfUnderline = sfs.scriptureUnderline ? 'underline' : 'none';
+  const sfOpacity = (sfs.scriptureFontOpacity ?? 100) / 100;
+  const sfLineH  = sfs.scriptureLineSpacing || 1.4;
+  const sfAlign  = sfs.scriptureTextAlign || 'center';
+
+  const bodyStyle = `text-transform:${transform};font-family:'${sfFamily}',serif;font-weight:${sfWeight};font-style:${sfItalic};text-decoration:${sfUnderline};opacity:${sfOpacity};line-height:${sfLineH};text-align:${sfAlign};color:${sfColor}`;
+
+  const showRef = sfs.scriptureShowReference !== false;
+  const effectiveRefPos = showRef ? refPos : 'hidden';
   const refHtml   = `<div class="verse-ref-label">${ref} &nbsp;·&nbsp; ${State.currentTranslation}${partLabel}</div>`;
-  const textHtml  = `<div class="verse-body-text" style="text-transform:${transform}">${verseNum}${partText || ''}</div>`;
-  if (refPos === 'hidden') {
+  const textHtml  = `<div class="verse-body-text" style="${bodyStyle}">${verseNum}${partText || ''}</div>`;
+  if (effectiveRefPos === 'hidden') {
     textTarget.innerHTML = textHtml;
-  } else if (refPos === 'bottom') {
+  } else if (effectiveRefPos === 'bottom') {
     textTarget.innerHTML = textHtml + refHtml;
   } else {
-    // top (default)
     textTarget.innerHTML = refHtml + textHtml;
   }
 
@@ -3258,6 +3273,9 @@ function syncProjection() {
     if (mainBox) mainBox.text = text;
   }
 
+  const sfs = State.settings || {};
+  const showVerseNums = sfs.showVerseNumbers !== false;
+  if (projThemeData) projThemeData.showVerseNum = showVerseNums;
   const versePayload = {
     book, chapter, verse, ref, text,
     translation: State.currentTranslation,
@@ -3265,9 +3283,38 @@ function syncProjection() {
     themeData: projThemeData,
     partIdx:  (State.versePartIdx || 0),
     partTotal: parts?.length || 1,
-    scriptureRefPosition: State.settings?.scriptureRefPosition || 'top',
+    showVerseNumbers: showVerseNums,
+    scriptureRefPosition: sfs.scriptureRefPosition || 'top',
+    scriptureRefLocation: sfs.scriptureRefLocation || 'each',
+    scriptureShowReference: sfs.scriptureShowReference !== false,
     scriptureTextTransform: _getScriptureTransform(),
     overlayOptions: getOverlayTextPrefs('scripture'),
+    scriptureFont: {
+      fontFamily:      sfs.scriptureFontFamily || 'Calibri',
+      fontSize:        sfs.scriptureFontSize || 80,
+      fontColor:       sfs.scriptureFontColor || '#ffffff',
+      fontStyle:       sfs.scriptureFontStyle || 'bold',
+      underline:       !!sfs.scriptureUnderline,
+      fontOpacity:     sfs.scriptureFontOpacity ?? 100,
+      lineSpacing:     sfs.scriptureLineSpacing || 1.4,
+      textAlign:       sfs.scriptureTextAlign || 'center',
+      verticalAlign:   sfs.scriptureVerticalAlign || 'bottom',
+      outlineStyle:    sfs.scriptureOutlineStyle || 'outer',
+      outlineColor:    sfs.scriptureOutlineColor || '#000000',
+      outlineJoin:     sfs.scriptureOutlineJoin || 'round',
+      outlineWidth:    sfs.scriptureOutlineWidth ?? 12,
+      outlineOpacity:  sfs.scriptureOutlineOpacity ?? 100,
+      shadowEnabled:   sfs.scriptureShadowEnabled !== false,
+      shadowColor:     sfs.scriptureShadowColor || '#000000',
+      shadowBlur:      sfs.scriptureShadowBlur ?? 8,
+      shadowX:         sfs.scriptureShadowX ?? 2,
+      shadowY:         sfs.scriptureShadowY ?? 2,
+      shadowOpacity:   sfs.scriptureShadowOpacity ?? 80,
+      marginTop:       sfs.scriptureMarginTop ?? 22,
+      marginBottom:    sfs.scriptureMarginBottom ?? 22,
+      marginLeft:      sfs.scriptureMarginLeft ?? 200,
+      marginRight:     sfs.scriptureMarginRight ?? 200,
+    },
   };
   if (window.electronAPI) {
     window.electronAPI.projectVerse(versePayload);

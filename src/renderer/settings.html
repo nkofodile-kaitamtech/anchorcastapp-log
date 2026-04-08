@@ -676,6 +676,24 @@ YOUR</textarea>
             </select>
             <div class="form-hint">Applies to scripture text on preview, Live Display, and projection.</div>
           </div>
+        </div>
+
+        <div class="section-title" style="margin-top:16px">Reference</div>
+        <label class="check-group" style="margin-bottom:8px">
+          <input type="checkbox" id="showVerseNumbers" checked>
+          <div>
+            <div class="check-label">Show verse numbers</div>
+            <div class="check-sub">Display superscript verse numbers inline with text</div>
+          </div>
+        </label>
+        <label class="check-group" style="margin-bottom:8px">
+          <input type="checkbox" id="scriptureShowReference" checked>
+          <div>
+            <div class="check-label">Show Reference</div>
+            <div class="check-sub">Display the book, chapter, and verse reference on screen</div>
+          </div>
+        </label>
+        <div class="form-row" style="margin-bottom:8px">
           <div class="form-group">
             <label class="form-label">Reference Position</label>
             <select class="form-select" id="scriptureRefPosition">
@@ -683,7 +701,6 @@ YOUR</textarea>
               <option value="bottom">Bottom — below verse text</option>
               <option value="hidden">Hidden — no reference shown</option>
             </select>
-            <div class="form-hint">Where John 3:16 · KJV appears on screen.</div>
           </div>
           <div class="form-group">
             <label class="form-label">Reference Location</label>
@@ -695,21 +712,302 @@ YOUR</textarea>
           </div>
         </div>
 
-        <div class="section-title">Verse Options</div>
-        <label class="check-group">
-          <input type="checkbox" id="showVerseNumbers" checked>
+        <div class="section-title" style="margin-top:16px">Display Options</div>
+        <label class="check-group" style="margin-bottom:8px">
+          <input type="checkbox" id="scriptureShowCompletePassage">
           <div>
-            <div class="check-label">Show Verse Numbers</div>
-            <div class="check-sub">Display superscript verse numbers inline with text</div>
+            <div class="check-label">Show Complete Passage</div>
+            <div class="check-sub">Display the full passage text on each slide instead of individual verses</div>
           </div>
         </label>
-        <label class="check-group">
+        <label class="check-group" style="margin-bottom:8px">
+          <input type="checkbox" id="scriptureReferenceIndent" checked>
+          <div>
+            <div class="check-label">Reference Indent</div>
+            <div class="check-sub">Indent the scripture text from the reference line</div>
+          </div>
+        </label>
+        <label class="check-group" style="margin-bottom:8px">
+          <input type="checkbox" id="scriptureAbbreviateBooks">
+          <div>
+            <div class="check-label">Abbreviate Book Names</div>
+            <div class="check-sub">Use abbreviated forms (e.g., Gen, Ex, Lev) instead of full book names</div>
+          </div>
+        </label>
+        <label class="check-group" style="margin-bottom:8px">
+          <input type="checkbox" id="scriptureAdditionalLineSpacing">
+          <div>
+            <div class="check-label">Additional Line Spacing</div>
+            <div class="check-sub">Increase vertical spacing between lines of scripture text</div>
+          </div>
+        </label>
+        <label class="check-group" style="margin-bottom:8px">
+          <input type="checkbox" id="scriptureShowRefOnly">
+          <div>
+            <div class="check-label">Show Reference Only (Hide Scripture Text)</div>
+            <div class="check-sub">Display only the reference without verse text</div>
+          </div>
+        </label>
+        <label class="check-group" style="margin-bottom:8px">
+          <input type="checkbox" id="scriptureBreakOnNewVerse">
+          <div>
+            <div class="check-label">Break on new verse</div>
+            <div class="check-sub">Start a new slide when a new verse number begins</div>
+          </div>
+        </label>
+
+        <div class="section-title" style="margin-top:16px">Flow</div>
+        <label class="check-group" style="margin-bottom:8px">
           <input type="checkbox" id="autoFlowScripture" checked>
           <div>
             <div class="check-label">Automatically Flow Scripture on Multiple Slides</div>
-            <div class="check-sub">Long verses are split into Part 1, Part 2 etc.</div>
+            <div class="check-sub">Long passages are split across slides automatically.</div>
           </div>
         </label>
+        <div class="form-group" style="max-width:300px">
+          <label class="form-label">Minimum font size before breaking slide</label>
+          <input class="form-input" type="number" id="scriptureMinFontSize" value="64" min="12" max="120" step="2">
+        </div>
+      </div>
+
+      <!-- ════════════════════════════════════════════════
+           SCRIPTURE — Font
+      ════════════════════════════════════════════════ -->
+      <div class="pane" id="pane-scripture-font">
+
+        <div class="section-title">Font</div>
+        <div class="form-row">
+          <div class="form-group">
+            <label class="form-label">Font Name</label>
+            <select class="form-select" id="scriptureFontFamily">
+              <option value="Calibri" selected>Calibri</option>
+              <option value="Arial">Arial</option>
+              <option value="DM Sans">DM Sans</option>
+              <option value="Crimson Pro">Crimson Pro</option>
+              <option value="Cinzel">Cinzel</option>
+              <option value="Georgia">Georgia</option>
+              <option value="Times New Roman">Times New Roman</option>
+              <option value="Verdana">Verdana</option>
+              <option value="Trebuchet MS">Trebuchet MS</option>
+              <option value="Tahoma">Tahoma</option>
+              <option value="Impact">Impact</option>
+              <option value="Segoe UI">Segoe UI</option>
+              <option value="Open Sans">Open Sans</option>
+              <option value="Roboto">Roboto</option>
+              <option value="Lato">Lato</option>
+            </select>
+          </div>
+          <div class="form-group">
+            <label class="form-label">Size</label>
+            <input class="form-input" type="number" id="scriptureFontSize" value="80" min="12" max="200" step="2">
+          </div>
+        </div>
+        <div class="form-row">
+          <div class="form-group">
+            <label class="form-label">Color</label>
+            <input type="color" id="scriptureFontColor" value="#ffffff" style="width:100%;height:36px;border:1px solid var(--border);border-radius:6px;background:var(--input);cursor:pointer">
+          </div>
+          <div class="form-group">
+            <label class="form-label">Style</label>
+            <select class="form-select" id="scriptureFontStyle">
+              <option value="normal">Normal</option>
+              <option value="bold" selected>Bold</option>
+              <option value="italic">Italic</option>
+              <option value="bold-italic">Bold Italic</option>
+            </select>
+          </div>
+        </div>
+        <div class="form-row">
+          <div class="form-group" style="display:flex;gap:16px;align-items:center;padding-top:6px">
+            <label class="check-group" style="margin:0">
+              <input type="checkbox" id="scriptureUnderline">
+              <div><div class="check-label">Underline</div></div>
+            </label>
+          </div>
+          <div class="form-group">
+            <label class="form-label">Opacity (%)</label>
+            <input class="form-input" type="number" id="scriptureFontOpacity" value="100" min="0" max="100" step="5">
+          </div>
+        </div>
+
+        <div class="section-title" style="margin-top:16px">Alignment</div>
+        <div class="form-row">
+          <div class="form-group">
+            <label class="form-label">Text Alignment</label>
+            <select class="form-select" id="scriptureTextAlign">
+              <option value="center" selected>Center</option>
+              <option value="left">Left</option>
+              <option value="right">Right</option>
+            </select>
+          </div>
+          <div class="form-group">
+            <label class="form-label">Vertical Align</label>
+            <select class="form-select" id="scriptureVerticalAlign">
+              <option value="top">Top</option>
+              <option value="center">Center</option>
+              <option value="bottom" selected>Bottom</option>
+            </select>
+          </div>
+        </div>
+        <div class="form-group">
+          <label class="form-label">Line Spacing</label>
+          <input class="form-input" type="number" id="scriptureLineSpacing" value="1.4" min="1.0" max="3.0" step="0.1">
+        </div>
+        <button class="btn-cancel" type="button" onclick="resetScriptureFontDefaults()" style="margin-top:12px">Reset</button>
+
+        <div class="section-title" style="margin-top:24px">Outline</div>
+        <div class="form-row">
+          <div class="form-group">
+            <label class="form-label">Style</label>
+            <select class="form-select" id="scriptureOutlineStyle">
+              <option value="none">None</option>
+              <option value="outer" selected>Outer</option>
+              <option value="inner">Inner</option>
+            </select>
+          </div>
+          <div class="form-group">
+            <label class="form-label">Color</label>
+            <input type="color" id="scriptureOutlineColor" value="#000000" style="width:100%;height:36px;border:1px solid var(--border);border-radius:6px;background:var(--input);cursor:pointer">
+          </div>
+        </div>
+        <div class="form-row">
+          <div class="form-group">
+            <label class="form-label">Join</label>
+            <select class="form-select" id="scriptureOutlineJoin">
+              <option value="round" selected>Round</option>
+              <option value="bevel">Bevel</option>
+              <option value="miter">Miter</option>
+            </select>
+          </div>
+          <div class="form-group">
+            <label class="form-label">Size (px)</label>
+            <input class="form-input" type="number" id="scriptureOutlineWidth" value="12" min="0" max="40" step="1">
+          </div>
+        </div>
+        <div class="form-group">
+          <label class="form-label">Outline Opacity (%)</label>
+          <input class="form-input" type="number" id="scriptureOutlineOpacity" value="100" min="0" max="100" step="5">
+        </div>
+
+        <div class="section-title" style="margin-top:24px">Shadow</div>
+        <label class="check-group" style="margin-bottom:12px">
+          <input type="checkbox" id="scriptureShadowEnabled" checked>
+          <div>
+            <div class="check-label">Enable Text Shadow</div>
+            <div class="check-sub">Adds a drop shadow behind scripture text for depth and contrast.</div>
+          </div>
+        </label>
+        <div class="form-row">
+          <div class="form-group">
+            <label class="form-label">Shadow Color</label>
+            <input type="color" id="scriptureShadowColor" value="#000000" style="width:100%;height:36px;border:1px solid var(--border);border-radius:6px;background:var(--input);cursor:pointer">
+          </div>
+          <div class="form-group">
+            <label class="form-label">Shadow Blur (px)</label>
+            <input class="form-input" type="number" id="scriptureShadowBlur" value="8" min="0" max="50" step="1">
+          </div>
+        </div>
+        <div class="form-row">
+          <div class="form-group">
+            <label class="form-label">Offset X (px)</label>
+            <input class="form-input" type="number" id="scriptureShadowX" value="2" min="-20" max="20" step="1">
+          </div>
+          <div class="form-group">
+            <label class="form-label">Offset Y (px)</label>
+            <input class="form-input" type="number" id="scriptureShadowY" value="2" min="-20" max="20" step="1">
+          </div>
+        </div>
+        <div class="form-group">
+          <label class="form-label">Shadow Opacity (%)</label>
+          <input class="form-input" type="number" id="scriptureShadowOpacity" value="80" min="0" max="100" step="5">
+        </div>
+
+        <div class="section-title" style="margin-top:24px">Margins</div>
+        <div class="form-hint" style="margin-bottom:12px">Controls the padding around scripture text on the projection screen (in pixels).</div>
+        <div class="form-row">
+          <div class="form-group">
+            <label class="form-label">Left</label>
+            <input class="form-input" type="number" id="scriptureMarginLeft" value="200" min="0" max="600" step="2">
+          </div>
+          <div class="form-group">
+            <label class="form-label">Top</label>
+            <input class="form-input" type="number" id="scriptureMarginTop" value="22" min="0" max="400" step="2">
+          </div>
+        </div>
+        <div class="form-row">
+          <div class="form-group">
+            <label class="form-label">Right</label>
+            <input class="form-input" type="number" id="scriptureMarginRight" value="200" min="0" max="600" step="2">
+          </div>
+          <div class="form-group">
+            <label class="form-label">Bottom</label>
+            <input class="form-input" type="number" id="scriptureMarginBottom" value="22" min="0" max="400" step="2">
+          </div>
+        </div>
+      </div>
+
+      <!-- ════════════════════════════════════════════════
+           SCRIPTURE — Format
+      ════════════════════════════════════════════════ -->
+      <div class="pane" id="pane-scripture-format">
+
+        <div class="section-title">Auto Sizing</div>
+        <div style="margin-bottom:14px">
+          <label class="check-group" style="margin-bottom:6px">
+            <input type="radio" name="scriptureAutoSize" id="scriptureAutoSizeNone" value="none">
+            <div><div class="check-label">Do not auto size text</div></div>
+          </label>
+          <label class="check-group" style="margin-bottom:6px">
+            <input type="radio" name="scriptureAutoSize" id="scriptureAutoSizeResize" value="resize" checked>
+            <div><div class="check-label">Resize text to fit element</div></div>
+          </label>
+          <label class="check-group" style="margin-left:28px">
+            <input type="checkbox" id="scriptureNormalizeSize" checked>
+            <div><div class="check-label">Normalize text size across slides</div></div>
+          </label>
+        </div>
+
+        <div class="section-title">Formatting</div>
+        <label class="check-group" style="margin-bottom:8px">
+          <input type="checkbox" id="scriptureWordWrap" checked>
+          <div><div class="check-label">Word Wrapping</div></div>
+        </label>
+        <label class="check-group" style="margin-bottom:8px">
+          <input type="checkbox" id="scriptureCapitalizeAll">
+          <div><div class="check-label">Capitalize all words</div></div>
+        </label>
+        <label class="check-group" style="margin-bottom:8px">
+          <input type="checkbox" id="scriptureCapitalizeFirst">
+          <div><div class="check-label">Capitalize first word of each line</div></div>
+        </label>
+        <label class="check-group" style="margin-bottom:12px">
+          <input type="checkbox" id="scriptureAutoCapitalizeWords">
+          <div>
+            <div class="check-label">Automatically capitalize first character of these words</div>
+          </div>
+        </label>
+        <div class="form-group">
+          <textarea class="form-input" id="scriptureCapitalizeWordList" rows="8" style="font-family:monospace;font-size:12px;line-height:1.6;resize:vertical">CHRIST
+FATHER
+GOD
+HE
+HIS
+HIM
+HIMSELF
+HOLY
+JESUS
+LORD
+SAVIOR
+SAVIOUR
+SON
+SPIRIT
+THEE
+THOU
+THY
+YOU
+YOUR</textarea>
+          <div class="form-hint">One word per line. These words will always start with an uppercase letter when found in scripture text.</div>
+        </div>
       </div>
 
       <!-- ════════════════════════════════════════════════
@@ -1000,7 +1298,7 @@ YOUR</textarea>
 const SECTION_TABS = {
   main:       ['General'],
   song:       ['General', 'Font', 'Labels', 'Format'],
-  scripture:  ['General'],
+  scripture:  ['General', 'Font', 'Format'],
   pres:       ['General'],
   audio:      ['General', 'Learning'],
   network:    ['General'],
@@ -1882,6 +2180,46 @@ async function saveSettings() {
       overlayTextOnMediaDim: parseInt(document.getElementById('overlayTextOnMediaDim')?.value || '35'),
       scriptureTextTransform: document.getElementById('scriptureTextTransform')?.value || 'none',
       scriptureRefPosition: document.getElementById('scriptureRefPosition')?.value || 'top',
+      scriptureRefLocation: document.getElementById('scriptureRefLocation')?.value || 'each',
+      scriptureShowReference: document.getElementById('scriptureShowReference')?.checked ?? true,
+      scriptureShowCompletePassage: document.getElementById('scriptureShowCompletePassage')?.checked ?? false,
+      scriptureReferenceIndent: document.getElementById('scriptureReferenceIndent')?.checked ?? true,
+      scriptureAbbreviateBooks: document.getElementById('scriptureAbbreviateBooks')?.checked ?? false,
+      scriptureAdditionalLineSpacing: document.getElementById('scriptureAdditionalLineSpacing')?.checked ?? false,
+      scriptureShowRefOnly: document.getElementById('scriptureShowRefOnly')?.checked ?? false,
+      scriptureBreakOnNewVerse: document.getElementById('scriptureBreakOnNewVerse')?.checked ?? false,
+      scriptureMinFontSize: parseInt(document.getElementById('scriptureMinFontSize')?.value || '64'),
+      scriptureFontFamily:    document.getElementById('scriptureFontFamily')?.value || 'Calibri',
+      scriptureFontSize:      parseInt(document.getElementById('scriptureFontSize')?.value || '80'),
+      scriptureFontColor:     document.getElementById('scriptureFontColor')?.value || '#ffffff',
+      scriptureFontStyle:     document.getElementById('scriptureFontStyle')?.value || 'bold',
+      scriptureUnderline:     document.getElementById('scriptureUnderline')?.checked ?? false,
+      scriptureFontOpacity:   parseInt(document.getElementById('scriptureFontOpacity')?.value || '100'),
+      scriptureLineSpacing:   parseFloat(document.getElementById('scriptureLineSpacing')?.value || '1.4'),
+      scriptureTextAlign:     document.getElementById('scriptureTextAlign')?.value || 'center',
+      scriptureVerticalAlign: document.getElementById('scriptureVerticalAlign')?.value || 'bottom',
+      scriptureOutlineStyle:  document.getElementById('scriptureOutlineStyle')?.value || 'outer',
+      scriptureOutlineColor:  document.getElementById('scriptureOutlineColor')?.value || '#000000',
+      scriptureOutlineJoin:   document.getElementById('scriptureOutlineJoin')?.value || 'round',
+      scriptureOutlineWidth:  parseInt(document.getElementById('scriptureOutlineWidth')?.value || '12'),
+      scriptureOutlineOpacity: parseInt(document.getElementById('scriptureOutlineOpacity')?.value || '100'),
+      scriptureShadowEnabled: document.getElementById('scriptureShadowEnabled')?.checked ?? true,
+      scriptureShadowColor:   document.getElementById('scriptureShadowColor')?.value || '#000000',
+      scriptureShadowBlur:    parseInt(document.getElementById('scriptureShadowBlur')?.value || '8'),
+      scriptureShadowX:       parseInt(document.getElementById('scriptureShadowX')?.value || '2'),
+      scriptureShadowY:       parseInt(document.getElementById('scriptureShadowY')?.value || '2'),
+      scriptureShadowOpacity: parseInt(document.getElementById('scriptureShadowOpacity')?.value || '80'),
+      scriptureMarginTop:     parseInt(document.getElementById('scriptureMarginTop')?.value || '22'),
+      scriptureMarginBottom:  parseInt(document.getElementById('scriptureMarginBottom')?.value || '22'),
+      scriptureMarginLeft:    parseInt(document.getElementById('scriptureMarginLeft')?.value || '200'),
+      scriptureMarginRight:   parseInt(document.getElementById('scriptureMarginRight')?.value || '200'),
+      scriptureAutoSize:      document.querySelector('input[name="scriptureAutoSize"]:checked')?.value || 'resize',
+      scriptureNormalizeSize: document.getElementById('scriptureNormalizeSize')?.checked ?? true,
+      scriptureWordWrap:      document.getElementById('scriptureWordWrap')?.checked ?? true,
+      scriptureCapitalizeAll: document.getElementById('scriptureCapitalizeAll')?.checked ?? false,
+      scriptureCapitalizeFirst: document.getElementById('scriptureCapitalizeFirst')?.checked ?? false,
+      scriptureAutoCapitalizeWords: document.getElementById('scriptureAutoCapitalizeWords')?.checked ?? false,
+      scriptureCapitalizeWordList: (document.getElementById('scriptureCapitalizeWordList')?.value || '').split('\n').map(w => w.trim()).filter(Boolean),
       confidenceThreshold:  parseFloat(document.getElementById('confidence')?.value || '0.75'),
       microphoneId:         document.getElementById('microphone')?.value || 'default',
       onlineMode:           (document.getElementById('detectionMode')?.value) === 'online',
@@ -2091,6 +2429,47 @@ async function init() {
   document.getElementById('overlayTextOnMediaDim').value = String(Number.isFinite(Number(s.overlayTextOnMediaDim)) ? Number(s.overlayTextOnMediaDim) : 35);
   if (s.scriptureTextTransform) document.getElementById('scriptureTextTransform').value = s.scriptureTextTransform;
   if (s.scriptureRefPosition) document.getElementById('scriptureRefPosition').value = s.scriptureRefPosition;
+  if (s.scriptureRefLocation) document.getElementById('scriptureRefLocation').value = s.scriptureRefLocation;
+  document.getElementById('scriptureShowReference').checked = s.scriptureShowReference !== false;
+  document.getElementById('scriptureShowCompletePassage').checked = !!s.scriptureShowCompletePassage;
+  document.getElementById('scriptureReferenceIndent').checked = s.scriptureReferenceIndent !== false;
+  document.getElementById('scriptureAbbreviateBooks').checked = !!s.scriptureAbbreviateBooks;
+  document.getElementById('scriptureAdditionalLineSpacing').checked = !!s.scriptureAdditionalLineSpacing;
+  document.getElementById('scriptureShowRefOnly').checked = !!s.scriptureShowRefOnly;
+  document.getElementById('scriptureBreakOnNewVerse').checked = !!s.scriptureBreakOnNewVerse;
+  if (s.scriptureMinFontSize != null) document.getElementById('scriptureMinFontSize').value = s.scriptureMinFontSize;
+  if (s.scriptureFontFamily) document.getElementById('scriptureFontFamily').value = s.scriptureFontFamily;
+  if (s.scriptureFontSize != null) document.getElementById('scriptureFontSize').value = s.scriptureFontSize;
+  if (s.scriptureFontColor) document.getElementById('scriptureFontColor').value = s.scriptureFontColor;
+  if (s.scriptureFontStyle) document.getElementById('scriptureFontStyle').value = s.scriptureFontStyle;
+  document.getElementById('scriptureUnderline').checked = !!s.scriptureUnderline;
+  if (s.scriptureFontOpacity != null) document.getElementById('scriptureFontOpacity').value = s.scriptureFontOpacity;
+  if (s.scriptureLineSpacing != null) document.getElementById('scriptureLineSpacing').value = s.scriptureLineSpacing;
+  if (s.scriptureTextAlign) document.getElementById('scriptureTextAlign').value = s.scriptureTextAlign;
+  if (s.scriptureVerticalAlign) document.getElementById('scriptureVerticalAlign').value = s.scriptureVerticalAlign;
+  if (s.scriptureOutlineStyle) document.getElementById('scriptureOutlineStyle').value = s.scriptureOutlineStyle;
+  if (s.scriptureOutlineColor) document.getElementById('scriptureOutlineColor').value = s.scriptureOutlineColor;
+  if (s.scriptureOutlineJoin) document.getElementById('scriptureOutlineJoin').value = s.scriptureOutlineJoin;
+  if (s.scriptureOutlineWidth != null) document.getElementById('scriptureOutlineWidth').value = s.scriptureOutlineWidth;
+  if (s.scriptureOutlineOpacity != null) document.getElementById('scriptureOutlineOpacity').value = s.scriptureOutlineOpacity;
+  document.getElementById('scriptureShadowEnabled').checked = s.scriptureShadowEnabled !== false;
+  if (s.scriptureShadowColor) document.getElementById('scriptureShadowColor').value = s.scriptureShadowColor;
+  if (s.scriptureShadowBlur != null) document.getElementById('scriptureShadowBlur').value = s.scriptureShadowBlur;
+  if (s.scriptureShadowX != null) document.getElementById('scriptureShadowX').value = s.scriptureShadowX;
+  if (s.scriptureShadowY != null) document.getElementById('scriptureShadowY').value = s.scriptureShadowY;
+  if (s.scriptureShadowOpacity != null) document.getElementById('scriptureShadowOpacity').value = s.scriptureShadowOpacity;
+  if (s.scriptureMarginTop != null) document.getElementById('scriptureMarginTop').value = s.scriptureMarginTop;
+  if (s.scriptureMarginBottom != null) document.getElementById('scriptureMarginBottom').value = s.scriptureMarginBottom;
+  if (s.scriptureMarginLeft != null) document.getElementById('scriptureMarginLeft').value = s.scriptureMarginLeft;
+  if (s.scriptureMarginRight != null) document.getElementById('scriptureMarginRight').value = s.scriptureMarginRight;
+  if (s.scriptureAutoSize === 'none') document.getElementById('scriptureAutoSizeNone').checked = true;
+  else document.getElementById('scriptureAutoSizeResize').checked = true;
+  if (s.scriptureNormalizeSize === false) document.getElementById('scriptureNormalizeSize').checked = false;
+  if (s.scriptureWordWrap === false) document.getElementById('scriptureWordWrap').checked = false;
+  document.getElementById('scriptureCapitalizeAll').checked = !!s.scriptureCapitalizeAll;
+  document.getElementById('scriptureCapitalizeFirst').checked = !!s.scriptureCapitalizeFirst;
+  document.getElementById('scriptureAutoCapitalizeWords').checked = !!s.scriptureAutoCapitalizeWords;
+  if (Array.isArray(s.scriptureCapitalizeWordList)) document.getElementById('scriptureCapitalizeWordList').value = s.scriptureCapitalizeWordList.join('\n');
   if (s.confidenceThreshold)  document.getElementById('confidence').value = s.confidenceThreshold;
   if (s.httpPort)             document.getElementById('httpPort').value = s.httpPort;
   document.getElementById('remoteRequireAuth').value = String(s.remoteRequireAuth !== false);
@@ -2212,6 +2591,33 @@ function removeSectionLabel(idx) {
   _sectionLabels = getSectionLabelsData();
   _sectionLabels.splice(idx, 1);
   renderSectionLabelsTable();
+}
+
+function resetScriptureFontDefaults() {
+  document.getElementById('scriptureFontFamily').value = 'Calibri';
+  document.getElementById('scriptureFontSize').value = '80';
+  document.getElementById('scriptureFontColor').value = '#ffffff';
+  document.getElementById('scriptureFontStyle').value = 'bold';
+  document.getElementById('scriptureUnderline').checked = false;
+  document.getElementById('scriptureFontOpacity').value = '100';
+  document.getElementById('scriptureLineSpacing').value = '1.4';
+  document.getElementById('scriptureTextAlign').value = 'center';
+  document.getElementById('scriptureVerticalAlign').value = 'bottom';
+  document.getElementById('scriptureOutlineStyle').value = 'outer';
+  document.getElementById('scriptureOutlineColor').value = '#000000';
+  document.getElementById('scriptureOutlineJoin').value = 'round';
+  document.getElementById('scriptureOutlineWidth').value = '12';
+  document.getElementById('scriptureOutlineOpacity').value = '100';
+  document.getElementById('scriptureShadowEnabled').checked = true;
+  document.getElementById('scriptureShadowColor').value = '#000000';
+  document.getElementById('scriptureShadowBlur').value = '8';
+  document.getElementById('scriptureShadowX').value = '2';
+  document.getElementById('scriptureShadowY').value = '2';
+  document.getElementById('scriptureShadowOpacity').value = '80';
+  document.getElementById('scriptureMarginLeft').value = '200';
+  document.getElementById('scriptureMarginTop').value = '22';
+  document.getElementById('scriptureMarginRight').value = '200';
+  document.getElementById('scriptureMarginBottom').value = '22';
 }
 
 function resetSongFontDefaults() {
