@@ -3185,11 +3185,12 @@ function renderBoxThemeToElement(display, themeData, payload = {}) {
       const normalizeSize = payload.scriptureNormalizeSize !== undefined ? payload.scriptureNormalizeSize : (payload.normalizeSize !== false);
       if (autoSize === 'none') {
         fittedFontSize = fitBox.fontSize || box.fontSize || 52;
-      } else if (normalizeSize) {
-        const _NORM_TEXT = 'And God blessed them saying Be fruitful and multiply and fill the waters in the seas and let fowl multiply in the earth and the evening and the morning were the fifth day';
-        fittedFontSize = _fitBoxFontSize(fitBox, _NORM_TEXT);
       } else {
         fittedFontSize = _fitBoxFontSize(fitBox, content);
+        if (normalizeSize) {
+          const maxNorm = Math.round((fitBox.fontSize || box.fontSize || 52) * 0.85);
+          fittedFontSize = Math.min(fittedFontSize, maxNorm);
+        }
       }
     }
     const fs = Math.max(7, fittedFontSize * sc) + 'px';

@@ -575,11 +575,12 @@
         let fittedSize;
         if (_autoSize === 'none') {
           fittedSize = fitBox.fontSize || box.fontSize || 52;
-        } else if (_normalize) {
-          const _NORM_TEXT = 'And God blessed them saying Be fruitful and multiply and fill the waters in the seas and let fowl multiply in the earth and the evening and the morning were the fifth day';
-          fittedSize = fitProjectionBoxFontSize(fitBox, _NORM_TEXT);
         } else {
           fittedSize = fitProjectionBoxFontSize(fitBox, plainContent);
+          if (_normalize) {
+            const maxNorm = Math.round((fitBox.fontSize || box.fontSize || 52) * 0.85);
+            fittedSize = Math.min(fittedSize, maxNorm);
+          }
         }
         const boxLS = box.lineSpacing || 1.6;
         const effBoxLS = (isMain && data.scriptureAdditionalLineSpacing) ? Math.min(boxLS + 0.4, 2.4) : boxLS;
