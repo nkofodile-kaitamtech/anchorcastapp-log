@@ -2682,6 +2682,10 @@ function _updateLiveDisplayRange(book, chapter, startVerse, endVerse, ref, verse
       scriptureBreakOnNewVerse: !!_scrSfs.scriptureBreakOnNewVerse,
       scriptureAutoSize: _scrSfs.scriptureAutoSize || 'resize',
       scriptureNormalizeSize: _scrSfs.scriptureNormalizeSize !== false,
+      scriptureRefOutlineStyle: _scrSfs.scriptureRefOutlineStyle || 'none',
+      scriptureRefOutlineColor: _scrSfs.scriptureRefOutlineColor || '#000000',
+      scriptureRefOutlineWidth: _scrSfs.scriptureRefOutlineWidth ?? 0,
+      scriptureRefOutlineOpacity: _scrSfs.scriptureRefOutlineOpacity ?? 100,
       rangeVerses: verses,
       fontOverrides: {
         fontFamily: _scrSfs.scriptureFontFamily, fontSize: _scrSfs.scriptureFontSize,
@@ -2739,10 +2743,20 @@ function _updateLiveDisplayRange(book, chapter, startVerse, endVerse, ref, verse
   const mL = Math.round((sfs.scriptureMarginLeft ?? 200) * ldScale);
   const mR = Math.round((sfs.scriptureMarginRight ?? 200) * ldScale);
 
+  let refOutline = '';
+  const refOutStyle = sfs.scriptureRefOutlineStyle || 'none';
+  if (refOutStyle !== 'none') {
+    const row = Math.max(1, (sfs.scriptureRefOutlineWidth ?? 0) * ldScale);
+    const roc = sfs.scriptureRefOutlineColor || '#000';
+    const roo = (sfs.scriptureRefOutlineOpacity ?? 100) / 100;
+    const rr = parseInt(roc.slice(1,3),16)||0, rg = parseInt(roc.slice(3,5),16)||0, rb = parseInt(roc.slice(5,7),16)||0;
+    refOutline = `-webkit-text-stroke:${row}px rgba(${rr},${rg},${rb},${roo});paint-order:stroke fill;`;
+  }
+
   const showRef = sfs.scriptureShowReference !== false;
   const refPos = sfs.scriptureRefPosition || 'top';
   const dRef = _formatRef(ref);
-  const refHtml = showRef ? `<div class="verse-ref-label" style="order:${refPos==='bottom'?'2':'0'}">${dRef} · ${State.currentTranslation}</div>` : '';
+  const refHtml = showRef ? `<div class="verse-ref-label" style="order:${refPos==='bottom'?'2':'0'};${refOutline}">${dRef} · ${State.currentTranslation}</div>` : '';
 
   const extraLS = sfs.scriptureAdditionalLineSpacing ? 0.4 : 0;
   const effLS = extraLS ? Math.min(ls + extraLS, 2.4) : ls;
@@ -2788,6 +2802,10 @@ function _syncProjectionRange(book, chapter, startVerse, endVerse, ref, verses) 
     scriptureBreakOnNewVerse: !!sfs.scriptureBreakOnNewVerse,
     scriptureAutoSize: sfs.scriptureAutoSize || 'resize',
     scriptureNormalizeSize: sfs.scriptureNormalizeSize !== false,
+    scriptureRefOutlineStyle: sfs.scriptureRefOutlineStyle || 'none',
+    scriptureRefOutlineColor: sfs.scriptureRefOutlineColor || '#000000',
+    scriptureRefOutlineWidth: sfs.scriptureRefOutlineWidth ?? 0,
+    scriptureRefOutlineOpacity: sfs.scriptureRefOutlineOpacity ?? 100,
     overlayOptions: getOverlayTextPrefs('scripture'),
     scriptureFont: {
       fontFamily:      sfs.scriptureFontFamily || 'Calibri',
@@ -3206,7 +3224,17 @@ function renderBoxThemeToElement(display, themeData, payload = {}) {
           line-height:${effLS};letter-spacing:${(box.letterSpacing || 0) * sc}px;
           text-transform:${transform};text-shadow:${shadowStyle}`;
     const fontOvCss = isMain ? _buildLiveBoxFontOverrides(uf) : '';
-    const finalDivCss = fontOvCss ? baseDivCss + ';' + fontOvCss : baseDivCss;
+    let finalDivCss = fontOvCss ? baseDivCss + ';' + fontOvCss : baseDivCss;
+    if (role === 'ref') {
+      const _roStyle = payload.scriptureRefOutlineStyle || 'none';
+      if (_roStyle !== 'none') {
+        const _roW = Math.max(1, (payload.scriptureRefOutlineWidth ?? 0) * sc);
+        const _roC = payload.scriptureRefOutlineColor || '#000';
+        const _roO = (payload.scriptureRefOutlineOpacity ?? 100) / 100;
+        const _rR = parseInt(_roC.slice(1,3),16)||0, _rG = parseInt(_roC.slice(3,5),16)||0, _rB = parseInt(_roC.slice(5,7),16)||0;
+        finalDivCss += `;-webkit-text-stroke:${_roW}px rgba(${_rR},${_rG},${_rB},${_roO});paint-order:stroke fill`;
+      }
+    }
 
     html += `<div style="position:absolute;left:${bx};top:${by};width:${bw};height:${bh};
       display:flex;flex-direction:column;align-items:${box.align==='left'?'flex-start':box.align==='right'?'flex-end':'center'};
@@ -3543,6 +3571,10 @@ function updateLiveDisplay(book, chapter, verse, ref) {
       scriptureBreakOnNewVerse: !!_scrSfs.scriptureBreakOnNewVerse,
       scriptureAutoSize: _scrSfs.scriptureAutoSize || 'resize',
       scriptureNormalizeSize: _scrSfs.scriptureNormalizeSize !== false,
+      scriptureRefOutlineStyle: _scrSfs.scriptureRefOutlineStyle || 'none',
+      scriptureRefOutlineColor: _scrSfs.scriptureRefOutlineColor || '#000000',
+      scriptureRefOutlineWidth: _scrSfs.scriptureRefOutlineWidth ?? 0,
+      scriptureRefOutlineOpacity: _scrSfs.scriptureRefOutlineOpacity ?? 100,
       fontOverrides: {
         fontFamily: _scrSfs.scriptureFontFamily, fontSize: _scrSfs.scriptureFontSize,
         fontColor: _scrSfs.scriptureFontColor, fontStyle: _scrSfs.scriptureFontStyle,
@@ -3609,11 +3641,21 @@ function updateLiveDisplay(book, chapter, verse, ref) {
   const effLineH = extraLS ? Math.min(sfLineH + extraLS, 2.4) : sfLineH;
   const bodyStyle = `font-size:${scaledFs}px;text-transform:${transform};font-family:'${sfFamily}',serif;font-weight:${sfWeight};font-style:${sfItalic};text-decoration:${sfUnderline};opacity:${sfOpacity};line-height:${effLineH};text-align:${sfAlign};color:${sfColor};max-width:none;${outlineCss}${shadowCss}`;
 
+  let refOutlineCss = '';
+  const refOutSt = sfs.scriptureRefOutlineStyle || 'none';
+  if (refOutSt !== 'none') {
+    const row = Math.max(1, (sfs.scriptureRefOutlineWidth ?? 0) * ldScale);
+    const roc = sfs.scriptureRefOutlineColor || '#000';
+    const roo = (sfs.scriptureRefOutlineOpacity ?? 100) / 100;
+    const _rr = parseInt(roc.slice(1,3),16)||0, _rg = parseInt(roc.slice(3,5),16)||0, _rb = parseInt(roc.slice(5,7),16)||0;
+    refOutlineCss = `-webkit-text-stroke:${row}px rgba(${_rr},${_rg},${_rb},${roo});paint-order:stroke fill;`;
+  }
+
   const showRef = sfs.scriptureShowReference !== false;
   const refOnly = !!sfs.scriptureShowRefOnly;
   const effectiveRefPos = showRef ? refPos : 'hidden';
   const dRef = _formatRef(ref);
-  const refHtml   = `<div class="verse-ref-label">${dRef} &nbsp;·&nbsp; ${State.currentTranslation}${partLabel}</div>`;
+  const refHtml   = `<div class="verse-ref-label" style="${refOutlineCss}">${dRef} &nbsp;·&nbsp; ${State.currentTranslation}${partLabel}</div>`;
   const textHtml  = refOnly ? '' : `<div class="verse-body-text" style="${bodyStyle}">${verseNum}${partText || ''}</div>`;
   if (effectiveRefPos === 'hidden') {
     textTarget.innerHTML = textHtml;
@@ -3793,6 +3835,10 @@ function syncProjection() {
     scriptureBreakOnNewVerse: !!sfs.scriptureBreakOnNewVerse,
     scriptureAutoSize: sfs.scriptureAutoSize || 'resize',
     scriptureNormalizeSize: sfs.scriptureNormalizeSize !== false,
+    scriptureRefOutlineStyle: sfs.scriptureRefOutlineStyle || 'none',
+    scriptureRefOutlineColor: sfs.scriptureRefOutlineColor || '#000000',
+    scriptureRefOutlineWidth: sfs.scriptureRefOutlineWidth ?? 0,
+    scriptureRefOutlineOpacity: sfs.scriptureRefOutlineOpacity ?? 100,
     overlayOptions: getOverlayTextPrefs('scripture'),
     scriptureFont: {
       fontFamily:      sfs.scriptureFontFamily || 'Calibri',
