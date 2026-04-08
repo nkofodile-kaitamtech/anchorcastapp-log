@@ -204,6 +204,9 @@
       <div class="sidebar-item" data-section="bible" onclick="setSection(this,'bible')">
         <span class="sidebar-icon">📚</span> Bible Versions
       </div>
+      <div class="sidebar-item" data-section="alerts" onclick="setSection(this,'alerts')">
+        <span class="sidebar-icon">🔔</span> Alerts
+      </div>
     </div>
     <!-- Preview thumbnail -->
     <div class="sidebar-preview">
@@ -324,20 +327,7 @@
         </div>
         <div id="songLibraryInfo" class="form-hint" style="margin-bottom:14px">Loading song library details…</div>
 
-        <div class="section-title">Song Layout</div>
-        <div class="form-row">
-          <div class="form-group">
-            <label class="form-label">Lyrics Vertical Position</label>
-            <select class="form-select" id="songVerticalAlign">
-              <option value="" selected>Use Theme Default</option>
-              <option value="top">Top</option>
-              <option value="center">Center</option>
-              <option value="bottom">Bottom</option>
-            </select>
-            <div class="form-hint">Where lyrics appear vertically on screen.</div>
-          </div>
-          <div class="form-group"></div>
-        </div>
+        <input type="hidden" id="songVerticalAlign" value="">
 
 <div class="section-title">Overlay on Media</div>
 <label class="check-group">
@@ -1327,6 +1317,155 @@ YOUR</textarea>
         <div id="customStatus"></div>
       </div>
 
+      <!-- ════════════════════════════════════════════════
+           ALERTS
+      ════════════════════════════════════════════════ -->
+      <div class="pane" id="pane-alerts-general">
+
+        <div class="section-title">Nursery Alert Options</div>
+        <div class="form-row">
+          <div class="form-group">
+            <label class="check-group">
+              <input type="checkbox" id="nurseryAlertEnabled" checked>
+              <div>
+                <div class="check-label">Enable Nursery Alert</div>
+                <div class="check-sub">Allow nursery notifications to appear on the projection screen.</div>
+              </div>
+            </label>
+          </div>
+        </div>
+        <div class="form-row">
+          <div class="form-group">
+            <label class="form-label">Background Color</label>
+            <input type="color" class="form-input" id="nurseryAlertBgColor" value="#cc0000" style="height:36px;padding:2px 4px;cursor:pointer">
+          </div>
+          <div class="form-group">
+            <label class="form-label">Background Opacity</label>
+            <div style="display:flex;align-items:center;gap:8px">
+              <input type="range" id="nurseryAlertBgOpacity" min="0" max="100" value="100" style="flex:1">
+              <span id="nurseryAlertBgOpacityVal" style="font-size:11px;color:var(--text-dim);min-width:28px">100</span>
+            </div>
+          </div>
+        </div>
+        <div class="form-row">
+          <div class="form-group">
+            <label class="form-label">Screen Location</label>
+            <select class="form-select" id="nurseryAlertPosition">
+              <option value="bottom-left" selected>Bottom Left</option>
+              <option value="bottom-right">Bottom Right</option>
+              <option value="top-left">Top Left</option>
+              <option value="top-right">Top Right</option>
+            </select>
+          </div>
+          <div class="form-group">
+            <label class="form-label">Font Size</label>
+            <input type="number" class="form-input" id="nurseryAlertFontSize" value="48" min="12" max="120">
+          </div>
+        </div>
+        <div class="form-row">
+          <div class="form-group">
+            <label class="form-label">Font Color</label>
+            <input type="color" class="form-input" id="nurseryAlertFontColor" value="#ffffff" style="height:36px;padding:2px 4px;cursor:pointer">
+          </div>
+          <div class="form-group">
+            <label class="form-label">Font Family</label>
+            <select class="form-select" id="nurseryAlertFontFamily">
+              <option value="Tahoma" selected>Tahoma</option>
+              <option value="Arial">Arial</option>
+              <option value="Calibri">Calibri</option>
+              <option value="DM Sans">DM Sans</option>
+              <option value="Georgia">Georgia</option>
+              <option value="Crimson Pro">Crimson Pro</option>
+            </select>
+          </div>
+        </div>
+        <div class="form-row">
+          <div class="form-group">
+            <label class="check-group">
+              <input type="checkbox" id="nurseryAlertAutoRemove" checked>
+              <div>
+                <div class="check-label">Automatically Remove</div>
+                <div class="check-sub">Dismiss the nursery alert after a set time.</div>
+              </div>
+            </label>
+          </div>
+          <div class="form-group">
+            <label class="form-label">Auto-remove After (seconds)</label>
+            <input type="number" class="form-input" id="nurseryAlertAutoRemoveTime" value="60" min="5" max="600">
+          </div>
+        </div>
+
+        <div class="section-title" style="margin-top:24px">Message Alert Options</div>
+        <div class="form-row">
+          <div class="form-group">
+            <label class="check-group">
+              <input type="checkbox" id="messageAlertEnabled" checked>
+              <div>
+                <div class="check-label">Enable Message Alert</div>
+                <div class="check-sub">Allow scrolling message alerts on the projection screen.</div>
+              </div>
+            </label>
+          </div>
+        </div>
+        <div class="form-row">
+          <div class="form-group">
+            <label class="form-label">Background Color</label>
+            <input type="color" class="form-input" id="messageAlertBgColor" value="#000000" style="height:36px;padding:2px 4px;cursor:pointer">
+          </div>
+          <div class="form-group">
+            <label class="form-label">Background Opacity</label>
+            <div style="display:flex;align-items:center;gap:8px">
+              <input type="range" id="messageAlertBgOpacity" min="0" max="100" value="100" style="flex:1">
+              <span id="messageAlertBgOpacityVal" style="font-size:11px;color:var(--text-dim);min-width:28px">100</span>
+            </div>
+          </div>
+        </div>
+        <div class="form-row">
+          <div class="form-group">
+            <label class="form-label">Screen Location</label>
+            <select class="form-select" id="messageAlertPosition">
+              <option value="top" selected>Top</option>
+              <option value="bottom">Bottom</option>
+            </select>
+          </div>
+          <div class="form-group">
+            <label class="form-label">Scroll Speed</label>
+            <div style="display:flex;align-items:center;gap:8px">
+              <input type="range" id="messageAlertScrollSpeed" min="1" max="10" value="5" style="flex:1">
+              <span id="messageAlertScrollSpeedVal" style="font-size:11px;color:var(--text-dim);min-width:28px">5</span>
+            </div>
+          </div>
+        </div>
+        <div class="form-row">
+          <div class="form-group">
+            <label class="form-label">Font Size</label>
+            <input type="number" class="form-input" id="messageAlertFontSize" value="48" min="12" max="120">
+          </div>
+          <div class="form-group">
+            <label class="form-label">Font Color</label>
+            <input type="color" class="form-input" id="messageAlertFontColor" value="#f5deb3" style="height:36px;padding:2px 4px;cursor:pointer">
+          </div>
+        </div>
+        <div class="form-row">
+          <div class="form-group">
+            <label class="form-label">Font Family</label>
+            <select class="form-select" id="messageAlertFontFamily">
+              <option value="Calibri" selected>Calibri</option>
+              <option value="Tahoma">Tahoma</option>
+              <option value="Arial">Arial</option>
+              <option value="DM Sans">DM Sans</option>
+              <option value="Georgia">Georgia</option>
+              <option value="Crimson Pro">Crimson Pro</option>
+            </select>
+          </div>
+          <div class="form-group">
+            <label class="form-label">Repeat Count</label>
+            <input type="number" class="form-input" id="messageAlertRepeatCount" value="2" min="1" max="20">
+            <div class="form-hint">How many times the message scrolls across the screen.</div>
+          </div>
+        </div>
+      </div>
+
     </div><!-- /content-body -->
   </div><!-- /content -->
 </div><!-- /layout -->
@@ -1350,11 +1489,13 @@ const SECTION_TABS = {
   audio:      ['General', 'Learning'],
   network:    ['General'],
   bible:      ['General'],
+  alerts:     ['General'],
 };
 
 const SECTION_LABELS = {
   main: 'Main Output', song: 'Songs', scripture: 'Scripture',
   pres: 'Presentations', audio: 'Audio & AI', network: 'Network', bible: 'Bible Versions',
+  alerts: 'Alerts',
 };
 
 let activeSection = 'main', activeTab = 'general';
@@ -1421,6 +1562,11 @@ window.addEventListener('DOMContentLoaded', () => {
     _svLayout.addEventListener('change', () => { _svFont.value = _svLayout.value; });
     _svFont.addEventListener('change', () => { _svLayout.value = _svFont.value; });
   }
+  ['nurseryAlertBgOpacity','messageAlertBgOpacity','messageAlertScrollSpeed'].forEach(id => {
+    const el = document.getElementById(id);
+    const lbl = document.getElementById(id + 'Val');
+    if (el && lbl) el.addEventListener('input', () => { lbl.textContent = el.value; });
+  });
 });
 
 function showPane() {
@@ -2299,6 +2445,24 @@ async function saveSettings() {
       songCapitalizeWordList: (document.getElementById('songCapitalizeWordList')?.value || '').split('\n').map(w => w.trim()).filter(Boolean),
       adaptiveEnabled:      document.getElementById('adaptiveEnabled')?.checked ?? true,
       adaptiveLearningEnabled: document.getElementById('adaptiveLearningEnabled')?.checked ?? true,
+      nurseryAlertEnabled:       document.getElementById('nurseryAlertEnabled')?.checked ?? true,
+      nurseryAlertBgColor:       document.getElementById('nurseryAlertBgColor')?.value || '#cc0000',
+      nurseryAlertBgOpacity:     parseInt(document.getElementById('nurseryAlertBgOpacity')?.value || '100'),
+      nurseryAlertPosition:      document.getElementById('nurseryAlertPosition')?.value || 'bottom-left',
+      nurseryAlertFontSize:      parseInt(document.getElementById('nurseryAlertFontSize')?.value || '48'),
+      nurseryAlertFontColor:     document.getElementById('nurseryAlertFontColor')?.value || '#ffffff',
+      nurseryAlertFontFamily:    document.getElementById('nurseryAlertFontFamily')?.value || 'Tahoma',
+      nurseryAlertAutoRemove:    document.getElementById('nurseryAlertAutoRemove')?.checked ?? true,
+      nurseryAlertAutoRemoveTime: parseInt(document.getElementById('nurseryAlertAutoRemoveTime')?.value || '60'),
+      messageAlertEnabled:       document.getElementById('messageAlertEnabled')?.checked ?? true,
+      messageAlertBgColor:       document.getElementById('messageAlertBgColor')?.value || '#000000',
+      messageAlertBgOpacity:     parseInt(document.getElementById('messageAlertBgOpacity')?.value || '100'),
+      messageAlertPosition:      document.getElementById('messageAlertPosition')?.value || 'top',
+      messageAlertScrollSpeed:   parseInt(document.getElementById('messageAlertScrollSpeed')?.value || '5'),
+      messageAlertFontSize:      parseInt(document.getElementById('messageAlertFontSize')?.value || '48'),
+      messageAlertFontColor:     document.getElementById('messageAlertFontColor')?.value || '#f5deb3',
+      messageAlertFontFamily:    document.getElementById('messageAlertFontFamily')?.value || 'Calibri',
+      messageAlertRepeatCount:   parseInt(document.getElementById('messageAlertRepeatCount')?.value || '2'),
     });
     try {
       const newModel = document.getElementById('whisperModel')?.value || 'small.en';
@@ -2587,6 +2751,25 @@ async function init() {
   if (s.songWordWrap === false) document.getElementById('songWordWrap').checked = false;
   document.getElementById('songAutoCapitalizeWords').checked = !!s.songAutoCapitalizeWords;
   if (Array.isArray(s.songCapitalizeWordList)) document.getElementById('songCapitalizeWordList').value = s.songCapitalizeWordList.join('\n');
+
+  if (s.nurseryAlertEnabled === false) document.getElementById('nurseryAlertEnabled').checked = false;
+  if (s.nurseryAlertBgColor) document.getElementById('nurseryAlertBgColor').value = s.nurseryAlertBgColor;
+  if (s.nurseryAlertBgOpacity != null) { document.getElementById('nurseryAlertBgOpacity').value = s.nurseryAlertBgOpacity; document.getElementById('nurseryAlertBgOpacityVal').textContent = s.nurseryAlertBgOpacity; }
+  if (s.nurseryAlertPosition) document.getElementById('nurseryAlertPosition').value = s.nurseryAlertPosition;
+  if (s.nurseryAlertFontSize) document.getElementById('nurseryAlertFontSize').value = s.nurseryAlertFontSize;
+  if (s.nurseryAlertFontColor) document.getElementById('nurseryAlertFontColor').value = s.nurseryAlertFontColor;
+  if (s.nurseryAlertFontFamily) document.getElementById('nurseryAlertFontFamily').value = s.nurseryAlertFontFamily;
+  if (s.nurseryAlertAutoRemove === false) document.getElementById('nurseryAlertAutoRemove').checked = false;
+  if (s.nurseryAlertAutoRemoveTime) document.getElementById('nurseryAlertAutoRemoveTime').value = s.nurseryAlertAutoRemoveTime;
+  if (s.messageAlertEnabled === false) document.getElementById('messageAlertEnabled').checked = false;
+  if (s.messageAlertBgColor) document.getElementById('messageAlertBgColor').value = s.messageAlertBgColor;
+  if (s.messageAlertBgOpacity != null) { document.getElementById('messageAlertBgOpacity').value = s.messageAlertBgOpacity; document.getElementById('messageAlertBgOpacityVal').textContent = s.messageAlertBgOpacity; }
+  if (s.messageAlertPosition) document.getElementById('messageAlertPosition').value = s.messageAlertPosition;
+  if (s.messageAlertScrollSpeed != null) { document.getElementById('messageAlertScrollSpeed').value = s.messageAlertScrollSpeed; document.getElementById('messageAlertScrollSpeedVal').textContent = s.messageAlertScrollSpeed; }
+  if (s.messageAlertFontSize) document.getElementById('messageAlertFontSize').value = s.messageAlertFontSize;
+  if (s.messageAlertFontColor) document.getElementById('messageAlertFontColor').value = s.messageAlertFontColor;
+  if (s.messageAlertFontFamily) document.getElementById('messageAlertFontFamily').value = s.messageAlertFontFamily;
+  if (s.messageAlertRepeatCount) document.getElementById('messageAlertRepeatCount').value = s.messageAlertRepeatCount;
 
   const info = await window.electronAPI.getAppInfo();
   const vEls = document.querySelectorAll('#versionInfo');

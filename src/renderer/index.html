@@ -600,6 +600,8 @@
             <button class="icon-btn" id="timerBtn" title="Countdown timer" onclick="toggleTimerPopup()" style="font-size:11px">⏱</button>
             <!-- Caption -->
             <button class="icon-btn" id="captionBtn" title="Live caption" onclick="toggleCaptionPopup()" style="font-size:11px">💬</button>
+            <!-- Alerts -->
+            <button class="icon-btn" id="alertsBtn" title="Alerts" onclick="toggleAlertsPopup()" style="font-size:11px">🔔</button>
             <button class="icon-btn remove" id="clearLiveBtn" title="Clear live display">✕</button>
             <button class="icon-btn" id="openLiveFullBtn" title="Fullscreen projection">⛶</button>
           </div>
@@ -627,6 +629,28 @@
             onkeydown="if(event.key==='Enter')sendCaption()">
           <button class="btn-sm" style="font-size:10px;padding:3px 8px" onclick="sendCaption()">Send</button>
           <button class="btn-sm" style="font-size:10px;padding:3px 8px" onclick="clearCaption()">Clear Screen</button>
+        </div>
+
+        <!-- Alerts popup -->
+        <div id="alertsPopup" style="display:none;padding:8px 10px;background:var(--deep);border-bottom:1px solid var(--border);flex-direction:column;gap:8px">
+          <div style="display:flex;align-items:center;gap:6px;font-size:11px;color:var(--text-dim);font-weight:700;letter-spacing:.06em;text-transform:uppercase">Nursery Alert</div>
+          <div style="display:flex;align-items:center;gap:6px">
+            <input id="nurseryAlertInput" type="text" placeholder="e.g. Room 3, Child #42…"
+              style="flex:1;font-size:11px;padding:4px 8px;background:var(--card);border:1px solid var(--border-lit);color:var(--text);border-radius:4px;font-family:inherit"
+              onkeydown="if(event.key==='Enter')sendNurseryAlert()">
+            <button class="btn-sm" style="font-size:10px;padding:3px 8px" onclick="sendNurseryAlert()">Send</button>
+            <button class="btn-sm" style="font-size:10px;padding:3px 8px" onclick="clearNurseryAlert()">Hide</button>
+          </div>
+
+          <div style="display:flex;align-items:center;gap:6px;font-size:11px;color:var(--text-dim);font-weight:700;letter-spacing:.06em;text-transform:uppercase;margin-top:4px">Message Alert</div>
+          <div style="display:flex;align-items:center;gap:6px">
+            <input id="messageAlertInput" type="text" placeholder="e.g. Happy Birthday John…"
+              style="flex:1;font-size:11px;padding:4px 8px;background:var(--card);border:1px solid var(--border-lit);color:var(--text);border-radius:4px;font-family:inherit"
+              onkeydown="if(event.key==='Enter')sendMessageAlert()">
+            <button class="btn-sm" style="font-size:10px;padding:3px 8px" onclick="sendMessageAlert()">Send</button>
+            <button class="btn-sm" style="font-size:10px;padding:3px 8px" onclick="clearMessageAlert()">Hide</button>
+          </div>
+          <div id="messageAlertQueue" style="font-size:10px;color:var(--text-dim);display:none"></div>
         </div>
         <div class="verse-canvas" id="liveCanvas" data-theme="sanctuary">
           <div class="verse-bg"></div>

@@ -255,8 +255,12 @@ app.get('/api/render-state', (req, res) => {
 });
 
 app.post('/api/render-state', (req, res) => {
-  currentRenderState = req.body;
-  emitter.emit('render-state', currentRenderState);
+  if (req.body.module === 'alert' || req.body.module === 'caption') {
+    emitter.emit('render-state', req.body);
+  } else {
+    currentRenderState = req.body;
+    emitter.emit('render-state', currentRenderState);
+  }
   res.json({ ok: true });
 });
 

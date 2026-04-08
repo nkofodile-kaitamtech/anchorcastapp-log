@@ -3183,7 +3183,11 @@ function renderBoxThemeToElement(display, themeData, payload = {}) {
     } else if (role === 'ref') {
       const isSong = Array.isArray(payload.lines);
       if (isSong) {
-        content = payload.title ? `${payload.title}${payload.sectionLabel ? ' · ' + payload.sectionLabel : ''}` : (box.text || '');
+        if (payload.showSongMetadata) {
+          content = payload.title ? `${payload.title}${payload.sectionLabel ? ' · ' + payload.sectionLabel : ''}` : (box.text || '');
+        } else {
+          content = '';
+        }
       } else if (payload.scriptureShowReference === false) {
         content = '';
       } else {
@@ -3192,9 +3196,11 @@ function renderBoxThemeToElement(display, themeData, payload = {}) {
         content = dRef ? `${dRef}${payload.translation ? ' · ' + payload.translation : ''}` : (box.text || '');
       }
     } else if (role === 'title') {
-      content = payload.title || payload.name || payload.ref || box.text || '';
+      const isSong = Array.isArray(payload.lines);
+      content = (isSong && !payload.showSongMetadata) ? '' : (payload.title || payload.name || payload.ref || box.text || '');
     } else if (role === 'subtitle') {
-      content = payload.sectionLabel || payload.subtitle || box.text || '';
+      const isSong = Array.isArray(payload.lines);
+      content = (isSong && !payload.showSongMetadata) ? '' : (payload.sectionLabel || payload.subtitle || box.text || '');
     }
     const bgF = box.bgOpacity > 0 && box.bgFill ? `background:${rgbaFromHex(box.bgFill, box.bgOpacity/100)};` : '';
     const bord = box.borderW > 0 ? `border:${Math.max(1, box.borderW*sc)}px solid ${box.borderColor||'#fff'};` : '';
@@ -3355,6 +3361,7 @@ function renderSongLiveDisplay(song, sec, lines, themeData, mode = 'present') {
       subtitle: sec.label || '',
       lines,
       text: lines.join('\n'),
+      showSongMetadata: State.settings?.showSongMetadata === true,
       songTextTransform: _getSongTransform(themeData, sec),
       overlayOptions: getOverlayTextPrefs('song'),
       fontOverrides: {
@@ -5534,6 +5541,77 @@ async function clearCaption() {
   if (document.getElementById('captionInput')) document.getElementById('captionInput').value = '';
   if (window.electronAPI) await window.electronAPI.showCaption({ text: '' });
   toast('💬 Caption cleared');
+}
+
+// ─── ALERTS ───────────────────────────────────────────────────────────────────
+let _nurseryAlertTimer = null;
+
+function toggleAlertsPopup() {
+  const p = document.getElementById('alertsPopup');
+  if (p) p.style.display = p.style.display === 'none' ? 'flex' : 'none';
+}
+
+function _getAlertSettings() {
+  const s = State.settings || {};
+  return {
+    nursery: {
+      enabled:    s.nurseryAlertEnabled !== false,
+      bgColor:    s.nurseryAlertBgColor || '#cc0000',
+      bgOpacity:  s.nurseryAlertBgOpacity ?? 100,
+      position:   s.nurseryAlertPosition || 'bottom-left',
+      fontSize:   s.nurseryAlertFontSize || 48,
+      fontColor:  s.nurseryAlertFontColor || '#ffffff',
+      fontFamily: s.nurseryAlertFontFamily || 'Tahoma',
+      autoRemove: s.nurseryAlertAutoRemove !== false,
+      autoRemoveTime: s.nurseryAlertAutoRemoveTime || 60,
+    },
+    message: {
+      enabled:     s.messageAlertEnabled !== false,
+      bgColor:     s.messageAlertBgColor || '#000000',
+      bgOpacity:   s.messageAlertBgOpacity ?? 100,
+      position:    s.messageAlertPosition || 'top',
+      scrollSpeed: s.messageAlertScrollSpeed ?? 5,
+      fontSize:    s.messageAlertFontSize || 48,
+      fontColor:   s.messageAlertFontColor || '#f5deb3',
+      fontFamily:  s.messageAlertFontFamily || 'Calibri',
+      repeatCount: s.messageAlertRepeatCount || 2,
+    }
+  };
+}
+
+async function sendNurseryAlert() {
+  const text = document.getElementById('nurseryAlertInput')?.value?.trim() || '';
+  if (!text) { toast('Type a nursery alert message first'); return; }
+  const cfg = _getAlertSettings();
+  if (!cfg.nursery.enabled) { toast('Nursery alerts are disabled in Settings'); return; }
+  if (_nurseryAlertTimer) { clearTimeout(_nurseryAlertTimer); _nurseryAlertTimer = null; }
+  const payload = { type: 'nursery', text, ...cfg.nursery };
+  if (window.electronAPI) await window.electronAPI.showAlert(payload);
+  toast(`🔔 Nursery: "${text.slice(0,30)}"`);
+  if (cfg.nursery.autoRemove) {
+    _nurseryAlertTimer = setTimeout(() => { clearNurseryAlert(); }, cfg.nursery.autoRemoveTime * 1000);
+  }
+}
+
+async function clearNurseryAlert() {
+  if (_nurseryAlertTimer) { clearTimeout(_nurseryAlertTimer); _nurseryAlertTimer = null; }
+  if (window.electronAPI) await window.electronAPI.showAlert({ type: 'nursery', text: '' });
+  toast('🔔 Nursery alert cleared');
+}
+
+async function sendMessageAlert() {
+  const text = document.getElementById('messageAlertInput')?.value?.trim() || '';
+  if (!text) { toast('Type a message alert first'); return; }
+  const cfg = _getAlertSettings();
+  if (!cfg.message.enabled) { toast('Message alerts are disabled in Settings'); return; }
+  const payload = { type: 'message', text, ...cfg.message };
+  if (window.electronAPI) await window.electronAPI.showAlert(payload);
+  toast(`🔔 Message: "${text.slice(0,30)}"`);
+}
+
+async function clearMessageAlert() {
+  if (window.electronAPI) await window.electronAPI.showAlert({ type: 'message', text: '' });
+  toast('🔔 Message alert cleared');
 }
 
 // ─── MEDIA ENGINE ─────────────────────────────────────────────────────────────

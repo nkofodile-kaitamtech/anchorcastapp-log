@@ -197,6 +197,38 @@
     .timer-display.overtime { color: #e74c3c; animation: blink 1s infinite; }
     @keyframes blink { 0%,100%{opacity:1} 50%{opacity:.3} }
 
+    .nursery-alert-layer {
+      position: absolute; z-index: 8; display: none;
+      padding: 12px 24px; max-width: 50%;
+      border-radius: 6px; overflow: hidden;
+      animation: alertFadeIn 0.4s ease;
+    }
+    .nursery-alert-layer.active { display: flex; align-items: center; }
+    .nursery-alert-layer.pos-bottom-left  { bottom: 30px; left: 30px; }
+    .nursery-alert-layer.pos-bottom-right { bottom: 30px; right: 30px; }
+    .nursery-alert-layer.pos-top-left     { top: 30px; left: 30px; }
+    .nursery-alert-layer.pos-top-right    { top: 30px; right: 30px; }
+    .nursery-alert-text {
+      font-weight: 700; line-height: 1.3; white-space: nowrap;
+    }
+
+    .message-alert-layer {
+      position: absolute; left: 0; right: 0; z-index: 9;
+      display: none; overflow: hidden; height: auto;
+      padding: 8px 0;
+    }
+    .message-alert-layer.active { display: block; }
+    .message-alert-layer.pos-top    { top: 0; }
+    .message-alert-layer.pos-bottom { bottom: 0; }
+    .message-alert-text {
+      display: inline-block; white-space: nowrap;
+      font-weight: 700; line-height: 1.3;
+      animation: alertScroll linear infinite;
+      padding-left: 100%;
+    }
+    @keyframes alertFadeIn { from { opacity: 0; transform: scale(0.9); } to { opacity: 1; transform: scale(1); } }
+    @keyframes alertScroll { from { transform: translateX(0); } to { transform: translateX(-100%); } }
+
     /* Theme variants */
     body[data-theme="dawn"] .bg {
       background: radial-gradient(ellipse at 40% 50%, #1a0c08 0%, #080010 55%, #000 100%);
@@ -224,6 +256,16 @@
 <div class="timer-layer" id="timerLayer">
   <div class="timer-display" id="timerDisplay">00:00</div>
   <div class="timer-label" id="timerLabel">COUNTDOWN</div>
+</div>
+
+<!-- Nursery alert overlay -->
+<div class="nursery-alert-layer pos-bottom-left" id="nurseryAlertLayer">
+  <div class="nursery-alert-text" id="nurseryAlertText"></div>
+</div>
+
+<!-- Message alert overlay -->
+<div class="message-alert-layer pos-top" id="messageAlertLayer">
+  <div class="message-alert-text" id="messageAlertText"></div>
 </div>
 
 <!-- Fade transition overlay -->
@@ -261,6 +303,10 @@
   const timerLabel  = document.getElementById('timerLabel');
   const fadeOverlay = document.getElementById('fadeOverlay');
   const partBadge   = document.getElementById('partBadge');
+  const nurseryAlertLayer = document.getElementById('nurseryAlertLayer');
+  const nurseryAlertText  = document.getElementById('nurseryAlertText');
+  const messageAlertLayer = document.getElementById('messageAlertLayer');
+  const messageAlertText  = document.getElementById('messageAlertText');
 
 
   function clearProjectionMediaState() {
@@ -339,6 +385,7 @@
     }
     if (role === 'ref') {
       if (isSong) {
+        if (!data.showSongMetadata) return '';
         return data.title ? `${data.title}${data.sectionLabel ? ' · ' + data.sectionLabel : ''}` : (box.text || '');
       }
       if (data.scriptureShowReference === false) return '';
@@ -346,9 +393,11 @@
       return dRef ? `${dRef}${data.translation ? ' · ' + data.translation : ''}` : (box.text || '');
     }
     if (role === 'title') {
+      if (isSong && !data.showSongMetadata) return '';
       return data.title || data.name || box.text || '';
     }
     if (role === 'subtitle') {
+      if (isSong && !data.showSongMetadata) return '';
       return data.sectionLabel || data.subtitle || box.text || '';
     }
     return box.text || '';
@@ -1500,6 +1549,52 @@ function showVerse(data, options = {}) {
       overlayOptions,
     };
   }
+  function handleAlert(data) {
+    if (!data) return;
+    const type = data.type;
+    if (type === 'nursery') {
+      if (!data.text) {
+        nurseryAlertLayer.classList.remove('active');
+        return;
+      }
+      nurseryAlertLayer.className = 'nursery-alert-layer pos-' + (data.position || 'bottom-left');
+      const hex = data.bgColor || '#cc0000';
+      const op = (data.bgOpacity ?? 100) / 100;
+      const r = parseInt(hex.slice(1,3),16), g = parseInt(hex.slice(3,5),16), b = parseInt(hex.slice(5,7),16);
+      nurseryAlertLayer.style.background = `rgba(${r},${g},${b},${op})`;
+      nurseryAlertText.style.fontFamily = `'${data.fontFamily || 'Tahoma'}', sans-serif`;
+      nurseryAlertText.style.fontSize = `clamp(18px, ${(data.fontSize || 48) / 19.2}vw, ${(data.fontSize || 48) * 1.2}px)`;
+      nurseryAlertText.style.color = data.fontColor || '#ffffff';
+      nurseryAlertText.textContent = data.text;
+      nurseryAlertLayer.classList.add('active');
+    } else if (type === 'message') {
+      if (!data.text) {
+        messageAlertLayer.classList.remove('active');
+        messageAlertText.style.animation = 'none';
+        return;
+      }
+      messageAlertLayer.className = 'message-alert-layer pos-' + (data.position || 'top');
+      const hex = data.bgColor || '#000000';
+      const op = (data.bgOpacity ?? 100) / 100;
+      const r = parseInt(hex.slice(1,3),16), g = parseInt(hex.slice(3,5),16), b = parseInt(hex.slice(5,7),16);
+      messageAlertLayer.style.background = `rgba(${r},${g},${b},${op})`;
+      messageAlertText.style.fontFamily = `'${data.fontFamily || 'Calibri'}', sans-serif`;
+      messageAlertText.style.fontSize = `clamp(18px, ${(data.fontSize || 48) / 19.2}vw, ${(data.fontSize || 48) * 1.2}px)`;
+      messageAlertText.style.color = data.fontColor || '#f5deb3';
+      messageAlertText.textContent = data.text;
+      const speed = Math.max(1, 11 - (data.scrollSpeed || 5));
+      const repeats = data.repeatCount || 2;
+      const dur = speed * 3;
+      messageAlertText.style.animation = 'none';
+      void messageAlertText.offsetWidth;
+      messageAlertText.style.animation = `alertScroll ${dur}s linear ${repeats}`;
+      messageAlertLayer.classList.add('active');
+      messageAlertText.addEventListener('animationend', () => {
+        messageAlertLayer.classList.remove('active');
+      }, { once: true });
+    }
+  }
+
   function dispatchRenderState(rawState) {
     const state = normalizeRenderState(rawState);
     lastRenderState = state;
@@ -1521,6 +1616,9 @@ function showVerse(data, options = {}) {
       case 'created-slide':
         showCreatedSlide(state.payload || {});
         break;
+      case 'alert':
+        handleAlert(state.payload || {});
+        return;
       case 'clear':
       default:
         clearVerse();
@@ -1543,6 +1641,7 @@ function showVerse(data, options = {}) {
       captionText.textContent = data.text || '';
       captionLayer.classList.toggle('active', !!data.text);
     });
+    window.electronAPI.on('show-alert', handleAlert);
     window.electronAPI.getCurrentRenderState?.().then(dispatchRenderState).catch(() => {});
   } else {
     fetch('/api/render-state').then(r => r.json()).then(state => {
