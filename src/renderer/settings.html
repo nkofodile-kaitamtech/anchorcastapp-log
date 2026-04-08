@@ -826,7 +826,8 @@ YOUR</textarea>
           <div class="form-group">
             <label class="form-label">Text Alignment</label>
             <select class="form-select" id="scriptureTextAlign">
-              <option value="center" selected>Center</option>
+              <option value="" selected>Use Theme Default</option>
+              <option value="center">Center</option>
               <option value="left">Left</option>
               <option value="right">Right</option>
             </select>
@@ -834,9 +835,10 @@ YOUR</textarea>
           <div class="form-group">
             <label class="form-label">Vertical Align</label>
             <select class="form-select" id="scriptureVerticalAlign">
+              <option value="" selected>Use Theme Default</option>
               <option value="top">Top</option>
               <option value="center">Center</option>
-              <option value="bottom" selected>Bottom</option>
+              <option value="bottom">Bottom</option>
             </select>
           </div>
         </div>
@@ -2202,8 +2204,8 @@ async function saveSettings() {
       scriptureUnderline:     document.getElementById('scriptureUnderline')?.checked ?? false,
       scriptureFontOpacity:   parseInt(document.getElementById('scriptureFontOpacity')?.value || '100'),
       scriptureLineSpacing:   parseFloat(document.getElementById('scriptureLineSpacing')?.value || '1.4'),
-      scriptureTextAlign:     document.getElementById('scriptureTextAlign')?.value || 'center',
-      scriptureVerticalAlign: document.getElementById('scriptureVerticalAlign')?.value || 'bottom',
+      scriptureTextAlign:     document.getElementById('scriptureTextAlign')?.value || '',
+      scriptureVerticalAlign: document.getElementById('scriptureVerticalAlign')?.value || '',
       scriptureOutlineStyle:  document.getElementById('scriptureOutlineStyle')?.value || 'outer',
       scriptureOutlineColor:  document.getElementById('scriptureOutlineColor')?.value || '#000000',
       scriptureOutlineJoin:   document.getElementById('scriptureOutlineJoin')?.value || 'round',
@@ -2599,8 +2601,8 @@ function resetScriptureFontDefaults() {
   document.getElementById('scriptureUnderline').checked = false;
   document.getElementById('scriptureFontOpacity').value = '100';
   document.getElementById('scriptureLineSpacing').value = '1.4';
-  document.getElementById('scriptureTextAlign').value = 'center';
-  document.getElementById('scriptureVerticalAlign').value = 'bottom';
+  document.getElementById('scriptureTextAlign').value = '';
+  document.getElementById('scriptureVerticalAlign').value = '';
   document.getElementById('scriptureOutlineStyle').value = 'outer';
   document.getElementById('scriptureOutlineColor').value = '#000000';
   document.getElementById('scriptureOutlineJoin').value = 'round';
