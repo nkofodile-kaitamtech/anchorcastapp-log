@@ -2532,6 +2532,236 @@ function buildVerseHTML(book, chapter, verse, ref) {
   `;
 }
 
+function buildVerseRangeText(book, chapter, startVerse, endVerse) {
+  const parts = [];
+  for (let v = startVerse; v <= endVerse; v++) {
+    const t = getVerseText(book, chapter, v);
+    if (t) parts.push({ verse: v, text: t });
+  }
+  return parts;
+}
+
+function buildVerseRangeHTML(book, chapter, startVerse, endVerse, ref) {
+  const verses = buildVerseRangeText(book, chapter, startVerse, endVerse);
+  if (!verses.length) return null;
+  const transform = _getScriptureTransform();
+  const body = verses.map(v =>
+    `<span class="verse-sup">${v.verse}</span>${v.text}`
+  ).join('  ');
+  return `
+    <div class="verse-ref-label">${ref} &nbsp;·&nbsp; ${State.currentTranslation}</div>
+    <div class="verse-body-text" style="text-transform:${transform}">${body}</div>
+    <div class="verse-trans-label">${State.currentTranslation} &nbsp;·&nbsp; ${ref}</div>
+  `;
+}
+
+function presentVerseRange(book, chapter, startVerse, endVerse, ref, options = {}) {
+  const html = buildVerseRangeHTML(book, chapter, startVerse, endVerse, ref);
+  if (!html) { toast(`⚠ Verses not found: ${ref}`); return; }
+
+  const verses = buildVerseRangeText(book, chapter, startVerse, endVerse);
+  const combinedText = verses.map(v => v.text).join('  ');
+  const combinedTextWithNums = verses.map(v => `${v.verse} ${v.text}`).join('  ');
+
+  State.previewVerse = { book, chapter, verse: startVerse, endVerse, ref };
+  State.liveContentType = 'scripture';
+
+  const parts = (options.parts || [combinedText]).filter(Boolean);
+  const partIdx = 0;
+  State.versePartIdx = partIdx;
+  State.verseParts = parts;
+  _updateVersePartIndicator(1, parts.length);
+
+  const display = document.getElementById('previewDisplay');
+  const empty   = document.getElementById('previewEmpty');
+  display.innerHTML = html;
+  display.style.display = 'flex';
+  empty.style.display = 'none';
+  _renderVersePaginationControls();
+  _syncVerseCardActiveState();
+  try { highlightVerseRow(startVerse); } catch (_) {}
+
+  if (State.isAutoMode || State.isLive) {
+    _updateLiveDisplayRange(book, chapter, startVerse, endVerse, ref, verses);
+    if (State.isLive) _syncProjectionRange(book, chapter, startVerse, endVerse, ref, verses);
+  }
+
+  if (!options.silent) toast(`👁 Preview: ${ref}`);
+  try { _updatePreviewNavArrows(); } catch (_) {}
+  if (State.isLive) setTimeout(_syncRemoteLiveState, 200);
+}
+
+function _updateLiveDisplayRange(book, chapter, startVerse, endVerse, ref, verses) {
+  State.liveVerse = { book, chapter, verse: startVerse, endVerse, ref, rangeVerses: verses };
+  const display = document.getElementById('liveDisplay');
+  const empty   = document.getElementById('liveEmpty');
+  if (!display) return;
+
+  const liveSurface = getLiveTextTarget('scripture');
+  const textTarget = liveSurface.host || display;
+  if (!liveSurface.overlay) {
+    display.style.padding  = '';
+    display.style.position = '';
+  }
+
+  const t = getActiveThemeData();
+  if (!liveSurface.overlay && t && !t?.boxes?.length) _applyLiveThemeBackground(display, t);
+  const transform = document.documentElement.style.getPropertyValue('--theme-text-transform') || _getScriptureTransform();
+
+  const sfs = State.settings || {};
+  const showVerseNums = (sfs.showVerseNumbers !== false) && (t?.showVerseNum !== false);
+  const combinedText = verses.map(v => {
+    const num = showVerseNums ? `<span class="verse-sup">${v.verse}</span>` : '';
+    return num + v.text;
+  }).join('  ');
+
+  if (t?.boxes?.length) {
+    const boxHost = liveSurface.overlay ? textTarget : (() => {
+      display.style.cssText = 'display:flex;align-items:center;justify-content:center;padding:0;position:relative;overflow:hidden;background:#000';
+      _applyLiveThemeBackground(display, t);
+      return getLiveThemeTextHost(display);
+    })();
+    const plainText = verses.map(v => v.text).join('  ');
+    const _scrSfs = State.settings || {};
+    renderBoxThemeToElement(boxHost, t, {
+      ref, verse: startVerse,
+      translation: State.currentTranslation,
+      text: plainText,
+      showVerseNumbers: showVerseNums,
+      scriptureShowReference: _scrSfs.scriptureShowReference !== false,
+      scriptureTextTransform: _getScriptureTransform(),
+      rangeVerses: verses,
+      fontOverrides: {
+        fontFamily: _scrSfs.scriptureFontFamily, fontSize: _scrSfs.scriptureFontSize,
+        fontColor: _scrSfs.scriptureFontColor, fontStyle: _scrSfs.scriptureFontStyle,
+        lineSpacing: _scrSfs.scriptureLineSpacing, textAlign: _scrSfs.scriptureTextAlign,
+        underline: _scrSfs.scriptureUnderline, fontOpacity: _scrSfs.scriptureFontOpacity,
+        outlineStyle: _scrSfs.scriptureOutlineStyle, outlineColor: _scrSfs.scriptureOutlineColor,
+        outlineWidth: _scrSfs.scriptureOutlineWidth, outlineOpacity: _scrSfs.scriptureOutlineOpacity,
+        shadowEnabled: _scrSfs.scriptureShadowEnabled, shadowColor: _scrSfs.scriptureShadowColor,
+        shadowBlur: _scrSfs.scriptureShadowBlur, shadowX: _scrSfs.scriptureShadowX, shadowY: _scrSfs.scriptureShadowY,
+        shadowOpacity: _scrSfs.scriptureShadowOpacity,
+        marginTop: _scrSfs.scriptureMarginTop, marginBottom: _scrSfs.scriptureMarginBottom,
+        marginLeft: _scrSfs.scriptureMarginLeft, marginRight: _scrSfs.scriptureMarginRight,
+        verticalAlign: _scrSfs.scriptureVerticalAlign,
+      },
+    });
+    if (empty) empty.style.display = 'none';
+    return;
+  }
+
+  const sfAlign  = sfs.scriptureTextAlign || 'center';
+  const sfVAlign = sfs.scriptureVerticalAlign || 'bottom';
+  const ldW = display.clientWidth || 450;
+  const ldScale = Math.min(1, ldW / 1920);
+  const sfSize   = sfs.scriptureFontSize || 80;
+  const scaledFs = Math.round(sfSize * ldScale);
+  const fontStyle = sfs.scriptureFontStyle || 'bold';
+  const fontWeight = (fontStyle === 'bold' || fontStyle === 'bold-italic') ? 'bold' : 'normal';
+  const fontItalic = (fontStyle === 'italic' || fontStyle === 'bold-italic') ? 'italic' : 'normal';
+  const ls = sfs.scriptureLineSpacing || 1.4;
+
+  let outline = '';
+  const outStyle = sfs.scriptureOutlineStyle || 'outer';
+  if (outStyle !== 'none') {
+    const ow = Math.max(1, (sfs.scriptureOutlineWidth ?? 12) * ldScale);
+    const oc = sfs.scriptureOutlineColor || '#000';
+    const oo = (sfs.scriptureOutlineOpacity ?? 100) / 100;
+    const r = parseInt(oc.slice(1,3),16)||0, g = parseInt(oc.slice(3,5),16)||0, b = parseInt(oc.slice(5,7),16)||0;
+    outline = `-webkit-text-stroke:${ow}px rgba(${r},${g},${b},${oo});paint-order:stroke fill;`;
+  }
+
+  let shadow = 'text-shadow:none;';
+  if (sfs.scriptureShadowEnabled !== false) {
+    const sx = ((sfs.scriptureShadowX ?? 2) * ldScale).toFixed(1);
+    const sy = ((sfs.scriptureShadowY ?? 2) * ldScale).toFixed(1);
+    const sb = ((sfs.scriptureShadowBlur ?? 8) * ldScale).toFixed(1);
+    const so = (sfs.scriptureShadowOpacity ?? 80) / 100;
+    const sc = sfs.scriptureShadowColor || '#000';
+    const sr = parseInt(sc.slice(1,3),16)||0, sg = parseInt(sc.slice(3,5),16)||0, sbb = parseInt(sc.slice(5,7),16)||0;
+    shadow = `text-shadow:${sx}px ${sy}px ${sb}px rgba(${sr},${sg},${sbb},${so});`;
+  }
+
+  const mT = Math.round((sfs.scriptureMarginTop ?? 22) * ldScale);
+  const mB = Math.round((sfs.scriptureMarginBottom ?? 22) * ldScale);
+  const mL = Math.round((sfs.scriptureMarginLeft ?? 200) * ldScale);
+  const mR = Math.round((sfs.scriptureMarginRight ?? 200) * ldScale);
+
+  const showRef = sfs.scriptureShowReference !== false;
+  const refPos = sfs.scriptureRefPosition || 'top';
+  const refHtml = showRef ? `<div class="verse-ref-label" style="order:${refPos==='bottom'?'2':'0'}">${ref} · ${State.currentTranslation}</div>` : '';
+
+  const vAlignMap = { top: 'flex-start', center: 'center', bottom: 'flex-end' };
+  const bodyStyle = `font-size:${scaledFs}px;font-weight:${fontWeight};font-style:${fontItalic};text-align:${sfAlign};line-height:${ls};text-transform:${transform};max-width:none;${outline}${shadow}`;
+
+  textTarget.innerHTML = `
+    ${refPos !== 'bottom' ? refHtml : ''}
+    <div class="verse-body-text" style="${bodyStyle};order:1">${combinedText}</div>
+    ${refPos === 'bottom' ? refHtml : ''}
+  `;
+  display.style.display = 'flex';
+  display.style.padding = `${mT}px ${mR}px ${mB}px ${mL}px`;
+  display.style.justifyContent = vAlignMap[sfVAlign] || 'flex-end';
+  if (empty) empty.style.display = 'none';
+}
+
+function _syncProjectionRange(book, chapter, startVerse, endVerse, ref, verses) {
+  if (!window.electronAPI && !State.isProjectionOpen) return;
+
+  const sfs = State.settings || {};
+  const showVerseNums = sfs.showVerseNumbers !== false;
+  const themeData = getActiveThemeData();
+
+  const combinedTextPlain = verses.map(v => v.text).join('  ');
+
+  const versePayload = {
+    book, chapter, verse: startVerse, endVerse, ref,
+    text: combinedTextPlain,
+    rangeVerses: verses,
+    translation: State.currentTranslation,
+    theme: State.currentTheme,
+    themeData,
+    partIdx: 0, partTotal: 1,
+    showVerseNumbers: showVerseNums,
+    scriptureRefPosition: sfs.scriptureRefPosition || 'top',
+    scriptureRefLocation: sfs.scriptureRefLocation || 'each',
+    scriptureShowReference: sfs.scriptureShowReference !== false,
+    scriptureTextTransform: _getScriptureTransform(),
+    overlayOptions: getOverlayTextPrefs('scripture'),
+    scriptureFont: {
+      fontFamily:      sfs.scriptureFontFamily || 'Calibri',
+      fontSize:        sfs.scriptureFontSize || 80,
+      fontColor:       sfs.scriptureFontColor || '#ffffff',
+      fontStyle:       sfs.scriptureFontStyle || 'bold',
+      underline:       !!sfs.scriptureUnderline,
+      fontOpacity:     sfs.scriptureFontOpacity ?? 100,
+      lineSpacing:     sfs.scriptureLineSpacing || 1.4,
+      textAlign:       sfs.scriptureTextAlign || 'center',
+      verticalAlign:   sfs.scriptureVerticalAlign || 'bottom',
+      outlineStyle:    sfs.scriptureOutlineStyle || 'outer',
+      outlineColor:    sfs.scriptureOutlineColor || '#000000',
+      outlineJoin:     sfs.scriptureOutlineJoin || 'round',
+      outlineWidth:    sfs.scriptureOutlineWidth ?? 12,
+      outlineOpacity:  sfs.scriptureOutlineOpacity ?? 100,
+      shadowEnabled:   sfs.scriptureShadowEnabled !== false,
+      shadowColor:     sfs.scriptureShadowColor || '#000000',
+      shadowBlur:      sfs.scriptureShadowBlur ?? 8,
+      shadowX:         sfs.scriptureShadowX ?? 2,
+      shadowY:         sfs.scriptureShadowY ?? 2,
+      shadowOpacity:   sfs.scriptureShadowOpacity ?? 80,
+      marginTop:       sfs.scriptureMarginTop ?? 22,
+      marginBottom:    sfs.scriptureMarginBottom ?? 22,
+      marginLeft:      sfs.scriptureMarginLeft ?? 200,
+      marginRight:     sfs.scriptureMarginRight ?? 200,
+    },
+  };
+  if (window.electronAPI) {
+    window.electronAPI.projectVerse(versePayload);
+  } else {
+    _webPostRenderState('scripture', versePayload);
+  }
+}
+
 function presentVerse(book, chapter, verse, ref, options = {}) {
   const html = buildVerseHTML(book, chapter, verse, ref);
   if (!html) { toast(`⚠ Verse not found: ${ref}`); return; }
@@ -2821,10 +3051,18 @@ function renderBoxThemeToElement(display, themeData, payload = {}) {
     const fs = Math.max(7, fittedFontSize * sc) + 'px';
     let content = box.text || '';
     if (role === 'main') {
-      content = Array.isArray(payload.lines) ? payload.lines.join('\n') : (payload.text ?? box.text ?? '');
       const isSong = Array.isArray(payload.lines);
-      if (!isSong && payload.showVerseNumbers !== false && payload.verse) {
-        content = payload.verse + ' ' + content;
+      if (!isSong && payload.rangeVerses && payload.rangeVerses.length > 0) {
+        const showNums = payload.showVerseNumbers !== false;
+        content = payload.rangeVerses.map(v => {
+          const num = showNums ? v.verse + ' ' : '';
+          return num + v.text;
+        }).join('  ');
+      } else {
+        content = isSong ? payload.lines.join('\n') : (payload.text ?? box.text ?? '');
+        if (!isSong && payload.showVerseNumbers !== false && payload.verse) {
+          content = payload.verse + ' ' + content;
+        }
       }
     } else if (role === 'ref') {
       const isSong = Array.isArray(payload.lines);
@@ -3301,9 +3539,15 @@ function sendPreviewToLive() {
   }
   if (!State.previewVerse) { toast('⚠ Select a verse in Preview first'); return; }
   if (!State.isLive) _setLiveOn();
-  const { book, chapter, verse, ref } = State.previewVerse;
-  updateLiveDisplay(book, chapter, verse, ref);
-  syncProjection();
+  const { book, chapter, verse, ref, endVerse } = State.previewVerse;
+  if (endVerse) {
+    const verses = buildVerseRangeText(book, chapter, verse, endVerse);
+    _updateLiveDisplayRange(book, chapter, verse, endVerse, ref, verses);
+    _syncProjectionRange(book, chapter, verse, endVerse, ref, verses);
+  } else {
+    updateLiveDisplay(book, chapter, verse, ref);
+    syncProjection();
+  }
   toast(`📺 Live: ${ref}`);
 }
 
@@ -3460,7 +3704,13 @@ async function _syncCurrentProjection() {
   if (!window.electronAPI && !State.isProjectionOpen) return;
   try {
     if (State.liveContentType === 'scripture') {
-      syncProjection();
+      const pv = State.previewVerse || State.liveVerse;
+      if (pv?.endVerse) {
+        const rv = buildVerseRangeText(pv.book, pv.chapter, pv.verse, pv.endVerse);
+        _syncProjectionRange(pv.book, pv.chapter, pv.verse, pv.endVerse, pv.ref, rv);
+      } else {
+        syncProjection();
+      }
     } else if (State.liveContentType === 'song' && State.currentSongId != null) {
       const song = (State.songs || []).find(s => String(s.id) === String(State.currentSongId));
       if (song) await sendSongToProjection(song, State.currentSongSlideIdx ?? 0);
@@ -3606,8 +3856,12 @@ function _remotePresentVerse(book, chapter, verse, ref) {
 
 function refreshCanvases() {
   if (State.previewVerse && State.currentTab !== 'song' && State.currentTab !== 'media' && State.currentTab !== 'pres' && State.currentTab !== 'theme') {
-    const { book, chapter, verse, ref } = State.previewVerse;
-    presentVerse(book, chapter, verse, ref, { parts: State.verseParts || undefined, partIdx: State.versePartIdx || 0, silent: true });
+    const { book, chapter, verse, ref, endVerse } = State.previewVerse;
+    if (endVerse) {
+      presentVerseRange(book, chapter, verse, endVerse, ref, { silent: true });
+    } else {
+      presentVerse(book, chapter, verse, ref, { parts: State.verseParts || undefined, partIdx: State.versePartIdx || 0, silent: true });
+    }
   }
 
   if (!State.isLive || !State.liveContentType) return;  // FIX: null liveContentType = nothing to refresh
@@ -3625,9 +3879,15 @@ function refreshCanvases() {
   }
 
   if (State.liveContentType === 'scripture' && State.liveVerse) {
-    const { book, chapter, verse, ref } = State.liveVerse;
-    updateLiveDisplay(book, chapter, verse, ref);
-    syncProjection();
+    const { book, chapter, verse, ref, endVerse } = State.liveVerse;
+    if (endVerse) {
+      const rv = buildVerseRangeText(book, chapter, verse, endVerse);
+      _updateLiveDisplayRange(book, chapter, verse, endVerse, ref, rv);
+      _syncProjectionRange(book, chapter, verse, endVerse, ref, rv);
+    } else {
+      updateLiveDisplay(book, chapter, verse, ref);
+      syncProjection();
+    }
     return;
   }
 
@@ -4483,7 +4743,6 @@ function handleSearchInput(val) {
   if (chapterNav) chapterNav.style.display = '';
   if (!val) return;
 
-  // ── Try full reference  e.g. "John 3:16" or "John 3 16" ──────────────────
   const fullRef = BibleDB.parseReference(val);
   if (fullRef) {
     State.currentBook    = fullRef.book;
@@ -4491,7 +4750,10 @@ function handleSearchInput(val) {
     document.getElementById('chapterNavTitle').textContent =
       `${State.currentBook} ${State.currentChapter}`;
     renderSearchResults();
-    // Highlight and scroll to specific verse after render
+    if (fullRef.endVerse) {
+      const rangeRef = `${fullRef.book} ${fullRef.chapter}:${fullRef.verse}-${fullRef.endVerse}`;
+      presentVerseRange(fullRef.book, fullRef.chapter, fullRef.verse, fullRef.endVerse, rangeRef, { silent: true });
+    }
     setTimeout(() => highlightVerseRow(fullRef.verse), 80);
     return;
   }
@@ -4549,8 +4811,13 @@ function smartSearch(val, options = {}) {
     State.searchQuery = trimmed;
     try { renderSearchResults(); } catch (_) {}
     const verse = ref.verse || 1;
-    const fullRef = `${ref.book} ${ref.chapter}:${verse}`;
-    presentVerse(ref.book, ref.chapter, verse, fullRef);
+    if (ref.endVerse) {
+      const rangeRef = `${ref.book} ${ref.chapter}:${ref.verse}-${ref.endVerse}`;
+      presentVerseRange(ref.book, ref.chapter, ref.verse, ref.endVerse, rangeRef);
+    } else {
+      const fullRef = `${ref.book} ${ref.chapter}:${verse}`;
+      presentVerse(ref.book, ref.chapter, verse, fullRef);
+    }
     try { highlightVerseRow(verse); } catch (_) {}
     if (sendLive) {
       State.isLive = true;

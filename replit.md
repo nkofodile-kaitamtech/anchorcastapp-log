@@ -145,6 +145,15 @@ The remote control page is served at `/remote` from `server.js`. Architecture:
 - `resetScriptureFontDefaults()` restores EasyWorship-matching factory values
 - Web mode: `electron-shim.js` passes save options (themeOnly, changedKeys) through to server SSE events for consistent behavior with Electron mode
 
+### Verse Range Support
+- Typing a range like "Gen 1:1-4" or "John 3:16-18" (supports `-`, `–`, `—` dashes) in the search bar displays all verses in that range with inline superscript verse numbers
+- `parseReference()` in `bible.js` returns `{book, chapter, verse, endVerse}` for ranges; single-verse ranges (e.g. "Gen 1:1-1") fall back to normal single-verse behavior
+- `buildVerseRangeText()` fetches array of `{verse, text}` objects; `buildVerseRangeHTML()` renders preview with `<span class="verse-sup">` superscript numbers
+- `presentVerseRange()` updates preview, live display, and projection; `_updateLiveDisplayRange()` handles live panel; `_syncProjectionRange()` sends `rangeVerses` array to projection
+- All paths are range-aware: `handleSearchInput`, `smartSearch`, `sendPreviewToLive`, `refreshCanvases`, `_syncCurrentProjection`
+- Projection `showVerse()` and `getBoxContent()` both handle `data.rangeVerses` for inline superscript verse number rendering in both standard and box-based themes
+- `State.previewVerse` and `State.liveVerse` store `endVerse` when a range is active; `rangeVerses` array stored in `State.liveVerse`
+
 ### Desktop-only features (unavailable in web mode)
 - NDI video output (requires native C++ addon)
 - Local Whisper transcription (requires Python + GPU)

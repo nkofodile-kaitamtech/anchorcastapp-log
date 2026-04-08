@@ -360,6 +360,15 @@ function getAvailableChapters(book) {
 function parseReference(text) {
   if (!text) return null;
   text = text.trim();
+  const mRange = text.match(/^((?:\d\s?)?[a-zA-Z]+(?:\s[a-zA-Z]+)?)\s+(\d+)[:\s.]+(\d+)\s*[-–—]\s*(\d+)$/i);
+  if (mRange) {
+    const idx = bookNameToIndex(mRange[1]);
+    if (idx !== null) {
+      const startV = +mRange[3], endV = +mRange[4];
+      if (endV > startV) return { bookIdx: idx, book: indexToBookName(idx), chapter: +mRange[2], verse: startV, endVerse: endV };
+      if (endV === startV) return { bookIdx: idx, book: indexToBookName(idx), chapter: +mRange[2], verse: startV };
+    }
+  }
   const m = text.match(/^((?:\d\s?)?[a-zA-Z]+(?:\s[a-zA-Z]+)?)\s+(\d+)[:\s.]+(\d+)$/i);
   if (m) {
     const idx = bookNameToIndex(m[1]);
