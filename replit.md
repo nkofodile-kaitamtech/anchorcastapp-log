@@ -106,6 +106,16 @@ The remote control page is served at `/remote` from `server.js`. Architecture:
 - `pres-bible-search` uses `getBibleSearchDirs()` to find translations in all search dirs (not just hardcoded legacy path)
 - Genius API key read from `process.env.GENIUS_API_KEY` (not hardcoded); `genius-search` handler returns clear error if key is missing
 
+### BrowserWindow Anti-Flash Convention (main.js)
+All 11 `BrowserWindow` instances use the same anti-flash pattern:
+1. `show: false` in constructor options — prevents blank white frame before HTML loads
+2. `win.once('ready-to-show', () => { try { win.show(); } catch(e) {} })` — reveals only after content is painted
+3. `loadURL` via `rendererPort` (with `loadFile` fallback) — ensures Web APIs (getUserMedia, SpeechRecognition), CSP, and CORS behave consistently
+- **Splash**: `show: false` + `ready-to-show` reveal; created before renderer server so typically uses `loadFile` branch
+- **Main**: `show: false` + custom `did-finish-load` reveal with splash timing
+- **Projection**: `show: false` + `ready-to-show` + `did-finish-load` for render state sync
+- **All secondary windows** (history, settings, bible manager, adaptive management, help, song manager, theme designer, presentation editor): `show: false` + `ready-to-show` + `loadURL`/`loadFile` conditional
+
 ### Code Quality (main.js)
 - All IPC handlers are top-level peers (no nested/interleaved handlers inside for-loops)
 - Shared helpers: `nodeToWeb()` (Node→Web ReadableStream), `STOPWORDS` set — defined once at module level
