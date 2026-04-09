@@ -609,27 +609,8 @@
           </div>
         </div>
 
-        <!-- Timer popup -->
-        <div id="timerPopup" style="display:none;padding:8px 10px;background:var(--deep);border-bottom:1px solid var(--border);gap:6px;flex-wrap:wrap;align-items:center">
-          <select id="timerMode" class="trans-select" style="font-size:10px;padding:3px 6px">
-            <option value="countdown">Countdown</option>
-            <option value="countup">Count Up</option>
-          </select>
-          <button class="btn-sm" onclick="adjustTimerSize(-1)" title="Decrease size" style="font-size:12px;padding:2px 7px;font-weight:700;line-height:1">−</button>
-          <input id="timerMinutes" type="number" min="0" max="120" value="5"
-            style="width:42px;font-size:10px;padding:3px 5px;background:var(--card);border:1px solid var(--border-lit);color:var(--text);border-radius:4px;font-family:inherit;text-align:center">
-          <span style="font-size:10px;color:var(--text-dim)">min</span>
-          <button class="btn-sm" onclick="adjustTimerSize(1)" title="Increase size" style="font-size:12px;padding:2px 7px;font-weight:700;line-height:1">+</button>
-          <input id="timerLabelInput" type="text" placeholder="Label…" value="SERVICE STARTS"
-            style="flex:1;min-width:60px;font-size:10px;padding:3px 6px;background:var(--card);border:1px solid var(--border-lit);color:var(--text);border-radius:4px;font-family:inherit">
-          <div style="display:flex;gap:2px;border:1px solid var(--border-lit);border-radius:4px;overflow:hidden">
-            <button class="btn-sm" id="timerPosCenter" onclick="setTimerPosition('center')" title="Centre" style="font-size:9px;padding:3px 6px;border-radius:0;border:none">Centre</button>
-            <button class="btn-sm" id="timerPosTop" onclick="setTimerPosition('top')" title="Top" style="font-size:9px;padding:3px 6px;border-radius:0;border:none;border-left:1px solid var(--border-lit);border-right:1px solid var(--border-lit)">Top</button>
-            <button class="btn-sm" id="timerPosEdge" onclick="setTimerPosition('edge')" title="Top-right corner" style="font-size:9px;padding:3px 6px;border-radius:0;border:none">Edge</button>
-          </div>
-          <button class="btn-sm" id="timerStartBtn" style="font-size:10px;padding:3px 8px" onclick="startProjectionTimer()">▶ Start</button>
-          <button class="btn-sm" id="timerStopBtn"  style="font-size:10px;padding:3px 8px" onclick="stopProjectionTimer()">⏹ Stop</button>
-        </div>
+        <!-- Timer popup (legacy inline — hidden, replaced by modal) -->
+        <div id="timerPopup" style="display:none"></div>
 
         <!-- Alerts popup -->
         <div id="alertsPopup" style="display:none;padding:8px 10px;background:var(--deep);border-bottom:1px solid var(--border);flex-direction:column;gap:8px;position:relative;z-index:10">
@@ -712,6 +693,51 @@
   <div class="proj-inner" id="projInner">
     <div style="font-size:80px;opacity:0.08;font-family:'Cinzel',serif">✝</div>
     <div style="color:#555;font-size:18px;margin-top:20px">No verse selected</div>
+  </div>
+</div>
+
+<!-- ── COUNTDOWN TIMER MODAL ─────────────────────────────────────────── -->
+<div class="modal-overlay" id="timerOverlay">
+  <div class="modal" style="max-width:480px">
+    <div class="modal-header">
+      <div class="modal-title">⏱ Countdown Timer</div>
+      <button class="icon-btn remove" id="timerModalClose" onclick="closeModal('timerOverlay')">✕</button>
+    </div>
+    <div class="modal-body" style="padding:18px 22px">
+      <div style="display:flex;align-items:center;gap:10px;margin-bottom:16px">
+        <label style="font-size:12px;color:var(--text-sub);white-space:nowrap">Mode</label>
+        <select id="timerMode" class="trans-select" style="font-size:12px;padding:5px 8px;flex:1">
+          <option value="countdown">Countdown</option>
+          <option value="countup">Count Up</option>
+        </select>
+      </div>
+      <div style="display:flex;align-items:center;gap:10px;margin-bottom:16px">
+        <label style="font-size:12px;color:var(--text-sub);white-space:nowrap">Duration</label>
+        <button class="btn-sm" onclick="adjustTimerSize(-1)" title="Decrease" style="font-size:14px;padding:4px 10px;font-weight:700">−</button>
+        <input id="timerMinutes" type="number" min="0" max="120" value="5"
+          style="width:56px;font-size:14px;padding:5px 8px;background:var(--card);border:1px solid var(--border-lit);color:var(--text);border-radius:4px;font-family:inherit;text-align:center">
+        <span style="font-size:12px;color:var(--text-dim)">min</span>
+        <button class="btn-sm" onclick="adjustTimerSize(1)" title="Increase" style="font-size:14px;padding:4px 10px;font-weight:700">+</button>
+      </div>
+      <div style="display:flex;align-items:center;gap:10px;margin-bottom:16px">
+        <label style="font-size:12px;color:var(--text-sub);white-space:nowrap">Label</label>
+        <input id="timerLabelInput" type="text" placeholder="Label…" value="SERVICE STARTS"
+          style="flex:1;font-size:12px;padding:5px 8px;background:var(--card);border:1px solid var(--border-lit);color:var(--text);border-radius:4px;font-family:inherit">
+      </div>
+      <div style="display:flex;align-items:center;gap:10px;margin-bottom:6px">
+        <label style="font-size:12px;color:var(--text-sub);white-space:nowrap">Position</label>
+        <div style="display:flex;gap:0;border:1px solid var(--border-lit);border-radius:6px;overflow:hidden;flex:1">
+          <button class="btn-sm" id="timerPosCenter" onclick="setTimerPosition('center')" title="Centre" style="flex:1;font-size:11px;padding:5px 8px;border-radius:0;border:none">Centre</button>
+          <button class="btn-sm" id="timerPosTop" onclick="setTimerPosition('top')" title="Top" style="flex:1;font-size:11px;padding:5px 8px;border-radius:0;border:none;border-left:1px solid var(--border-lit);border-right:1px solid var(--border-lit)">Top</button>
+          <button class="btn-sm" id="timerPosEdge" onclick="setTimerPosition('edge')" title="Top-right corner" style="flex:1;font-size:11px;padding:5px 8px;border-radius:0;border:none">Edge</button>
+        </div>
+      </div>
+    </div>
+    <div class="modal-footer">
+      <button class="btn-cancel" onclick="closeModal('timerOverlay')">Close</button>
+      <button class="btn-save" id="timerStartBtn" onclick="startProjectionTimer()" style="background:var(--card);color:var(--text);border:1px solid var(--border-lit)">▶ Start</button>
+      <button class="btn-save" id="timerStopBtn" onclick="stopProjectionTimer()" style="background:var(--card);color:var(--text);border:1px solid var(--border-lit)">⏹ Stop</button>
+    </div>
   </div>
 </div>
 

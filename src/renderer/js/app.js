@@ -559,7 +559,7 @@ function wmAction(id) {
     case 'schedule-import': if (typeof importSchedule === 'function') importSchedule(); break;
     case 'preferences':     openSettings(); break;
     case 'sermon-notes':    showModal('notesOverlay'); break;
-    case 'countdown-timer': toggleTimerPopup(); break;
+    case 'countdown-timer': showModal('timerOverlay'); _highlightTimerPosBtn(); break;
     case 'theme-designer':
       if (window.electronAPI?.openThemeDesigner) window.electronAPI.openThemeDesigner({ category: 'scripture' });
       else window.open('/theme-designer.html', '_blank');
@@ -5556,10 +5556,13 @@ async function reloadSongs() {
 
 // ─── TIMER & CAPTION CONTROLS ─────────────────────────────────────────────────
 function toggleTimerPopup() {
-  const p = document.getElementById('timerPopup');
-  if (p) {
-    p.style.display = p.style.display === 'none' ? 'flex' : 'none';
-    if (p.style.display === 'flex') _highlightTimerPosBtn();
+  const overlay = document.getElementById('timerOverlay');
+  if (!overlay) return;
+  if (overlay.classList.contains('active')) {
+    closeModal('timerOverlay');
+  } else {
+    showModal('timerOverlay');
+    _highlightTimerPosBtn();
   }
 }
 function _highlightTimerPosBtn() {
