@@ -172,10 +172,19 @@
 
     /* Timer/countdown overlay */
     .timer-layer {
-      position: absolute; top: 30px; left: 0; right: 0; z-index: 7;
-      display: none; flex-direction: column; align-items: center;
+      position: absolute; z-index: 7;
+      display: none; flex-direction: column;
     }
     .timer-layer.active { display: flex; }
+    .timer-layer.pos-center {
+      inset: 0; align-items: center; justify-content: center;
+    }
+    .timer-layer.pos-top {
+      top: 30px; left: 0; right: 0; align-items: center;
+    }
+    .timer-layer.pos-edge {
+      top: 30px; right: 40px; align-items: flex-end;
+    }
     .timer-display {
       font-family: 'Cinzel', serif;
       font-size: clamp(48px, 8vw, 120px);
@@ -183,6 +192,9 @@
       text-shadow: 0 2px 20px rgba(0,0,0,0.9);
       letter-spacing: 0.05em;
       line-height: 1;
+    }
+    .timer-layer.pos-edge .timer-display {
+      font-size: clamp(28px, 4vw, 64px);
     }
     .timer-label {
       font-family: 'Cinzel', serif;
@@ -192,6 +204,11 @@
       text-transform: uppercase;
       margin-top: 8px;
       text-align: center;
+    }
+    .timer-layer.pos-edge .timer-label {
+      font-size: clamp(9px, 1vw, 14px);
+      margin-top: 4px;
+      text-align: right;
     }
     .timer-display.warning { color: #e74c3c; }
     .timer-display.overtime { color: #e74c3c; animation: blink 1s infinite; }
@@ -253,7 +270,7 @@
 </div>
 
 <!-- Timer/countdown overlay -->
-<div class="timer-layer" id="timerLayer">
+<div class="timer-layer pos-top" id="timerLayer">
   <div class="timer-display" id="timerDisplay">00:00</div>
   <div class="timer-label" id="timerLabel">COUNTDOWN</div>
 </div>
@@ -1510,11 +1527,24 @@ function showVerse(data, options = {}) {
   let timerEndTime  = null;
   let timerMode     = 'countdown'; // 'countdown' | 'countup'
 
-  function applyTimerScale(scale) {
+  function applyTimerPosition(pos) {
+    timerLayer.classList.remove('pos-center', 'pos-top', 'pos-edge');
+    const p = (pos === 'center' || pos === 'edge') ? pos : 'top';
+    timerLayer.classList.add('pos-' + p);
+  }
+
+  function applyTimerScale(scale, position) {
     const raw = Number(scale);
     const s = Number.isFinite(raw) ? Math.max(0.4, Math.min(2.0, raw)) : 1;
-    timerDisp.style.fontSize = `clamp(${Math.round(48*s)}px, ${(8*s).toFixed(1)}vw, ${Math.round(120*s)}px)`;
-    timerLabel.style.fontSize = `clamp(${Math.round(12*s)}px, ${(1.6*s).toFixed(1)}vw, ${Math.round(22*s)}px)`;
+    const isEdge = timerLayer.classList.contains('pos-edge');
+    if (!isEdge) {
+      timerDisp.style.fontSize = `clamp(${Math.round(48*s)}px, ${(8*s).toFixed(1)}vw, ${Math.round(120*s)}px)`;
+      timerLabel.style.fontSize = `clamp(${Math.round(12*s)}px, ${(1.6*s).toFixed(1)}vw, ${Math.round(22*s)}px)`;
+    } else {
+      timerDisp.style.fontSize = `clamp(${Math.round(28*s)}px, ${(4*s).toFixed(1)}vw, ${Math.round(64*s)}px)`;
+      timerLabel.style.fontSize = `clamp(${Math.round(9*s)}px, ${(1*s).toFixed(1)}vw, ${Math.round(14*s)}px)`;
+    }
+    if (position) applyTimerPosition(position);
   }
 
   function startTimer(data) {
@@ -1524,6 +1554,7 @@ function showVerse(data, options = {}) {
       ? Date.now() + (data.seconds || 0) * 1000
       : Date.now();
     timerLabel.textContent = data.label || (timerMode === 'countdown' ? 'COUNTDOWN' : 'ELAPSED');
+    if (data.position) applyTimerPosition(data.position);
     if (data.scale != null) applyTimerScale(data.scale);
     timerLayer.classList.add('active');
     updateTimer();
@@ -1648,9 +1679,12 @@ function showVerse(data, options = {}) {
       case 'timer':
         startTimer(state.payload || {});
         return;
-      case 'timer-scale':
-        applyTimerScale((state.payload || {}).scale);
+      case 'timer-scale': {
+        const tp = state.payload || {};
+        if (tp.position) applyTimerPosition(tp.position);
+        applyTimerScale(tp.scale);
         return;
+      }
       case 'alert':
         handleAlert(state.payload || {});
         return;
@@ -1672,7 +1706,7 @@ function showVerse(data, options = {}) {
     window.electronAPI.on('clear-verse', clearVerse);
     window.electronAPI.on('show-timer',  startTimer);
     window.electronAPI.on('stop-timer',  stopTimer);
-    window.electronAPI.on('timer-scale', (d) => applyTimerScale(d?.scale));
+    window.electronAPI.on('timer-scale', (d) => { if (d?.position) applyTimerPosition(d.position); applyTimerScale(d?.scale); });
     window.electronAPI.on('show-caption', (data) => {
       captionText.textContent = data.text || '';
       captionLayer.classList.toggle('active', !!data.text);

@@ -621,6 +621,11 @@
           <button class="btn-sm" onclick="adjustTimerSize(1)" title="Increase size" style="font-size:12px;padding:2px 7px;font-weight:700;line-height:1">+</button>
           <input id="timerLabelInput" type="text" placeholder="Label…" value="SERVICE STARTS"
             style="flex:1;min-width:60px;font-size:10px;padding:3px 6px;background:var(--card);border:1px solid var(--border-lit);color:var(--text);border-radius:4px;font-family:inherit">
+          <div style="display:flex;gap:2px;border:1px solid var(--border-lit);border-radius:4px;overflow:hidden">
+            <button class="btn-sm" id="timerPosCenter" onclick="setTimerPosition('center')" title="Centre" style="font-size:9px;padding:3px 6px;border-radius:0;border:none">Centre</button>
+            <button class="btn-sm" id="timerPosTop" onclick="setTimerPosition('top')" title="Top" style="font-size:9px;padding:3px 6px;border-radius:0;border:none;border-left:1px solid var(--border-lit);border-right:1px solid var(--border-lit)">Top</button>
+            <button class="btn-sm" id="timerPosEdge" onclick="setTimerPosition('edge')" title="Top-right corner" style="font-size:9px;padding:3px 6px;border-radius:0;border:none">Edge</button>
+          </div>
           <button class="btn-sm" id="timerStartBtn" style="font-size:10px;padding:3px 8px" onclick="startProjectionTimer()">▶ Start</button>
           <button class="btn-sm" id="timerStopBtn"  style="font-size:10px;padding:3px 8px" onclick="stopProjectionTimer()">⏹ Stop</button>
         </div>
