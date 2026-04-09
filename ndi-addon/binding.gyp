@@ -32,10 +32,10 @@
         }],
         ["OS=='mac'", {
           "include_dirs": [
-            "/Library/NDI SDK for Apple/include"
+            "/tmp/ndi-sdk-apple/include"
           ],
           "libraries": [
-            "-L/Library/NDI SDK for Apple/lib/macOS",
+            "-L/tmp/ndi-sdk-apple/lib/macOS",
             "-lndi"
           ],
           "xcode_settings": {
@@ -50,7 +50,7 @@
             {
               "destination": "<(PRODUCT_DIR)",
               "files": [
-                "/Library/NDI SDK for Apple/lib/macOS/libndi.dylib"
+                "/tmp/ndi-sdk-apple/lib/macOS/libndi.dylib"
               ]
             }
           ]

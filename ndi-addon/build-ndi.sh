@@ -19,6 +19,11 @@ if [ "$(uname)" = "Darwin" ]; then
         exit 1
     fi
     echo "  NDI SDK for Apple found."
+    # Create symlink without spaces for node-gyp compatibility
+    NDI_LINK="/tmp/ndi-sdk-apple"
+    rm -f "$NDI_LINK"
+    ln -sf "/Library/NDI SDK for Apple" "$NDI_LINK"
+    echo "  Created build symlink at $NDI_LINK"
 else
     if [ ! -f "/usr/include/Processing.NDI.Lib.h" ] && [ ! -f "/usr/local/include/Processing.NDI.Lib.h" ]; then
         echo "  WARNING: NDI SDK headers not found in /usr/include or /usr/local/include"
