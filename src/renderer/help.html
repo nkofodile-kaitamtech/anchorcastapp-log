@@ -141,6 +141,10 @@ mark.help-mark{background:rgba(201,168,76,.18);color:var(--gold-b);padding:0 2px
       <div class="nav-item" data-section="songs"><span class="nav-icon">🎵</span> Song Manager</div>
       <div class="nav-item" data-section="presentations"><span class="nav-icon">🖼</span> Presentation Editor</div>
       <div class="nav-item" data-section="themes"><span class="nav-icon">🎨</span> Themes</div>
+      <div class="nav-item" data-section="sermon-notes"><span class="nav-icon">📝</span> Sermon Notes</div>
+      <div class="nav-item" data-section="sermon-history"><span class="nav-icon">📜</span> Sermon History</div>
+      <div class="nav-item" data-section="countdown-timer"><span class="nav-icon">⏱</span> Countdown Timer</div>
+      <div class="nav-item" data-section="alerts-panel"><span class="nav-icon">🔔</span> Alerts</div>
       <div class="nav-item" data-section="remote"><span class="nav-icon">📱</span> Remote Control</div>
       <div class="nav-item" data-section="ndi"><span class="nav-icon">📡</span> NDI & External Output</div>
 
@@ -888,6 +892,182 @@ mark.help-mark{background:rgba(201,168,76,.18);color:var(--gold-b);padding:0 2px
     </div>
 
     <!-- ═══════════════════════════════════════════════════════════════════ -->
+    <!-- SERMON NOTES -->
+    <!-- ═══════════════════════════════════════════════════════════════════ -->
+    <div class="section" id="sec-sermon-notes" data-topics="service transcript intelligence songs">
+      <h1>Sermon Notes</h1>
+      <p class="lead">AI-powered sermon note generation from your live transcript — with export, import, and one-click presentation creation.</p>
+
+      <h2>Opening Sermon Notes</h2>
+      <p>Open from <strong>Tools → Generate Sermon Notes</strong> (<span class="kbd">Ctrl+Shift+N</span>) in the menu bar. The Sermon Notes modal appears over the main window.</p>
+
+      <h2>Generating Notes</h2>
+      <ol>
+        <li>Start a live transcription session so there is sermon text to work with</li>
+        <li>Open the Sermon Notes modal</li>
+        <li>Click <strong>Generate Notes from Transcript</strong></li>
+        <li>The AI analyses the transcript and produces structured notes including title, topic, summary, main points with scripture references, key verses, practical applications, and a closing thought</li>
+      </ol>
+
+      <div class="tip-box">
+        <div class="tip-icon">💡</div>
+        <div class="tip-text"><strong>Requires Claude API key:</strong> Note generation uses AI and requires a Claude API key configured in <strong>Settings → Audio & AI</strong>.</div>
+      </div>
+
+      <h2>Working with Notes</h2>
+      <p>Once notes are generated (or imported), you have several options available in the modal footer:</p>
+      <ul>
+        <li><strong>Copy to Clipboard</strong> — Copy the formatted notes text for pasting into other applications</li>
+        <li><strong>Import Notes</strong> — Load previously exported notes from a <code>.json</code>, <code>.txt</code>, or <code>.md</code> file. JSON files exported from AnchorCast restore the full structured format.</li>
+        <li><strong>Export Notes</strong> — Save notes as a structured JSON file. This format preserves all sections and can be re-imported later.</li>
+        <li><strong>Generate Presentation</strong> — Automatically create a slide presentation from the notes and add it to your presentation library</li>
+      </ul>
+
+      <h2>Generate Presentation from Notes</h2>
+      <p>Click the <strong>Generate Presentation</strong> button to create a full slide deck from your sermon notes. The presentation includes:</p>
+      <ul>
+        <li><strong>Title slide</strong> — Sermon title and topic</li>
+        <li><strong>Summary slide</strong> — Overview of the sermon</li>
+        <li><strong>Main point slides</strong> — One slide per main point, with scripture references</li>
+        <li><strong>Key verses slide</strong> — All key scripture references</li>
+        <li><strong>Practical applications slide</strong> — Actionable takeaways</li>
+        <li><strong>Closing thought slide</strong> — Final reflection</li>
+      </ul>
+      <p>The presentation is saved to your library automatically and opens in the Presentation tab, ready to present.</p>
+
+      <h2>Notes Format</h2>
+      <p>Exported notes use a structured JSON format with these fields:</p>
+      <ul>
+        <li><code>title</code> — Sermon title</li>
+        <li><code>topic</code> — Main topic or theme</li>
+        <li><code>summary</code> — Brief overview</li>
+        <li><code>mainPoints[]</code> — Array of points, each with heading, content, and scriptures</li>
+        <li><code>keyVerses[]</code> — Array of reference/text pairs</li>
+        <li><code>practicalApplications[]</code> — Actionable items</li>
+        <li><code>closingThought</code> — Final summary</li>
+      </ul>
+      <p>You can also import plain text notes — the importer parses labelled sections (TITLE:, SUMMARY:, MAIN POINTS:, etc.) automatically.</p>
+    </div>
+
+    <!-- ═══════════════════════════════════════════════════════════════════ -->
+    <!-- SERMON HISTORY -->
+    <!-- ═══════════════════════════════════════════════════════════════════ -->
+    <div class="section" id="sec-sermon-history" data-topics="service transcript intelligence">
+      <h1>Sermon History</h1>
+      <p class="lead">Browse, search, and revisit all your past transcription sessions and sermon records.</p>
+
+      <h2>Opening Sermon History</h2>
+      <p>Open from <strong>Tools → Sermon History</strong> (<span class="kbd">Ctrl+H</span>) in the menu bar.</p>
+
+      <h2>What It Shows</h2>
+      <ul>
+        <li><strong>Session list</strong> — All past transcription sessions with date, duration, and line count</li>
+        <li><strong>Full transcript</strong> — View the complete text of any past session</li>
+        <li><strong>Detected verses</strong> — All Bible references identified during each session</li>
+        <li><strong>Session metadata</strong> — Start/end time, total lines, detection count</li>
+      </ul>
+
+      <h2>Using Sermon History</h2>
+      <ul>
+        <li>Click any session to view its full transcript and detections</li>
+        <li>Use the search feature to find specific words or phrases across all sessions</li>
+        <li>Export individual sessions for record-keeping</li>
+        <li>Reference past sermons when preparing new services</li>
+      </ul>
+
+      <div class="tip-box">
+        <div class="tip-icon">💡</div>
+        <div class="tip-text"><strong>Auto-save:</strong> Transcription sessions are saved automatically when you stop the transcript. You can also manually save during a session.</div>
+      </div>
+    </div>
+
+    <!-- ═══════════════════════════════════════════════════════════════════ -->
+    <!-- COUNTDOWN TIMER -->
+    <!-- ═══════════════════════════════════════════════════════════════════ -->
+    <div class="section" id="sec-countdown-timer" data-topics="service display output">
+      <h1>Countdown Timer</h1>
+      <p class="lead">Display a countdown or count-up timer on the projection screen — perfect for pre-service countdowns, sermon timing, or break timers.</p>
+
+      <h2>Opening the Timer</h2>
+      <p>There are two ways to access the timer:</p>
+      <ul>
+        <li><strong>Control bar</strong> — Click the clock icon in the live display control bar for a quick inline timer panel</li>
+        <li><strong>Tools menu</strong> — Go to <strong>Tools → Countdown Timer</strong> to open the full timer modal window</li>
+      </ul>
+
+      <h2>Timer Settings</h2>
+      <ul>
+        <li><strong>Mode</strong> — Choose between <em>Countdown</em> (counts down to zero) or <em>Count Up</em> (counts up from zero)</li>
+        <li><strong>Duration</strong> — Set the timer in minutes using the input field or the +/− buttons</li>
+        <li><strong>Label</strong> — Custom text displayed above the timer (e.g. "SERVICE STARTS", "BREAK", "SERMON TIME")</li>
+        <li><strong>Position</strong> — Where the timer appears on the projection screen:
+          <ul>
+            <li><em>Centre</em> — Large, centred display (best for pre-service countdowns)</li>
+            <li><em>Top</em> — Smaller display at the top of the screen (good during service)</li>
+            <li><em>Edge</em> — Compact display in the top-right corner (minimal distraction)</li>
+          </ul>
+        </li>
+      </ul>
+
+      <h2>Timer Controls</h2>
+      <ul>
+        <li><strong>Start</strong> — Begin the timer and display it on the projection screen</li>
+        <li><strong>Stop</strong> — Stop the timer and remove it from the projection</li>
+        <li><strong>Scale +/−</strong> — Increase or decrease the timer text size on the projection</li>
+      </ul>
+
+      <h2>Warning Indicator</h2>
+      <p>When the countdown reaches the final 10% of the original duration (minimum 1 minute for timers 5 minutes or shorter), the timer text turns red to warn that time is almost up.</p>
+
+      <div class="tip-box">
+        <div class="tip-icon">💡</div>
+        <div class="tip-text"><strong>Overlay mode:</strong> The timer overlays on top of whatever content is currently on the projection screen — verses, songs, media, or presentations. It does not interrupt your current display.</div>
+      </div>
+    </div>
+
+    <!-- ═══════════════════════════════════════════════════════════════════ -->
+    <!-- ALERTS -->
+    <!-- ═══════════════════════════════════════════════════════════════════ -->
+    <div class="section" id="sec-alerts-panel" data-topics="service display output">
+      <h1>Alerts</h1>
+      <p class="lead">Send nursery notifications and scrolling message alerts to the projection screen during a service.</p>
+
+      <h2>Opening Alerts</h2>
+      <p>There are two ways to access alerts:</p>
+      <ul>
+        <li><strong>Control bar</strong> — Click the bell icon (🔔) in the live display control bar for the quick inline panel</li>
+        <li><strong>Tools menu</strong> — Go to <strong>Tools → Alerts</strong> to open the full alerts modal window</li>
+      </ul>
+
+      <h2>Nursery Alert</h2>
+      <p>A static notification overlay displayed prominently on the projection screen. Used to notify parents that their child needs attention.</p>
+      <ul>
+        <li>Type a message (e.g. "Room 3, Child #42") and click <strong>Send</strong></li>
+        <li>The alert appears on the projection screen immediately</li>
+        <li>Click <strong>Hide</strong> to remove it</li>
+        <li>Customise appearance (position, size, colours, duration) in <a href="#" onclick="showSection('settings');return false" style="color:var(--gold)">Settings → Alerts</a></li>
+      </ul>
+
+      <h2>Message Alert</h2>
+      <p>A scrolling text banner that moves across the projection screen. Used for announcements, birthday greetings, or other messages.</p>
+      <ul>
+        <li>Type a message (e.g. "Happy Birthday John!") and click <strong>Send</strong></li>
+        <li>The message scrolls across the screen</li>
+        <li>Multiple messages are queued and displayed one after another</li>
+        <li>Click <strong>Hide</strong> to clear the current message</li>
+        <li>Customise scroll speed, position, font, colours, and background in <a href="#" onclick="showSection('settings');return false" style="color:var(--gold)">Settings → Alerts</a></li>
+      </ul>
+
+      <h2>Sending from Remote</h2>
+      <p>Alerts can also be sent from the phone/tablet remote control. This allows someone in the nursery or another room to send alerts without being at the main computer.</p>
+
+      <div class="tip-box">
+        <div class="tip-icon">💡</div>
+        <div class="tip-text"><strong>Non-interrupting:</strong> Alerts overlay on top of the current projection content. They do not replace what's on screen — they appear alongside it.</div>
+      </div>
+    </div>
+
+    <!-- ═══════════════════════════════════════════════════════════════════ -->
     <!-- ADAPTIVE MEMORY -->
     <!-- ═══════════════════════════════════════════════════════════════════ -->
     <div class="section" id="sec-adaptive" data-topics="intelligence transcript">
@@ -1009,24 +1189,31 @@ mark.help-mark{background:rgba(201,168,76,.18);color:var(--gold-b);padding:0 2px
       <h1>Operator Command Center</h1>
       <p class="lead">A compact real-time control panel for managing the live service with minimal screen space.</p>
 
+      <h2>Opening the Command Center</h2>
+      <p>Open from <strong>View → Operator Command Center</strong> (<span class="kbd">Ctrl+Shift+O</span>) in the menu bar.</p>
+
       <h2>What It Shows</h2>
       <ul>
-        <li><strong>Live Item Status</strong> — What's currently on screen (verse, song, or media)</li>
+        <li><strong>Live Item Status</strong> — What's currently on screen (verse, song, media, or presentation slide)</li>
         <li><strong>Next Queue Item</strong> — What's coming up next in the schedule</li>
-        <li><strong>Transcript State</strong> — Whether transcription is active and current line count</li>
-        <li><strong>Detection Activity</strong> — Recent verse detections and their confidence</li>
-        <li><strong>Remote Connection Status</strong> — How many remote devices are connected</li>
+        <li><strong>Transcript State</strong> — Whether transcription is active, current line count, and recording status</li>
+        <li><strong>Detection Activity</strong> — Recent verse detections with confidence levels and timestamps</li>
+        <li><strong>Remote Connection Status</strong> — How many remote devices are connected and their roles</li>
+        <li><strong>Timer Status</strong> — Active countdown/count-up timer info if running</li>
       </ul>
 
       <h2>Quick Actions</h2>
       <ul>
-        <li><strong>Go Live</strong> — Toggle projection on/off</li>
-        <li><strong>Stop</strong> — Stop the current presentation</li>
-        <li><strong>Clear Detections</strong> — Clear the detection queue</li>
+        <li><strong>Go Live / Stop Live</strong> — Toggle the projection output on/off</li>
+        <li><strong>Next / Previous</strong> — Navigate through the current queue or presentation</li>
+        <li><strong>Clear Display</strong> — Remove all content from the projection screen</li>
+        <li><strong>Clear Detections</strong> — Clear the verse detection queue</li>
       </ul>
 
-      <h2>Opening the Command Center</h2>
-      <p>Open from <strong>Tools → Operator Command Center</strong> or use the menu bar.</p>
+      <div class="tip-box">
+        <div class="tip-icon">💡</div>
+        <div class="tip-text"><strong>Compact view:</strong> The Command Center is designed to be kept open alongside other work. It gives you a full overview of the service state without needing to look at the main window.</div>
+      </div>
     </div>
 
     <!-- ═══════════════════════════════════════════════════════════════════ -->
@@ -1036,17 +1223,27 @@ mark.help-mark{background:rgba(201,168,76,.18);color:var(--gold-b);padding:0 2px
       <h1>Post-Service Report</h1>
       <p class="lead">Automatically generated summary after each service with key stats and insights.</p>
 
+      <h2>When It Appears</h2>
+      <p>The report is generated automatically when you stop the transcript at the end of a service. It can also be opened manually from the Service Tools section.</p>
+
       <h2>Report Contents</h2>
       <ul>
-        <li><strong>Total transcript lines</strong> — How much was spoken</li>
-        <li><strong>Corrected lines</strong> — Lines that needed correction</li>
-        <li><strong>Detections summary</strong> — Total verses detected</li>
-        <li><strong>Approved/Rejected detections</strong> — Review stats</li>
-        <li><strong>List of detected verses</strong> — All scriptures identified during the service</li>
+        <li><strong>Service duration</strong> — How long the service ran</li>
+        <li><strong>Total transcript lines</strong> — How much was spoken during the session</li>
+        <li><strong>Corrected lines</strong> — Lines where the adaptive system made corrections</li>
+        <li><strong>Detection summary</strong> — Total verses detected, approved, and rejected</li>
+        <li><strong>Verse list</strong> — Complete list of all scriptures identified during the service with timestamps</li>
+        <li><strong>Songs presented</strong> — Which songs were used during the service</li>
+        <li><strong>Adaptive insights</strong> — Corrections learned and new vocabulary suggestions</li>
       </ul>
 
-      <h2>When It Appears</h2>
-      <p>The report is triggered automatically when you stop the transcript. It can also be opened manually from the Tools menu.</p>
+      <h2>Using the Report</h2>
+      <ul>
+        <li>Review detection accuracy to improve future services</li>
+        <li>Share the report with your pastor or worship team</li>
+        <li>Save the service to the archive for long-term record-keeping</li>
+        <li>Use insights to adjust detection settings or speaker profiles</li>
+      </ul>
     </div>
 
     <!-- ═══════════════════════════════════════════════════════════════════ -->
@@ -1217,11 +1414,27 @@ mark.help-mark{background:rgba(201,168,76,.18);color:var(--gold-b);padding:0 2px
         <thead><tr><th>Action</th><th>Shortcut</th></tr></thead>
         <tbody>
           <tr><td>Open Projection window</td><td><span class="kbd">Ctrl+P</span></td></tr>
+          <tr><td>Open Song Manager</td><td><span class="kbd">Ctrl+M</span></td></tr>
+          <tr><td>Open Bible Manager</td><td><span class="kbd">Ctrl+B</span></td></tr>
           <tr><td>Open Theme Designer</td><td><span class="kbd">Ctrl+T</span></td></tr>
+          <tr><td>Open Presentation Editor</td><td><span class="kbd">Ctrl+E</span></td></tr>
           <tr><td>Open Sermon History</td><td><span class="kbd">Ctrl+H</span></td></tr>
+          <tr><td>Generate Sermon Notes</td><td><span class="kbd">Ctrl+Shift+N</span></td></tr>
+          <tr><td>Operator Command Center</td><td><span class="kbd">Ctrl+Shift+O</span></td></tr>
           <tr><td>Open Settings</td><td><span class="kbd">Ctrl+,</span></td></tr>
           <tr><td>Open Help</td><td><span class="kbd">F1</span></td></tr>
           <tr><td>Toggle Fullscreen</td><td><span class="kbd">F11</span></td></tr>
+        </tbody>
+      </table>
+
+      <h2>Schedule & File</h2>
+      <table class="shortcut-table">
+        <thead><tr><th>Action</th><th>Shortcut</th></tr></thead>
+        <tbody>
+          <tr><td>New Schedule</td><td><span class="kbd">Ctrl+N</span></td></tr>
+          <tr><td>Save Schedule</td><td><span class="kbd">Ctrl+S</span></td></tr>
+          <tr><td>Save Schedule As</td><td><span class="kbd">Ctrl+Shift+S</span></td></tr>
+          <tr><td>Open Schedule</td><td><span class="kbd">Ctrl+O</span></td></tr>
         </tbody>
       </table>
 
