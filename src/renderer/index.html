@@ -725,17 +725,12 @@
       <p style="font-size:12px;color:var(--text-sub);margin-bottom:14px">
         AI-generated notes from the current transcript. Requires Claude API key in Settings.
       </p>
-      <div style="display:flex;gap:8px;margin-bottom:10px">
-        <button class="notes-btn" id="generateNotesBtn" style="flex:1">✦ Generate Notes from Transcript</button>
-        <button class="notes-btn" id="importNotesBtn" style="flex:0 0 auto;background:var(--card);border:1px solid var(--border-lit);color:var(--text);font-size:12px;padding:8px 16px">📂 Import Notes (.txt)</button>
-      </div>
-      <input type="file" id="importNotesFile" accept=".txt" style="display:none">
+      <button class="notes-btn" id="generateNotesBtn">✦ Generate Notes from Transcript</button>
       <div class="notes-output" id="notesOutput">Notes will appear here after generation…</div>
     </div>
     <div class="modal-footer">
       <button class="btn-cancel" id="notesCancelBtn">Close</button>
       <button class="btn-save" id="copyNotesBtn" style="background:var(--card);color:var(--text);border:1px solid var(--border-lit)">📋 Copy to Clipboard</button>
-      <button class="btn-save" id="generatePresBtn" style="background:var(--card);color:var(--text);border:1px solid var(--border-lit)">📽 Generate Presentation</button>
       <button class="btn-save" id="exportNotesBtn">Export Notes</button>
     </div>
   </div>

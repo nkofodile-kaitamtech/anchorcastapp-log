@@ -501,7 +501,7 @@ function createSplashWindow(){
   splashShownAt = Date.now();
   splashWindow = new BrowserWindow({
     width: 520, height: 520, frame: false, transparent: true, resizable: false,
-    show: false, alwaysOnTop: true, backgroundColor: '#00000000',
+    show: true, alwaysOnTop: true, backgroundColor: '#00000000',
     icon: APP_ICON,
     webPreferences:{ nodeIntegration:false, contextIsolation:true, backgroundThrottling:false }
   });
@@ -567,20 +567,19 @@ function createProjectionWindow(displayId){
     icon: APP_ICON,
     x,y,width,height,fullscreen:true,frame:false,alwaysOnTop:true,
     backgroundColor:'#000000',
-    show: false,
     webPreferences:{
       nodeIntegration:false,
       contextIsolation:true,
       preload:path.join(__dirname,'preload.js'),
       backgroundThrottling:false,
-      webSecurity:false,
+      webSecurity:false,  // allows file:// media including WMV
     },
   });
+  // Store display info for NDI capture
   projectionWindow._displayScaleFactor = scaleFactor;
   projectionWindow._displayWidth  = width;
   projectionWindow._displayHeight = height;
   projectionWindow.loadFile(path.join(__dirname,'renderer','projection.html'));
-  projectionWindow.once('ready-to-show', () => { try { projectionWindow?.show(); } catch(e) {} });
   projectionWindow.webContents.on('did-finish-load', () => {
     try { projectionWindowReadySync(); } catch(e) {}
   });
@@ -600,15 +599,9 @@ function createHistoryWindow(){
     icon: APP_ICON,
     width:960,height:680,parent:mainWindow,
     title:'AnchorCast — History',backgroundColor:'#0a0a0f',
-    show: false,
     webPreferences:{nodeIntegration:false,contextIsolation:true,preload:path.join(__dirname,'preload.js')},
   });
-  if (rendererPort) {
-    historyWindow.loadURL(`http://127.0.0.1:${rendererPort}/history.html`);
-  } else {
-    historyWindow.loadFile(path.join(__dirname,'renderer','history.html'));
-  }
-  historyWindow.once('ready-to-show', () => { try { historyWindow.show(); } catch(e) {} });
+  historyWindow.loadFile(path.join(__dirname,'renderer','history.html'));
   historyWindow.on('closed',()=>{historyWindow=null;});
   historyWindow.setMenu(null);
 }
@@ -629,22 +622,16 @@ function createSettingsWindow(startSection=''){
     parent:mainWindow, modal:false,
     title:'AnchorCast — Settings',
     backgroundColor:'#0a0a0f',
-    show: false,
     resizable:true, minWidth:600, minHeight:520,
     webPreferences:{nodeIntegration:false,contextIsolation:true,preload:path.join(__dirname,'preload.js')},
   });
   settingsWindow = win;
-  const hash = startSection === 'bible' ? '#bible-manager' : '';
-  if (rendererPort) {
-    win.loadURL(`http://127.0.0.1:${rendererPort}/settings.html${hash}`);
+  const settingsFile = path.join(__dirname,'renderer','settings.html');
+  if (startSection === 'bible') {
+    win.loadFile(settingsFile, { hash: 'bible-manager' });
   } else {
-    if (startSection === 'bible') {
-      win.loadFile(path.join(__dirname,'renderer','settings.html'), { hash: 'bible-manager' });
-    } else {
-      win.loadFile(path.join(__dirname,'renderer','settings.html'));
-    }
+    win.loadFile(settingsFile);
   }
-  win.once('ready-to-show', () => { try { win.show(); } catch(e) {} });
   win.setMenu(null);
   win.on('closed',()=>{ if (settingsWindow === win) settingsWindow = null; });
   return win;
@@ -656,16 +643,10 @@ function createBibleManagerWindow(){
     width: 980, height: 760,
     title: 'AnchorCast — Bible Manager',
     backgroundColor: '#0a0a0f',
-    show: false,
     resizable: true, minWidth: 760, minHeight: 600,
     webPreferences:{nodeIntegration:false,contextIsolation:true,preload:path.join(__dirname,'preload.js')},
   });
-  if (rendererPort) {
-    win.loadURL(`http://127.0.0.1:${rendererPort}/bible-manager.html`);
-  } else {
-    win.loadFile(path.join(__dirname,'renderer','bible-manager.html'));
-  }
-  win.once('ready-to-show', () => { try { win.show(); } catch(e) {} });
+  win.loadFile(path.join(__dirname,'renderer','bible-manager.html'));
   win.setMenu(null);
   win.on('closed',()=>{ if (settingsWindow === win) settingsWindow = null; });
   return win;
@@ -686,19 +667,13 @@ function createAdaptiveManagementWindow(){
     height: 820,
     title: 'AnchorCast — Adaptive Management',
     backgroundColor: '#0a0a0f',
-    show: false,
     resizable: true,
     minWidth: 980,
     minHeight: 680,
     webPreferences:{nodeIntegration:false,contextIsolation:true,preload:path.join(__dirname,'preload.js')},
   });
   adaptiveManagementWindow = win;
-  if (rendererPort) {
-    win.loadURL(`http://127.0.0.1:${rendererPort}/adaptive-management.html`);
-  } else {
-    win.loadFile(path.join(__dirname,'renderer','adaptive-management.html'));
-  }
-  win.once('ready-to-show', () => { try { win.show(); } catch(e) {} });
+  win.loadFile(path.join(__dirname,'renderer','adaptive-management.html'));
   win.setMenu(null);
   win.on('closed',()=>{ if (adaptiveManagementWindow === win) adaptiveManagementWindow = null; });
   return win;
@@ -710,16 +685,10 @@ function createHelpWindow(){
     width:960, height:700,
     title:'AnchorCast — Help & Documentation',
     backgroundColor:'#08080f',
-    show: false,
     resizable:true, minWidth:700, minHeight:500,
     webPreferences:{nodeIntegration:false,contextIsolation:true,preload:path.join(__dirname,'preload.js')},
   });
-  if (rendererPort) {
-    win.loadURL(`http://127.0.0.1:${rendererPort}/help.html`);
-  } else {
-    win.loadFile(path.join(__dirname,'renderer','help.html'));
-  }
-  win.once('ready-to-show', () => { try { win.show(); } catch(e) {} });
+  win.loadFile(path.join(__dirname,'renderer','help.html'));
   win.setMenu(null);
   win.on('closed',()=>{ if (settingsWindow === win) settingsWindow = null; });
   return win;
@@ -740,16 +709,10 @@ function createSongManagerWindow(){
     width:1100, height:720,
     title:'AnchorCast — Song Manager',
     backgroundColor:'#08080f',
-    show: false,
     resizable:true, minWidth:800, minHeight:550,
     webPreferences:{nodeIntegration:false,contextIsolation:true,preload:path.join(__dirname,'preload.js')},
   });
-  if (rendererPort) {
-    songManagerWindow.loadURL(`http://127.0.0.1:${rendererPort}/song-manager.html`);
-  } else {
-    songManagerWindow.loadFile(path.join(__dirname,'renderer','song-manager.html'));
-  }
-  songManagerWindow.once('ready-to-show', () => { try { songManagerWindow.show(); } catch(e) {} });
+  songManagerWindow.loadFile(path.join(__dirname,'renderer','song-manager.html'));
   songManagerWindow.setMenu(null);
   // When song manager closes, notify main window to reload songs
   songManagerWindow.on('closed', () => {
@@ -769,16 +732,10 @@ function createThemeWindow(data){
     icon: APP_ICON,
     width:1200,height:780,parent:mainWindow,
     title:'Theme Designer — AnchorCast',backgroundColor:'#08080f',
-    show: false,
     minWidth:960,minHeight:640,
     webPreferences:{nodeIntegration:false,contextIsolation:true,preload:path.join(__dirname,'preload.js')},
   });
-  if (rendererPort) {
-    themeWindow.loadURL(`http://127.0.0.1:${rendererPort}/theme-designer.html`);
-  } else {
-    themeWindow.loadFile(path.join(__dirname,'renderer','theme-designer.html'));
-  }
-  themeWindow.once('ready-to-show', () => { try { themeWindow.show(); } catch(e) {} });
+  themeWindow.loadFile(path.join(__dirname,'renderer','theme-designer.html'));
   themeWindow.on('closed',()=>{themeWindow=null;_themeDesignerOpenData=null;});
   themeWindow.setMenu(null);
   // Params are stored in _themeDesignerOpenData and queried by renderer after init
@@ -793,17 +750,11 @@ function createPresentationEditorWindow(data){
     width: 1280, height: 800, parent: mainWindow,
     title: 'Presentation Editor — AnchorCast',
     backgroundColor: '#0d0d1a', minWidth: 960, minHeight: 600,
-    show: false,
     webPreferences: { nodeIntegration:false, contextIsolation:true, preload:path.join(__dirname,'preload.js') },
   });
-  if (rendererPort) {
-    presEditorWindow.loadURL(`http://127.0.0.1:${rendererPort}/presentation-editor.html`);
-  } else {
-    presEditorWindow.loadFile(path.join(__dirname,'renderer','presentation-editor.html'));
-  }
+  presEditorWindow.loadFile(path.join(__dirname,'renderer','presentation-editor.html'));
   presEditorWindow.setMenu(null);
   presEditorWindow.once('ready-to-show', () => {
-    try { presEditorWindow.show(); } catch(e) {}
     presEditorWindow.webContents.send('pres-editor-load', data || { id:null, name:'New Presentation', slides:[] });
   });
   presEditorWindow.on('closed', () => { presEditorWindow = null; });
