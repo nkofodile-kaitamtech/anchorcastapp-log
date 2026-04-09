@@ -105,6 +105,10 @@ mark.help-mark{background:rgba(201,168,76,.18);color:var(--gold-b);padding:0 2px
 .acc.open .acc-panel{display:block}
 .acc-caret{color:var(--gold)}
 .help-empty{display:none;border:1px dashed var(--border-lit);border-radius:8px;padding:18px;color:var(--sub);font-size:12px;background:rgba(255,255,255,.02)}
+.tip-box{background:rgba(201,168,76,.07);border:1px solid var(--gold-d);border-radius:7px;padding:11px 14px;margin:12px 0;display:flex;gap:10px;align-items:flex-start}
+.tip-box .tip-icon{font-size:16px;flex-shrink:0;margin-top:1px}
+.tip-box .tip-text{font-size:12.5px;color:var(--sub);line-height:1.7}
+.tip-box .tip-text strong{color:var(--gold)}
 .jump-links{display:flex;gap:8px;flex-wrap:wrap;margin:8px 0 14px}
 .jump-links a{font-size:11px;color:var(--gold);text-decoration:none;border:1px solid var(--gold-d);padding:4px 8px;border-radius:999px;background:rgba(201,168,76,.06)}
 .jump-links a:hover{background:rgba(201,168,76,.12)}
@@ -115,7 +119,7 @@ mark.help-mark{background:rgba(201,168,76,.18);color:var(--gold-b);padding:0 2px
 }
 </style>
 </head>
-<body style="background:#08101d" style="background:#08101d">
+<body style="background:#08101d">
 
 <div class="shell">
 
@@ -209,7 +213,7 @@ mark.help-mark{background:rgba(201,168,76,.18);color:var(--gold-b);padding:0 2px
     <!-- ═══════════════════════════════════════════════════════════════════ -->
     <div class="section active" id="sec-overview" data-topics="setup bible songs themes display remote output intelligence service">
       <h1>AnchorCast <span class="version-badge">v1.1.0</span></h1>
-      <div class="jump-links"><a href="#" onclick="showSection('quickstart');return false">Quick Start</a><a href="#" onclick="showSection('songs');return false">Songs</a><a href="#" onclick="showSection('ndi');return false">NDI Output</a><a href="#" onclick="showSection('adaptive');return false">Adaptive AI</a><a href="#" onclick="showSection('archive');return false">Service Archive</a><a href="#" onclick="showSection('troubleshoot');return false">Troubleshooting</a></div>
+      <div class="jump-links"><a href="#" onclick="showSection('quickstart');return false">Quick Start</a><a href="#" onclick="showSection('songs');return false">Songs</a><a href="#" onclick="showSection('presentations');return false">Presentations</a><a href="#" onclick="showSection('sermon-notes');return false">Sermon Notes</a><a href="#" onclick="showSection('countdown-timer');return false">Timer</a><a href="#" onclick="showSection('alerts-panel');return false">Alerts</a><a href="#" onclick="showSection('ndi');return false">NDI Output</a><a href="#" onclick="showSection('adaptive');return false">Adaptive AI</a><a href="#" onclick="showSection('archive');return false">Service Archive</a><a href="#" onclick="showSection('settings');return false">Settings</a><a href="#" onclick="showSection('troubleshoot');return false">Troubleshooting</a></div>
       <p class="lead">AI-powered worship presentation, live sermon transcription, and Bible verse display for churches. AnchorCast listens to your preacher in real time, automatically detects Bible verses being referenced, and displays them on a projection screen for the congregation.</p>
 
       <div class="card-grid">
@@ -273,6 +277,26 @@ mark.help-mark{background:rgba(201,168,76,.18);color:var(--gold-b);padding:0 2px
           <div class="card-title">Analytics Dashboard</div>
           <div class="card-desc">Historical stats across services: most-used books, quoted verses, speaker patterns, and keyword trends.</div>
         </div>
+        <div class="card">
+          <div class="card-icon">📝</div>
+          <div class="card-title">Sermon Notes</div>
+          <div class="card-desc">AI-generated sermon notes from live transcripts. Export, import, and create slide presentations from notes with one click.</div>
+        </div>
+        <div class="card">
+          <div class="card-icon">⏱</div>
+          <div class="card-title">Countdown Timer</div>
+          <div class="card-desc">Display countdown or count-up timers on the projection screen. Configurable position, label, and automatic warning indicator.</div>
+        </div>
+        <div class="card">
+          <div class="card-icon">🔔</div>
+          <div class="card-title">Alerts</div>
+          <div class="card-desc">Send nursery notifications and scrolling message alerts to the projection screen. Accessible from the control bar, menu, or phone remote.</div>
+        </div>
+        <div class="card">
+          <div class="card-icon">📋</div>
+          <div class="card-title">Queue & Schedule</div>
+          <div class="card-desc">Build a full service order in advance with verses, songs, media, and presentations. Save and reload schedules for recurring services.</div>
+        </div>
       </div>
     </div>
 
@@ -296,7 +320,7 @@ mark.help-mark{background:rgba(201,168,76,.18);color:var(--gold-b);padding:0 2px
           <div class="step-num">2</div>
           <div class="step-body">
             <div class="step-title">Add your Claude API key (for AI detection)</div>
-            <div class="step-desc">Go to <strong>Settings → General</strong> and paste your Claude API key. Get one free at <strong>console.anthropic.com</strong>. Without a key, AnchorCast uses keyword matching instead of AI.</div>
+            <div class="step-desc">Go to <strong>Settings → Audio & AI → General</strong> and paste your Claude API key. Get one free at <strong>console.anthropic.com</strong>. Without a key, AnchorCast uses keyword matching instead of AI.</div>
           </div>
         </div>
         <div class="step">
@@ -388,7 +412,7 @@ mark.help-mark{background:rgba(201,168,76,.18);color:var(--gold-b);padding:0 2px
       <h2>Audio Setup Tips</h2>
       <ul>
         <li>For best results, connect a <strong>USB audio interface</strong> to the mixing board's aux/monitor output</li>
-        <li>Select your audio device in <strong>Settings → Audio</strong></li>
+        <li>Select your audio device in <strong>Settings → Audio & AI → General</strong></li>
         <li>The mic level bars in the panel header animate when audio is being received</li>
       </ul>
 
@@ -405,6 +429,11 @@ mark.help-mark{background:rgba(201,168,76,.18);color:var(--gold-b);padding:0 2px
       <div class="tip">
         <div class="tip-icon">💡</div>
         <div class="tip-text"><strong>Export:</strong> Click the export button in the transcript footer to save the current transcript as a text file.</div>
+      </div>
+
+      <div class="tip">
+        <div class="tip-icon">💡</div>
+        <div class="tip-text"><strong>Sermon Notes:</strong> Once transcription is running, use <a href="#" onclick="showSection('sermon-notes');return false" style="color:var(--gold)">Sermon Notes</a> (<span class="kbd">Ctrl+Shift+N</span>) to generate AI-powered structured notes from the live transcript.</div>
       </div>
     </div>
 
@@ -458,7 +487,7 @@ mark.help-mark{background:rgba(201,168,76,.18);color:var(--gold-b);padding:0 2px
 
       <div class="tip">
         <div class="tip-icon">💡</div>
-        <div class="tip-text"><strong>Confidence threshold:</strong> Adjust in <strong>Settings → General → Confidence Threshold</strong>. Higher = fewer results but more accurate. Lower = more results but some may be wrong.</div>
+        <div class="tip-text"><strong>Confidence threshold:</strong> Adjust in <strong>Settings → Audio & AI → General → Confidence Threshold</strong>. Higher = fewer results but more accurate. Lower = more results but some may be wrong.</div>
       </div>
     </div>
 
@@ -573,8 +602,8 @@ mark.help-mark{background:rgba(201,168,76,.18);color:var(--gold-b);padding:0 2px
         <li><strong>▁T (Lower-third mode)</strong> — When enabled, text appears as a lower-third bar at the bottom of the screen instead of centered. Great for keeping the background media visible while showing smaller text at the bottom.</li>
       </ul>
 
-      <h2>Settings Panel (Options → Songs)</h2>
-      <p>For persistent configuration, open <strong>Options → Songs</strong> and scroll to the <strong>Overlay on Media</strong> section. This is where you configure overlay behaviour that persists across sessions:</p>
+      <h2>Settings Panel (Settings → Songs → General)</h2>
+      <p>For persistent configuration, open <strong>Settings → Songs → General</strong> and scroll to the <strong>Overlay on Media</strong> section. This is where you configure overlay behaviour that persists across sessions:</p>
       <ul>
         <li><strong>Overlay songs / scripture on projected media</strong> — Master switch. When enabled, text is kept on the current video or image in the background when sending scripture or songs live.</li>
         <li><strong>Allow song overlay</strong> — Songs can remain over active image or video backgrounds.</li>
@@ -583,7 +612,7 @@ mark.help-mark{background:rgba(201,168,76,.18);color:var(--gold-b);padding:0 2px
       </ul>
 
       <h2>Background Dim Behind Overlaid Text</h2>
-      <p>Below the overlay checkboxes in <strong>Options → Songs</strong>, a <strong>Background Dim</strong> slider controls the darkness added over the active background for readability. The default is 35%. Drag it higher to darken the background more for better text contrast, or lower to keep the background brighter. This setting is saved automatically.</p>
+      <p>Below the overlay checkboxes in <strong>Settings → Songs → General</strong>, a <strong>Background Dim</strong> slider controls the darkness added over the active background for readability. The default is 35%. Drag it higher to darken the background more for better text contrast, or lower to keep the background brighter. This setting is saved automatically.</p>
 
       <h2>Example: Worship Song Over a Video</h2>
       <div class="steps">
@@ -617,6 +646,16 @@ mark.help-mark{background:rgba(201,168,76,.18);color:var(--gold-b);padding:0 2px
         <li>Drag songs from the Song Library tab into the schedule</li>
         <li>Drag media or presentations from their library tabs</li>
         <li>Items can be reordered by dragging within the schedule</li>
+        <li>Right-click any item to remove it or move it up/down</li>
+      </ul>
+
+      <h2>Schedule Item Types</h2>
+      <p>The schedule supports a mix of content types:</p>
+      <ul>
+        <li><strong>Scripture</strong> — Bible verses with translation and reference</li>
+        <li><strong>Songs</strong> — Full songs with slide-by-slide navigation</li>
+        <li><strong>Media</strong> — Images and videos for worship backgrounds or announcements</li>
+        <li><strong>Presentations</strong> — Custom slide decks from the Presentation Editor</li>
       </ul>
 
       <h2>Presenting from Schedule</h2>
@@ -624,14 +663,27 @@ mark.help-mark{background:rgba(201,168,76,.18);color:var(--gold-b);padding:0 2px
         <li>Click <strong>Present</strong> on any schedule item to present it</li>
         <li>Press <span class="kbd">→</span> / <span class="kbd">↓</span> to go to the next item</li>
         <li>Press <span class="kbd">←</span> / <span class="kbd">↑</span> to go to the previous item</li>
+        <li>Press <span class="kbd">Enter</span> to push the current preview to Live</li>
       </ul>
 
       <h2>Saving & Loading Schedules</h2>
-      <p>Schedules can be saved for reuse. Use <strong>File → Save Schedule</strong> and <strong>File → Open Schedule</strong> to manage saved service orders.</p>
+      <p>Schedules can be saved for reuse — ideal for recurring services or pre-planned worship sets:</p>
+      <ul>
+        <li><strong>Save</strong> — <span class="kbd">Ctrl+S</span> or <strong>File → Save Schedule</strong></li>
+        <li><strong>Save As</strong> — <span class="kbd">Ctrl+Shift+S</span> or <strong>File → Save Schedule As</strong></li>
+        <li><strong>Open</strong> — <span class="kbd">Ctrl+O</span> or <strong>File → Open Schedule</strong></li>
+        <li><strong>New</strong> — <span class="kbd">Ctrl+N</span> or <strong>File → New Schedule</strong> to start a fresh service order</li>
+      </ul>
+      <p>Schedule files are saved as <code>.json</code> files and can be shared between AnchorCast installations.</p>
 
       <div class="tip">
         <div class="tip-icon">💡</div>
         <div class="tip-text"><strong>Keyboard flow:</strong> Arrow keys first navigate within Bible Search results. If no search results are active, they navigate the Schedule instead — allowing completely hands-free operation.</div>
+      </div>
+
+      <div class="tip">
+        <div class="tip-icon">💡</div>
+        <div class="tip-text"><strong>Auto Service Builder:</strong> Use <a href="#" onclick="showSection('auto-builder');return false" style="color:var(--gold)">Auto Service Builder</a> to automatically generate a schedule based on your church's service history and patterns.</div>
       </div>
     </div>
 
@@ -643,7 +695,7 @@ mark.help-mark{background:rgba(201,168,76,.18);color:var(--gold-b);padding:0 2px
       <p class="lead">Manage your church's full song library — create, edit, import, and search songs with automatic slide formatting.</p>
 
       <h2>Opening the Song Manager</h2>
-      <p>Open from <strong>Tools → Song Manager</strong> or click the Songs button in the titlebar.</p>
+      <p>Open from <strong>Tools → Song Manager</strong> (<span class="kbd">Ctrl+M</span>) or click the Songs button in the titlebar.</p>
 
       <h2>Creating a Song</h2>
       <ol>
@@ -684,7 +736,7 @@ mark.help-mark{background:rgba(201,168,76,.18);color:var(--gold-b);padding:0 2px
       </ul>
 
       <h2>Importing from Other Worship Software</h2>
-      <p>AnchorCast can import songs from <strong>EasyWorship</strong>, <strong>ProPresenter</strong> (all versions including 7), plain text files, and SQLite databases. Go to <strong>Settings → Main Output → Song Library Management → Import from other app</strong>.</p>
+      <p>AnchorCast can import songs from <strong>EasyWorship</strong>, <strong>ProPresenter</strong> (all versions including 7), plain text files, and SQLite databases. Go to <strong>Settings → Songs → General → Song Library Management → Import from other app</strong>.</p>
       <p>For full step-by-step instructions, supported file types, and tips, see <a href="#" onclick="showSection('settings');return false" style="color:var(--gold)">Settings → Importing Songs from Other Worship Software</a>.</p>
 
       <h2>Presenting Songs</h2>
@@ -699,7 +751,7 @@ mark.help-mark{background:rgba(201,168,76,.18);color:var(--gold-b);padding:0 2px
       <p class="lead">Create custom announcement slides, worship backgrounds, and visual content with the built-in canvas editor.</p>
 
       <h2>Opening the Editor</h2>
-      <p>Open from <strong>Tools → Presentation Editor</strong> or from the Presentations tab in the bottom panel.</p>
+      <p>Open from <strong>Tools → Presentation Editor</strong> (<span class="kbd">Ctrl+E</span>) or from the Presentations tab in the bottom panel.</p>
 
       <h2>Canvas Tools</h2>
       <p>The editor provides a 1920x1080 canvas with these tools:</p>
@@ -754,7 +806,7 @@ mark.help-mark{background:rgba(201,168,76,.18);color:var(--gold-b);padding:0 2px
 
       <h2>Creating a Custom Theme</h2>
       <ol>
-        <li>Open <strong>Themes</strong> from the titlebar</li>
+        <li>Open <strong>Themes</strong> from the titlebar (<span class="kbd">Ctrl+T</span>)</li>
         <li>Click <strong>+ New</strong> — a copy of the current theme is created</li>
         <li>Type a name in the rename field that appears in the sidebar</li>
         <li>Adjust Text, Background, and Layout settings in the properties panel</li>
@@ -820,7 +872,7 @@ mark.help-mark{background:rgba(201,168,76,.18);color:var(--gold-b);padding:0 2px
       </ul>
 
       <h2>Enabling / Disabling</h2>
-      <p>Click <strong>Remote</strong> in the titlebar to open the remote popover. Use the toggle switch to enable or disable the server. You can also toggle it in <strong>Settings → Audio</strong>.</p>
+      <p>Click <strong>Remote</strong> in the titlebar to open the remote popover. Use the toggle switch to enable or disable the server. You can also toggle it in <a href="#" onclick="showSection('settings');return false" style="color:var(--gold)">Settings → Network</a>.</p>
 
       <div class="warn">
         <div class="warn-icon">⚠️</div>
@@ -909,7 +961,7 @@ mark.help-mark{background:rgba(201,168,76,.18);color:var(--gold-b);padding:0 2px
         <li>The AI analyses the transcript and produces structured notes including title, topic, summary, main points with scripture references, key verses, practical applications, and a closing thought</li>
       </ol>
 
-      <div class="tip-box">
+      <div class="tip">
         <div class="tip-icon">💡</div>
         <div class="tip-text"><strong>Requires Claude API key:</strong> Note generation uses AI and requires a Claude API key configured in <strong>Settings → Audio & AI</strong>.</div>
       </div>
@@ -975,7 +1027,7 @@ mark.help-mark{background:rgba(201,168,76,.18);color:var(--gold-b);padding:0 2px
         <li>Reference past sermons when preparing new services</li>
       </ul>
 
-      <div class="tip-box">
+      <div class="tip">
         <div class="tip-icon">💡</div>
         <div class="tip-text"><strong>Auto-save:</strong> Transcription sessions are saved automatically when you stop the transcript. You can also manually save during a session.</div>
       </div>
@@ -1019,7 +1071,7 @@ mark.help-mark{background:rgba(201,168,76,.18);color:var(--gold-b);padding:0 2px
       <h2>Warning Indicator</h2>
       <p>When the countdown reaches the final 10% of the original duration (minimum 1 minute for timers 5 minutes or shorter), the timer text turns red to warn that time is almost up.</p>
 
-      <div class="tip-box">
+      <div class="tip">
         <div class="tip-icon">💡</div>
         <div class="tip-text"><strong>Overlay mode:</strong> The timer overlays on top of whatever content is currently on the projection screen — verses, songs, media, or presentations. It does not interrupt your current display.</div>
       </div>
@@ -1061,7 +1113,7 @@ mark.help-mark{background:rgba(201,168,76,.18);color:var(--gold-b);padding:0 2px
       <h2>Sending from Remote</h2>
       <p>Alerts can also be sent from the phone/tablet remote control. This allows someone in the nursery or another room to send alerts without being at the main computer.</p>
 
-      <div class="tip-box">
+      <div class="tip">
         <div class="tip-icon">💡</div>
         <div class="tip-text"><strong>Non-interrupting:</strong> Alerts overlay on top of the current projection content. They do not replace what's on screen — they appear alongside it.</div>
       </div>
@@ -1086,7 +1138,7 @@ mark.help-mark{background:rgba(201,168,76,.18);color:var(--gold-b);padding:0 2px
       <p>After each service, AnchorCast suggests corrections based on patterns it observed. You can review and approve these in the Adaptive Management window — only approved suggestions become active rules.</p>
 
       <h2>Adaptive Management Window</h2>
-      <p>Open from <strong>Settings → Audio & AI → Adaptive Intelligence Suite → Open Adaptive Management Window</strong>. From here you can:</p>
+      <p>Open from <strong>Settings → Audio & AI → Learning</strong> and click <strong>Open Adaptive Management Window</strong>. From here you can:</p>
       <ul>
         <li>View and edit speaker profiles</li>
         <li>Manage correction rules and vocabulary</li>
@@ -1116,23 +1168,31 @@ mark.help-mark{background:rgba(201,168,76,.18);color:var(--gold-b);padding:0 2px
       <p class="lead">Review and improve verse detections to teach AnchorCast what your preacher's speaking patterns mean.</p>
 
       <h2>Review Actions</h2>
-      <p>When a verse is detected, you can:</p>
+      <p>When a verse is detected, you can take these actions from the AI Detections panel:</p>
       <ul>
-        <li><strong>Approve</strong> — Confirm the detection was correct</li>
-        <li><strong>Reject</strong> — Mark it as a false positive</li>
-        <li><strong>Replace</strong> — The detection was close but the wrong verse — select the correct one</li>
-        <li><strong>Teach</strong> — Save the source phrase so AnchorCast recognises it next time (adds to learned phrases)</li>
+        <li><strong>Approve</strong> — Confirm the detection was correct. This teaches the system to be more confident about similar detections.</li>
+        <li><strong>Reject</strong> — Mark it as a false positive. Helps the system avoid similar mistakes.</li>
+        <li><strong>Replace</strong> — The detection was close but the wrong verse — select the correct one. Teaches the system the right mapping.</li>
+        <li><strong>Teach</strong> — Save the source phrase so AnchorCast recognises it next time (adds to learned phrases).</li>
       </ul>
 
       <h2>Learned Trigger Phrases</h2>
-      <p>When you teach a phrase, AnchorCast saves the mapping (e.g. "the Lord is my shepherd" → Psalm 23:1). Next time the preacher says it, the verse is detected instantly without needing AI — even in offline mode.</p>
+      <p>When you teach a phrase, AnchorCast saves the mapping (e.g. "the Lord is my shepherd" → Psalm 23:1). Next time the preacher says it, the verse is detected instantly without needing AI — even in offline mode. This is one of the most powerful features for building accuracy over time.</p>
+
+      <h2>Managing Learned Data</h2>
+      <p>View and manage all learned phrases and review history in the <a href="#" onclick="showSection('adaptive');return false" style="color:var(--gold)">Adaptive Memory</a> management window. You can edit, delete, or export learned phrases from there.</p>
 
       <h2>Data Storage</h2>
-      <p>Review events and learned phrases are stored in:</p>
+      <p>Review events and learned phrases are stored as portable JSON files:</p>
       <ul>
-        <li><code>Data/detection_review/learned_phrases.json</code></li>
-        <li><code>Data/detection_review/review_events.json</code></li>
+        <li><code>Data/detection_review/learned_phrases.json</code> — All taught phrase-to-verse mappings</li>
+        <li><code>Data/detection_review/review_events.json</code> — History of approve/reject/replace actions</li>
       </ul>
+
+      <div class="tip">
+        <div class="tip-icon">💡</div>
+        <div class="tip-text"><strong>Review regularly:</strong> Spending a few minutes reviewing detections after each service significantly improves accuracy. The system learns fastest from consistent feedback.</div>
+      </div>
     </div>
 
     <!-- ═══════════════════════════════════════════════════════════════════ -->
@@ -1142,18 +1202,25 @@ mark.help-mark{background:rgba(201,168,76,.18);color:var(--gold-b);padding:0 2px
       <h1>Sermon Intelligence</h1>
       <p class="lead">AI-powered analysis of the current sermon, generating insights and structure in real time.</p>
 
+      <h2>Accessing Sermon Intelligence</h2>
+      <p>Open from <strong>Tools → Sermon Intelligence</strong> during or after a service. The analysis updates automatically as the transcript progresses.</p>
+
       <h2>What It Generates</h2>
       <ul>
         <li><strong>Title Suggestions</strong> — AI-suggested sermon titles based on transcript content</li>
         <li><strong>Top Keywords</strong> — Most frequently used terms and themes</li>
-        <li><strong>Recurring Verses</strong> — Scriptures referenced multiple times</li>
+        <li><strong>Recurring Verses</strong> — Scriptures referenced multiple times during the service</li>
         <li><strong>Key Sermon Points</strong> — Main arguments and themes extracted from the transcript</li>
-        <li><strong>Sermon Structure</strong> — Introduction, body, and closing sections identified</li>
-        <li><strong>Archive Theme Links</strong> — Connections to past sermons with similar topics</li>
+        <li><strong>Sermon Structure</strong> — Introduction, body, and closing sections identified automatically</li>
+        <li><strong>Archive Theme Links</strong> — Connections to past sermons with similar topics from the <a href="#" onclick="showSection('archive');return false" style="color:var(--gold)">Service Archive</a></li>
       </ul>
 
-      <h2>Accessing Sermon Intelligence</h2>
-      <p>Open from <strong>Tools → Sermon Intelligence</strong> during or after a service. The analysis updates as the transcript progresses.</p>
+      <h2>Related Features</h2>
+      <ul>
+        <li><a href="#" onclick="showSection('sermon-notes');return false" style="color:var(--gold)">Sermon Notes</a> — Generate structured notes from the transcript for sharing or presentation</li>
+        <li><a href="#" onclick="showSection('smart-suggestions');return false" style="color:var(--gold)">Smart Suggestions</a> — Real-time verse and song suggestions based on the sermon content</li>
+        <li><a href="#" onclick="showSection('analytics');return false" style="color:var(--gold)">Analytics Dashboard</a> — Long-term trends across all services</li>
+      </ul>
     </div>
 
     <!-- ═══════════════════════════════════════════════════════════════════ -->
@@ -1210,7 +1277,7 @@ mark.help-mark{background:rgba(201,168,76,.18);color:var(--gold-b);padding:0 2px
         <li><strong>Clear Detections</strong> — Clear the verse detection queue</li>
       </ul>
 
-      <div class="tip-box">
+      <div class="tip">
         <div class="tip-icon">💡</div>
         <div class="tip-text"><strong>Compact view:</strong> The Command Center is designed to be kept open alongside other work. It gives you a full overview of the service state without needing to look at the main window.</div>
       </div>
@@ -1253,11 +1320,17 @@ mark.help-mark{background:rgba(201,168,76,.18);color:var(--gold-b);padding:0 2px
       <h1>Service Replay Timeline</h1>
       <p class="lead">Replay any past service event by event — see what was said, what was detected, and what was presented.</p>
 
+      <h2>Opening Replay</h2>
+      <p>Open from the <a href="#" onclick="showSection('archive');return false" style="color:var(--gold)">Service Archive</a> by selecting an archived service and clicking <strong>Replay</strong>. You can also access it from <strong>Tools → Service Replay</strong>.</p>
+
       <h2>Timeline Events</h2>
+      <p>The replay timeline records every significant moment from the service:</p>
       <ul>
-        <li><strong>Transcript lines</strong> — Each line of speech as it was transcribed</li>
-        <li><strong>Verse detections</strong> — When each verse was identified</li>
+        <li><strong>Transcript lines</strong> — Each line of speech as it was transcribed, with timestamps</li>
+        <li><strong>Verse detections</strong> — When each verse was identified, with confidence score</li>
         <li><strong>Present events</strong> — When content was sent to the projection screen</li>
+        <li><strong>Song changes</strong> — When songs were loaded and slide transitions</li>
+        <li><strong>Mode changes</strong> — Go Live toggling, manual/auto switching</li>
       </ul>
 
       <h2>Replay Controls</h2>
@@ -1265,10 +1338,16 @@ mark.help-mark{background:rgba(201,168,76,.18);color:var(--gold-b);padding:0 2px
         <li><strong>Timeline scrubber</strong> — Drag to jump to any point in the service</li>
         <li><strong>Next/Previous</strong> — Step through events one at a time</li>
         <li><strong>Autoplay</strong> — Replay the service in real time</li>
+        <li><strong>Speed control</strong> — Adjust playback speed (1x, 2x, 4x)</li>
         <li><strong>Event list</strong> — Scrollable list of all events with timestamps</li>
       </ul>
 
-      <p>Each event shows a snapshot of the transcript and live content at that moment.</p>
+      <p>Each event shows a snapshot of the transcript and live content at that moment — useful for reviewing how the service flowed and identifying areas for improvement.</p>
+
+      <div class="tip">
+        <div class="tip-icon">💡</div>
+        <div class="tip-text"><strong>Training tool:</strong> Service Replay is ideal for training new operators. They can see exactly how an experienced operator managed a live service.</div>
+      </div>
     </div>
 
     <!-- ═══════════════════════════════════════════════════════════════════ -->
@@ -1279,13 +1358,14 @@ mark.help-mark{background:rgba(201,168,76,.18);color:var(--gold-b);padding:0 2px
       <p class="lead">Save, search, and browse all your past services in one place.</p>
 
       <h2>Saving a Service</h2>
-      <p>After a service, click <strong>Save to Archive</strong> to preserve the full record — transcript, detections, timeline, and metadata.</p>
+      <p>After a service, click <strong>Save to Archive</strong> in the <a href="#" onclick="showSection('post-service');return false" style="color:var(--gold)">Post-Service Report</a> to preserve the full record — transcript, detections, timeline, and metadata.</p>
 
       <h2>Searching the Archive</h2>
       <p>Search by:</p>
       <ul>
         <li><strong>Title</strong> — Service or sermon title</li>
         <li><strong>Speaker</strong> — Who preached</li>
+        <li><strong>Date range</strong> — Find services from a specific period</li>
         <li><strong>Phrases</strong> — Specific words or phrases from the transcript</li>
         <li><strong>Verses</strong> — Find services that referenced specific scriptures</li>
         <li><strong>Transcript content</strong> — Full-text search across all transcripts</li>
@@ -1294,15 +1374,22 @@ mark.help-mark{background:rgba(201,168,76,.18);color:var(--gold-b);padding:0 2px
       <h2>What You Can Do</h2>
       <ul>
         <li>Preview archived transcripts and detected verses</li>
-        <li>Load archived replay timelines into the Service Replay Timeline</li>
-        <li>Compare services over time</li>
+        <li>Open any service in the <a href="#" onclick="showSection('replay');return false" style="color:var(--gold)">Service Replay Timeline</a> to step through events</li>
+        <li>Compare services over time to spot patterns</li>
+        <li>Feed data into the <a href="#" onclick="showSection('analytics');return false" style="color:var(--gold)">Analytics Dashboard</a> for trends and statistics</li>
+        <li>Use archived data to power the <a href="#" onclick="showSection('auto-builder');return false" style="color:var(--gold)">Auto Service Builder</a></li>
       </ul>
 
       <h2>Data Storage</h2>
       <ul>
-        <li><code>Data/service_archive/index.json</code> — Archive index</li>
-        <li><code>Data/service_archive/&lt;service_id&gt;.json</code> — Individual service records</li>
+        <li><code>Data/service_archive/index.json</code> — Archive index with summary metadata</li>
+        <li><code>Data/service_archive/&lt;service_id&gt;.json</code> — Individual service records with full transcript and detection data</li>
       </ul>
+
+      <div class="tip">
+        <div class="tip-icon">💡</div>
+        <div class="tip-text"><strong>Backup:</strong> Archive data is included in a full AnchorCast backup. You can create one from <a href="#" onclick="showSection('settings');return false" style="color:var(--gold)">Settings → Songs → General → Song Library Management → Full AnchorCast Backup</a>.</div>
+      </div>
     </div>
 
     <!-- ═══════════════════════════════════════════════════════════════════ -->
@@ -1339,18 +1426,27 @@ mark.help-mark{background:rgba(201,168,76,.18);color:var(--gold-b);padding:0 2px
       <h1>Analytics Dashboard</h1>
       <p class="lead">Historical statistics across all your archived services.</p>
 
+      <h2>Opening Analytics</h2>
+      <p>Open from <strong>Tools → Analytics Dashboard</strong> in the menu bar. The dashboard requires at least one archived service to show meaningful data.</p>
+
       <h2>Available Analytics</h2>
       <ul>
-        <li><strong>Most Used Bible Books</strong> — Which books are referenced most often</li>
+        <li><strong>Most Used Bible Books</strong> — Which books are referenced most often across all services</li>
         <li><strong>Most Quoted Verses</strong> — Individual verses that come up repeatedly</li>
-        <li><strong>Most Used Songs</strong> — Songs played most frequently</li>
+        <li><strong>Most Used Songs</strong> — Songs played most frequently in services</li>
         <li><strong>Speaker Patterns</strong> — Which speakers reference which books/themes</li>
         <li><strong>Keyword Frequency</strong> — Common words and phrases across sermons</li>
         <li><strong>Service Length Trends</strong> — How long recent services have been</li>
+        <li><strong>Detection Accuracy</strong> — Approval/rejection rates over time to track AI improvement</li>
       </ul>
 
       <h2>Data Sources</h2>
-      <p>Analytics are built from archived service transcripts, detection records, and replay timeline summaries. The more services you archive, the more useful the analytics become.</p>
+      <p>Analytics are built from <a href="#" onclick="showSection('archive');return false" style="color:var(--gold)">archived services</a> — transcripts, detection records, and replay timeline summaries. The more services you archive, the more useful the analytics become.</p>
+
+      <div class="tip">
+        <div class="tip-icon">💡</div>
+        <div class="tip-text"><strong>Archive consistently:</strong> Make a habit of saving every service to the archive after the <a href="#" onclick="showSection('post-service');return false" style="color:var(--gold)">Post-Service Report</a>. This ensures your analytics data is comprehensive and trends are accurate.</div>
+      </div>
     </div>
 
     <!-- ═══════════════════════════════════════════════════════════════════ -->
@@ -1360,24 +1456,33 @@ mark.help-mark{background:rgba(201,168,76,.18);color:var(--gold-b);padding:0 2px
       <h1>Clip Generator</h1>
       <p class="lead">Create shareable clip packages from sermon highlights for social media, websites, and ministry outreach.</p>
 
+      <h2>Opening the Clip Generator</h2>
+      <p>Open from <strong>Tools → Clip Generator</strong> after a service, or from the <a href="#" onclick="showSection('archive');return false" style="color:var(--gold)">Service Archive</a> by selecting an archived service.</p>
+
       <h2>Building Clips</h2>
-      <p>Clip candidates are built from:</p>
+      <p>Clip candidates are automatically identified from:</p>
       <ul>
-        <li><strong>Detected verses</strong> — Scripture moments from the service</li>
-        <li><strong>Transcript snippets</strong> — Key quotes and statements</li>
-        <li><strong>Replay events</strong> — Significant moments from the service timeline</li>
+        <li><strong>Detected verses</strong> — Scripture moments from the service with surrounding transcript context</li>
+        <li><strong>Transcript snippets</strong> — Key quotes, impactful statements, and sermon highlights</li>
+        <li><strong>Replay events</strong> — Significant moments from the <a href="#" onclick="showSection('replay');return false" style="color:var(--gold)">Service Replay</a> timeline</li>
       </ul>
 
       <h2>Clip Workflow</h2>
       <ol>
         <li>After a service, open the Clip Generator</li>
-        <li>Browse clip candidates</li>
-        <li>Preview selected clip content</li>
+        <li>Browse clip candidates — each shows the transcript text, detected verse, and timestamp</li>
+        <li>Select and preview clip content</li>
+        <li>Edit clip titles and descriptions</li>
         <li>Save clip packages as JSON for downstream media/social workflows</li>
       </ol>
 
       <h2>Data Storage</h2>
       <p>Clip packages are saved to <code>Data/clip_exports/&lt;clip_title&gt;.json</code></p>
+
+      <div class="tip">
+        <div class="tip-icon">💡</div>
+        <div class="tip-text"><strong>Social media:</strong> Clip packages include structured metadata (title, quote text, verse reference, timestamp) ready for use in social media templates, graphic design tools, or church website CMS.</div>
+      </div>
     </div>
 
     <!-- ═══════════════════════════════════════════════════════════════════ -->
@@ -1468,17 +1573,6 @@ mark.help-mark{background:rgba(201,168,76,.18);color:var(--gold-b);padding:0 2px
         <li><strong>Web Output URL</strong> — A browser-accessible URL for viewing the live projection on any device on the same network.</li>
       </ul>
 
-      <h3>Song Library Management</h3>
-      <ul>
-        <li><strong>Export Library</strong> — Download your entire song library as a JSON file for backup or transfer.</li>
-        <li><strong>Import Library</strong> — Import songs from a JSON backup file.</li>
-        <li><strong>Import from other app</strong> — Import songs from EasyWorship, ProPresenter, or other worship software. See <a href="#" onclick="showSection('songs');return false" style="color:var(--gold)">Song Manager → Importing from Other Worship Software</a> for full details.</li>
-        <li><strong>Song Library Backups</strong> — Create manual backups and restore from previous ones.</li>
-        <li><strong>Automatic Sunday Backup</strong> — When enabled, AnchorCast automatically backs up your song library every Sunday.</li>
-        <li><strong>Full AnchorCast Backup</strong> — Back up all AnchorCast data (songs, settings, presentations, adaptive data) in one file.</li>
-        <li><strong>Restore Backup</strong> — Restore from a full AnchorCast backup.</li>
-      </ul>
-
       <!-- ── SONGS ────────────────────────────────────────────────────── -->
       <h2>Songs</h2>
       <p>Fine-tune how song lyrics appear on the projection. This section has four tabs: <strong>General</strong>, <strong>Font</strong>, <strong>Labels</strong>, and <strong>Format</strong>.</p>
@@ -1487,6 +1581,17 @@ mark.help-mark{background:rgba(201,168,76,.18);color:var(--gold-b);padding:0 2px
       <ul>
         <li><strong>Overlay on Media</strong> — Show song text over background media/images instead of a solid colour.</li>
         <li><strong>Copyright Info</strong> — Toggle copyright display and enter your church's CCLI licence number.</li>
+      </ul>
+
+      <h3>Songs → General → Song Library Management</h3>
+      <ul>
+        <li><strong>Export Library</strong> — Download your entire song library as a JSON file for backup or transfer.</li>
+        <li><strong>Import Library</strong> — Import songs from a JSON backup file.</li>
+        <li><strong>Import from other app</strong> — Import songs from EasyWorship, ProPresenter, or other worship software. See <a href="#" onclick="showSection('songs');return false" style="color:var(--gold)">Song Manager → Importing from Other Worship Software</a> for full details.</li>
+        <li><strong>Song Library Backups</strong> — Create manual backups and restore from previous ones.</li>
+        <li><strong>Automatic Sunday Backup</strong> — When enabled, AnchorCast automatically backs up your song library every Sunday.</li>
+        <li><strong>Full AnchorCast Backup</strong> — Back up all AnchorCast data (songs, settings, presentations, adaptive data) in one file.</li>
+        <li><strong>Restore Backup</strong> — Restore from a full AnchorCast backup.</li>
       </ul>
 
       <h3>Songs → Font</h3>
@@ -1592,7 +1697,7 @@ mark.help-mark{background:rgba(201,168,76,.18);color:var(--gold-b);padding:0 2px
         <li><strong>Custom Translation (Advanced)</strong> — Create your own Bible translation JSON file for specialised needs (e.g. a local language translation).</li>
       </ul>
 
-      <div class="tip-box">
+      <div class="tip">
         <div class="tip-icon">💡</div>
         <div class="tip-text"><strong>Free Bible data:</strong> You can download free public-domain translations using the scripts in the <code>data/</code> folder: <code>download-bible.bat</code> (Windows) or <code>download-bible.sh</code> (Mac/Linux).</div>
       </div>
@@ -1605,14 +1710,14 @@ mark.help-mark{background:rgba(201,168,76,.18);color:var(--gold-b);padding:0 2px
         <li><strong>Message Alert Options</strong> — Customise scrolling text messages that appear on the projection (e.g. "Happy Birthday John", announcements). Configure scroll speed, position, font, colours, and background.</li>
       </ul>
 
-      <div class="tip-box">
+      <div class="tip">
         <div class="tip-icon">💡</div>
         <div class="tip-text"><strong>Sending alerts:</strong> You can send alerts from the bell icon (🔔) in the control bar, from <strong>Tools → Alerts</strong> in the menu, or from the phone remote control.</div>
       </div>
 
       <!-- ── IMPORTING FROM OTHER SOFTWARE ────────────────────────────── -->
       <h2>Importing Songs from Other Worship Software</h2>
-      <p>AnchorCast can import your existing song library from other popular worship presentation software. Go to <strong>Settings → Main Output → Song Library Management</strong> and click <strong>Import from other app</strong>.</p>
+      <p>AnchorCast can import your existing song library from other popular worship presentation software. Go to <strong>Settings → Songs → General → Song Library Management</strong> and click <strong>Import from other app</strong>.</p>
 
       <h3>Supported Sources</h3>
       <ul>
@@ -1625,8 +1730,8 @@ mark.help-mark{background:rgba(201,168,76,.18);color:var(--gold-b);padding:0 2px
       <h3>How to Import</h3>
       <ol>
         <li>Open <strong>Settings</strong> (<span class="kbd">Ctrl+,</span>)</li>
-        <li>Go to <strong>Main Output</strong> in the sidebar</li>
-        <li>Scroll to <strong>Song Library Management</strong></li>
+        <li>Go to <strong>Songs</strong> in the sidebar</li>
+        <li>Under the <strong>General</strong> tab, scroll to <strong>Song Library Management</strong></li>
         <li>Click <strong>Import from other app</strong></li>
         <li>Choose <strong>"Choose File"</strong> for individual song files (ProPresenter, TXT, JSON) or <strong>"Choose Folder"</strong> for an entire library folder (EasyWorship DATA folder)</li>
         <li>Select your files or folder — songs are imported and merged into your library</li>
@@ -1638,11 +1743,11 @@ mark.help-mark{background:rgba(201,168,76,.18);color:var(--gold-b);padding:0 2px
         <li><strong>Replace</strong> — Replaces your entire song library with the imported songs. Use with caution.</li>
       </ul>
 
-      <div class="tip-box">
+      <div class="tip">
         <div class="tip-icon">💡</div>
         <div class="tip-text"><strong>ProPresenter tip:</strong> Song files are typically in <code>~/Documents/ProPresenter/Libraries/</code> (macOS) or <code>C:\Users\[username]\Documents\ProPresenter\Libraries\</code> (Windows). You can select multiple files at once.</div>
       </div>
-      <div class="tip-box">
+      <div class="tip">
         <div class="tip-icon">💡</div>
         <div class="tip-text"><strong>EasyWorship tip:</strong> Select the <strong>DATA folder</strong> itself, not individual files. The importer needs both <code>Songs.DB</code> and <code>Songs.MB</code> to extract full lyrics.</div>
       </div>
@@ -1672,7 +1777,7 @@ mark.help-mark{background:rgba(201,168,76,.18);color:var(--gold-b);padding:0 2px
 
       <h2>Transcription not working / no microphone</h2>
       <ul>
-        <li>Check that your microphone is connected and selected in <strong>Settings → Audio</strong></li>
+        <li>Check that your microphone is connected and selected in <strong>Settings → Audio & AI → General</strong></li>
         <li>Allow microphone permissions when the browser security prompt appears</li>
         <li>If no microphone is found, AnchorCast runs in Demo Mode with a simulated sermon</li>
         <li>On Windows, check that microphone privacy settings allow desktop apps</li>
@@ -1680,7 +1785,7 @@ mark.help-mark{background:rgba(201,168,76,.18);color:var(--gold-b);padding:0 2px
 
       <h2>AI detection not working</h2>
       <ul>
-        <li>Check your Claude API key in <strong>Settings → General</strong></li>
+        <li>Check your Claude API key in <strong>Settings → Audio & AI → General</strong></li>
         <li>Make sure <strong>Online</strong> mode is selected in the titlebar</li>
         <li>If the API key is valid but detection is slow, switch to <strong>Offline</strong> mode for faster local keyword matching</li>
       </ul>
@@ -1726,6 +1831,50 @@ mark.help-mark{background:rgba(201,168,76,.18);color:var(--gold-b);padding:0 2px
         <li>Check slide formatting — use blank lines between sections for slide breaks</li>
         <li>Long lines may wrap differently on the projection screen depending on the theme's font size</li>
         <li>Try switching to Slides view in Program Preview to check the layout before presenting</li>
+        <li>Check font and sizing settings in <a href="#" onclick="showSection('settings');return false" style="color:var(--gold)">Settings → Songs → Font</a></li>
+      </ul>
+
+      <h2>Timer not showing on projection</h2>
+      <ul>
+        <li>Make sure <strong>Go Live</strong> is enabled before starting the timer</li>
+        <li>Check that the projection window is open (<span class="kbd">Ctrl+P</span>)</li>
+        <li>Try changing the timer position (Centre, Top, or Edge) to confirm it's not hidden behind other content</li>
+      </ul>
+
+      <h2>Alerts not appearing on projection</h2>
+      <ul>
+        <li>Ensure <strong>Go Live</strong> is active and the projection window is open</li>
+        <li>Check alert settings in <a href="#" onclick="showSection('settings');return false" style="color:var(--gold)">Settings → Alerts</a> — the alert may be configured with a very short duration or small size</li>
+        <li>Try sending from the Tools menu (<strong>Tools → Alerts</strong>) instead of the inline control bar panel</li>
+      </ul>
+
+      <h2>Sermon notes generation fails</h2>
+      <ul>
+        <li>A Claude API key is required — check it's configured in <strong>Settings → Audio & AI → General</strong></li>
+        <li>Make sure there is transcript text available — start a transcription session first</li>
+        <li>If the service was short, the AI may not have enough content to generate structured notes</li>
+      </ul>
+
+      <h2>ProPresenter song import not working</h2>
+      <ul>
+        <li>Ensure you're selecting the correct file types: <code>.pro</code>, <code>.pro4</code>, <code>.pro5</code>, <code>.pro6</code>, or <code>.propresenter</code></li>
+        <li>ProPresenter 7 files use a different format — AnchorCast supports both XML-based and newer formats</li>
+        <li>Try importing one file at a time to identify problematic files</li>
+        <li>See <a href="#" onclick="showSection('settings');return false" style="color:var(--gold)">Settings → Importing Songs from Other Worship Software</a> for full details</li>
+      </ul>
+
+      <h2>Schedule not saving</h2>
+      <ul>
+        <li>Use <span class="kbd">Ctrl+S</span> or <strong>File → Save Schedule</strong> to save</li>
+        <li>Check that the save location has write permissions</li>
+        <li>Try <strong>File → Save Schedule As</strong> to save to a different location</li>
+      </ul>
+
+      <h2>Adaptive learning not improving</h2>
+      <ul>
+        <li>Learning suggestions must be manually approved — open <strong>Settings → Audio & AI → Learning</strong> and review pending suggestions</li>
+        <li>More services means more data to learn from — the system improves over time</li>
+        <li>Check that adaptive data files exist in <code>Data/adaptive/</code></li>
       </ul>
     </div>
 
