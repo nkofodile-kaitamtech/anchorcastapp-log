@@ -65,6 +65,7 @@
           <div class="web-menu-sep"></div>
           <div class="web-menu-item" onclick="wmAction('sermon-notes')">Generate Sermon Notes<span class="shortcut">Ctrl+Shift+N</span></div>
           <div class="web-menu-item" onclick="wmAction('countdown-timer')">Countdown Timer</div>
+          <div class="web-menu-item" onclick="wmAction('alerts')">Alerts</div>
           <div class="web-menu-sep"></div>
           <div class="web-menu-item" onclick="wmAction('remote-url')">Remote Control URL…</div>
           <div class="web-menu-item" onclick="wmAction('external-output')">External Output…</div>
@@ -612,25 +613,8 @@
         <!-- Timer popup (legacy inline — hidden, replaced by modal) -->
         <div id="timerPopup" style="display:none"></div>
 
-        <!-- Alerts popup -->
-        <div id="alertsPopup" style="display:none;padding:8px 10px;background:var(--deep);border-bottom:1px solid var(--border);flex-direction:column;gap:8px;position:relative;z-index:10">
-          <div style="display:flex;align-items:center;gap:6px;font-size:11px;color:var(--text-dim);font-weight:700;letter-spacing:.06em;text-transform:uppercase">Nursery Alert</div>
-          <div style="display:flex;align-items:center;gap:6px">
-            <input id="nurseryAlertInput" type="text" placeholder="e.g. Room 3, Child #42…"
-              style="flex:1;font-size:11px;padding:4px 8px;background:var(--card);border:1px solid var(--border-lit);color:var(--text);border-radius:4px;font-family:inherit">
-            <button class="btn-sm" id="nurseryAlertSendBtn" style="font-size:10px;padding:3px 8px">Send</button>
-            <button class="btn-sm" id="nurseryAlertHideBtn" style="font-size:10px;padding:3px 8px">Hide</button>
-          </div>
-
-          <div style="display:flex;align-items:center;gap:6px;font-size:11px;color:var(--text-dim);font-weight:700;letter-spacing:.06em;text-transform:uppercase;margin-top:4px">Message Alert</div>
-          <div style="display:flex;align-items:center;gap:6px">
-            <input id="messageAlertInput" type="text" placeholder="e.g. Happy Birthday John…"
-              style="flex:1;font-size:11px;padding:4px 8px;background:var(--card);border:1px solid var(--border-lit);color:var(--text);border-radius:4px;font-family:inherit">
-            <button class="btn-sm" id="messageAlertSendBtn" style="font-size:10px;padding:3px 8px">Send</button>
-            <button class="btn-sm" id="messageAlertHideBtn" style="font-size:10px;padding:3px 8px">Hide</button>
-          </div>
-          <div id="messageAlertQueue" style="font-size:10px;color:var(--text-dim);display:none"></div>
-        </div>
+        <!-- Alerts popup (legacy inline — hidden, replaced by modal) -->
+        <div id="alertsPopup" style="display:none"></div>
         <div class="verse-canvas" id="liveCanvas" data-theme="sanctuary">
           <div class="verse-bg"></div>
           <div class="verse-canvas-empty" id="liveEmpty">
@@ -1130,7 +1114,7 @@
   <div class="modal" style="width:480px">
     <div class="modal-header">
       <div class="modal-title">🔔 Alerts</div>
-      <button class="modal-close" onclick="toggleAlertsModal()">&times;</button>
+      <button class="icon-btn remove" onclick="closeModal('alertsOverlay')">✕</button>
     </div>
     <div class="modal-body" style="padding:16px 20px;display:flex;flex-direction:column;gap:16px">
       <div>

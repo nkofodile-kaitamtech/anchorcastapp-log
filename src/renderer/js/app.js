@@ -560,6 +560,7 @@ function wmAction(id) {
     case 'preferences':     openSettings(); break;
     case 'sermon-notes':    showModal('notesOverlay'); break;
     case 'countdown-timer': showModal('timerOverlay'); _highlightTimerPosBtn(); break;
+    case 'alerts':          showModal('alertsOverlay'); break;
     case 'theme-designer':
       if (window.electronAPI?.openThemeDesigner) window.electronAPI.openThemeDesigner({ category: 'scripture' });
       else window.open('/theme-designer.html', '_blank');
@@ -5611,16 +5612,17 @@ async function stopProjectionTimer() {
 let _nurseryAlertTimer = null;
 
 function toggleAlertsPopup() {
-  const p = document.getElementById('alertsPopup');
-  if (p) p.style.display = p.style.display === 'none' ? 'flex' : 'none';
+  const overlay = document.getElementById('alertsOverlay');
+  if (!overlay) return;
+  if (overlay.classList.contains('active')) {
+    closeModal('alertsOverlay');
+  } else {
+    showModal('alertsOverlay');
+  }
 }
 
 function toggleAlertsModal() {
-  const o = document.getElementById('alertsOverlay');
-  if (!o) return;
-  o.classList.toggle('show');
-  const p = document.getElementById('alertsPopup');
-  if (p && o.classList.contains('show')) p.style.display = 'none';
+  toggleAlertsPopup();
 }
 
 document.addEventListener('DOMContentLoaded', () => {
@@ -5640,7 +5642,7 @@ document.addEventListener('DOMContentLoaded', () => {
   document.getElementById('messageAlertModalInput')?.addEventListener('keydown', (e) => { if (e.key === 'Enter') sendMessageAlert('modal'); });
 
   const alertsOv = document.getElementById('alertsOverlay');
-  if (alertsOv) alertsOv.addEventListener('click', (e) => { if (e.target === alertsOv) alertsOv.classList.remove('show'); });
+  if (alertsOv) alertsOv.addEventListener('click', (e) => { if (e.target === alertsOv) closeModal('alertsOverlay'); });
 });
 
 function _getAlertSettings() {
