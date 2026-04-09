@@ -559,6 +559,7 @@ function wmAction(id) {
     case 'schedule-import': if (typeof importSchedule === 'function') importSchedule(); break;
     case 'preferences':     openSettings(); break;
     case 'sermon-notes':    showModal('notesOverlay'); break;
+    case 'countdown-timer': toggleTimerPopup(); break;
     case 'theme-designer':
       if (window.electronAPI?.openThemeDesigner) window.electronAPI.openThemeDesigner({ category: 'scripture' });
       else window.open('/theme-designer.html', '_blank');
