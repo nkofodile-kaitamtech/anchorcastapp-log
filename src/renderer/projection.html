@@ -1534,6 +1534,8 @@ function showVerse(data, options = {}) {
   let timerInterval = null;
   let timerEndTime  = null;
   let timerMode     = 'countdown'; // 'countdown' | 'countup'
+  let timerOriginalSecs = 0;
+  let timerWarnSecs = 60;
 
   function applyTimerPosition(pos) {
     timerLayer.classList.remove('pos-center', 'pos-top', 'pos-edge');
@@ -1558,8 +1560,10 @@ function showVerse(data, options = {}) {
   function startTimer(data) {
     stopTimer();
     timerMode    = data.mode || 'countdown';
+    timerOriginalSecs = data.seconds || 0;
+    timerWarnSecs = timerOriginalSecs <= 300 ? 60 : Math.ceil(timerOriginalSecs * 0.1);
     timerEndTime = data.mode === 'countdown'
-      ? Date.now() + (data.seconds || 0) * 1000
+      ? Date.now() + timerOriginalSecs * 1000
       : Date.now();
     timerLabel.textContent = data.label || (timerMode === 'countdown' ? 'COUNTDOWN' : 'ELAPSED');
     if (data.position) applyTimerPosition(data.position);
@@ -1584,7 +1588,7 @@ function showVerse(data, options = {}) {
       elapsed = Math.max(0, timerEndTime - now);
       const secs = Math.ceil(elapsed / 1000);
       timerDisp.textContent = formatTime(secs);
-      timerDisp.classList.toggle('warning',  secs <= 60 && secs > 0);
+      timerDisp.classList.toggle('warning',  secs <= timerWarnSecs && secs > 0);
       timerDisp.classList.toggle('overtime', secs === 0);
     } else {
       elapsed = now - timerEndTime;
