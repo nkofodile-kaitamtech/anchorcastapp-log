@@ -680,37 +680,8 @@ mark.help-mark{background:rgba(201,168,76,.18);color:var(--gold-b);padding:0 2px
       </ul>
 
       <h2>Importing from Other Worship Software</h2>
-      <p>AnchorCast can import your existing song library from other popular worship presentation software. Go to <strong>Settings → Songs</strong> and click <strong>Import from other app</strong>.</p>
-
-      <h3>Supported Sources</h3>
-      <ul>
-        <li><strong>EasyWorship</strong> — Select the EasyWorship <code>DATA</code> folder (contains <code>Songs.DB</code> and <code>Songs.MB</code>). Use <strong>"Choose Folder"</strong> and navigate to the EasyWorship data directory (typically <code>C:\Users\Public\Documents\Softouch\EasyWorship\Default\Databases\Data</code>).</li>
-        <li><strong>ProPresenter</strong> — Select individual <code>.pro</code>, <code>.pro4</code>, <code>.pro5</code>, <code>.pro6</code>, or <code>.proPresenter</code> song files. Use <strong>"Choose File"</strong> and select one or more ProPresenter song files from your library folder.</li>
-        <li><strong>Plain Text / RTF</strong> — Any <code>.txt</code> or <code>.rtf</code> lyrics files with one song per file.</li>
-        <li><strong>SQLite Databases</strong> — Song databases from other applications (<code>.db</code>, <code>.sqlite</code>, <code>.sqlite3</code>).</li>
-      </ul>
-
-      <h3>How to Import</h3>
-      <ol>
-        <li>Open <strong>Settings → Songs</strong></li>
-        <li>Click <strong>Import from other app</strong></li>
-        <li>Choose <strong>"Choose File"</strong> for individual song files (ProPresenter, TXT, JSON) or <strong>"Choose Folder"</strong> for an entire library folder (EasyWorship DATA folder)</li>
-        <li>Select your files or folder</li>
-        <li>Songs will be imported and merged into your AnchorCast library</li>
-      </ol>
-
-      <h3>Import Modes</h3>
-      <ul>
-        <li><strong>Merge</strong> — Adds new songs alongside your existing library (duplicates are skipped)</li>
-        <li><strong>Replace</strong> — Replaces your entire song library with the imported songs</li>
-      </ul>
-
-      <div class="tip-box">
-        <div class="tip-text"><strong>ProPresenter tip:</strong> ProPresenter song files are typically stored in <code>~/Documents/ProPresenter/Libraries/</code> on macOS or <code>C:\Users\[username]\Documents\ProPresenter\Libraries\</code> on Windows. You can select multiple files at once.</div>
-      </div>
-      <div class="tip-box">
-        <div class="tip-text"><strong>EasyWorship tip:</strong> Make sure to select the <strong>DATA folder</strong> itself, not individual files within it. The importer needs both <code>Songs.DB</code> and <code>Songs.MB</code> to extract full lyrics.</div>
-      </div>
+      <p>AnchorCast can import songs from <strong>EasyWorship</strong>, <strong>ProPresenter</strong> (all versions including 7), plain text files, and SQLite databases. Go to <strong>Settings → Main Output → Song Library Management → Import from other app</strong>.</p>
+      <p>For full step-by-step instructions, supported file types, and tips, see <a href="#" onclick="showSection('settings');return false" style="color:var(--gold)">Settings → Importing Songs from Other Worship Software</a>.</p>
 
       <h2>Presenting Songs</h2>
       <p>From the main dashboard, use the <strong>Songs</strong> tab in the bottom panel to browse your library. Click a song to load it into the Preview, then use <strong>Go Live</strong> or the Present button. Navigate slides with arrow keys.</p>
@@ -1265,42 +1236,203 @@ mark.help-mark{background:rgba(201,168,76,.18);color:var(--gold-b);padding:0 2px
     <!-- ═══════════════════════════════════════════════════════════════════ -->
     <div class="section" id="sec-settings" data-topics="setup bible songs themes remote output intelligence">
       <h1>Settings</h1>
-      <p class="lead">Open settings with <span class="kbd">Ctrl+,</span> or via the top menu.</p>
+      <p class="lead">Open settings with <span class="kbd">Ctrl+,</span> or from the menu bar via <strong>Settings → Preferences</strong>. The Settings window has a sidebar on the left with eight sections. Each section may have multiple tabs at the top for sub-categories.</p>
 
-      <h2>General Tab</h2>
+      <!-- ── MAIN OUTPUT ──────────────────────────────────────────────── -->
+      <h2>Main Output</h2>
+      <p>Controls the overall projection display behaviour and external output options.</p>
+
+      <h3>Display</h3>
       <ul>
-        <li><strong>Claude API Key</strong> — Required for AI verse detection and sermon note generation. Get one free at console.anthropic.com</li>
-        <li><strong>Detection Mode</strong> — Online (AI) or Offline (keyword matching)</li>
-        <li><strong>Confidence Threshold</strong> — How certain the AI must be before showing a detection (Low/Medium/High)</li>
-        <li><strong>Default Translation</strong> — Which Bible version is selected by default</li>
-        <li><strong>Font Size</strong> — Size of verse text on the projection screen</li>
-        <li><strong>Display Mode</strong> — Manual (you control what goes live) or Auto (high-confidence verses display automatically)</li>
+        <li><strong>Default Bible Translation</strong> — Which translation loads by default when displaying verses (e.g. KJV, NIV, ESV). You can add more in Bible Versions.</li>
+        <li><strong>Verse Font Size</strong> — Base size of verse text on the projection screen. Slides auto-scale, but this sets the starting point.</li>
+        <li><strong>Display Mode</strong> — <em>Manual</em> (you choose what goes live) or <em>Auto</em> (high-confidence AI detections display automatically).</li>
       </ul>
 
-      <h2>Bible Versions Tab</h2>
+      <h3>External Output (NDI / Web)</h3>
       <ul>
-        <li>Shows all supported translations with installed/not-installed status</li>
-        <li>Upload any Bible JSON file — standard translations or custom ones</li>
-        <li>Any translation abbreviation is accepted (ASV, YLT, WEB, GNT, etc.)</li>
+        <li><strong>NDI Output</strong> — Enable NewTek NDI video output so your projection can be received by OBS, vMix, or other video production tools on your network.</li>
+        <li><strong>Web Output URL</strong> — A browser-accessible URL for viewing the live projection on any device on the same network.</li>
       </ul>
 
-      <h2>Audio & AI Tab</h2>
+      <h3>Song Library Management</h3>
       <ul>
-        <li><strong>Microphone</strong> — Select your audio input device</li>
-        <li><strong>Whisper model</strong> — Choose the local AI model size (tiny, base, small)</li>
-        <li><strong>Adaptive Intelligence Suite</strong> — Access adaptive memory settings and management window</li>
-        <li><strong>Remote Control Server</strong> — Enable/disable the phone remote, see your IP address</li>
-        <li><strong>Remote Control Port</strong> — Change the port (default 8080). Restart required after changing.</li>
+        <li><strong>Export Library</strong> — Download your entire song library as a JSON file for backup or transfer.</li>
+        <li><strong>Import Library</strong> — Import songs from a JSON backup file.</li>
+        <li><strong>Import from other app</strong> — Import songs from EasyWorship, ProPresenter, or other worship software. See <a href="#" onclick="showSection('songs');return false" style="color:var(--gold)">Song Manager → Importing from Other Worship Software</a> for full details.</li>
+        <li><strong>Song Library Backups</strong> — Create manual backups and restore from previous ones.</li>
+        <li><strong>Automatic Sunday Backup</strong> — When enabled, AnchorCast automatically backs up your song library every Sunday.</li>
+        <li><strong>Full AnchorCast Backup</strong> — Back up all AnchorCast data (songs, settings, presentations, adaptive data) in one file.</li>
+        <li><strong>Restore Backup</strong> — Restore from a full AnchorCast backup.</li>
       </ul>
 
-      <h2>Presentation Tab</h2>
+      <!-- ── SONGS ────────────────────────────────────────────────────── -->
+      <h2>Songs</h2>
+      <p>Fine-tune how song lyrics appear on the projection. This section has four tabs: <strong>General</strong>, <strong>Font</strong>, <strong>Labels</strong>, and <strong>Format</strong>.</p>
+
+      <h3>Songs → General</h3>
       <ul>
-        <li><strong>Scripture reference location</strong> — Where to show the verse reference (top, bottom, or hidden)</li>
-        <li><strong>Show copyright</strong> — Display translation copyright on screen</li>
-        <li><strong>CCLI number</strong> — Your church's CCLI licence number for display</li>
-        <li><strong>Transition style</strong> — Animation when changing slides</li>
-        <li><strong>Auto-advance</strong> — Automatically advance slides on a timer</li>
+        <li><strong>Overlay on Media</strong> — Show song text over background media/images instead of a solid colour.</li>
+        <li><strong>Copyright Info</strong> — Toggle copyright display and enter your church's CCLI licence number.</li>
       </ul>
+
+      <h3>Songs → Font</h3>
+      <ul>
+        <li><strong>Font Name</strong> — Choose the typeface for song lyrics (e.g. Inter, Arial, Georgia).</li>
+        <li><strong>Size</strong> — Base font size in pixels.</li>
+        <li><strong>Color</strong> — Text colour for lyrics.</li>
+        <li><strong>Style</strong> — Bold, italic, or both.</li>
+        <li><strong>Drop Shadow</strong> — Toggle and customise the text shadow behind lyrics for readability.</li>
+        <li><strong>Opacity</strong> — Text opacity percentage.</li>
+        <li><strong>Alignment</strong> — Horizontal (left, centre, right) and vertical (top, middle, bottom) text alignment.</li>
+        <li><strong>Line Spacing</strong> — Space between lines of lyrics text.</li>
+        <li><strong>Outline</strong> — Add a text outline with custom style (miter, bevel, round), colour, join, and size for better visibility on varied backgrounds.</li>
+        <li><strong>Shadow</strong> — Configure shadow colour, blur radius, X/Y offset, and opacity.</li>
+        <li><strong>Margins</strong> — Set left, top, right, and bottom margins for the text safe area.</li>
+      </ul>
+
+      <h3>Songs → Labels</h3>
+      <ul>
+        <li><strong>Section Labels</strong> — Define labels for song sections (Verse, Chorus, Bridge, etc.) used during import and colour coding.</li>
+      </ul>
+
+      <h3>Songs → Format</h3>
+      <ul>
+        <li><strong>Auto Sizing</strong> — Control whether lyrics auto-shrink to fit the screen, and set the minimum font size before text overflows to a new slide.</li>
+        <li><strong>Formatting</strong> — Toggle uppercase lyrics, show/hide section labels on projection.</li>
+        <li><strong>Lyrics Capitalisation</strong> — Options for capitalising the first letter of each line, first word of each section, or specific words.</li>
+        <li><strong>Auto-Capitalize Words</strong> — A custom list of words that should always be capitalised (e.g. God, Jesus, Lord).</li>
+      </ul>
+
+      <!-- ── SCRIPTURE ────────────────────────────────────────────────── -->
+      <h2>Scripture</h2>
+      <p>Controls how Bible verses appear on the projection. Has three tabs: <strong>General</strong>, <strong>Font</strong>, and <strong>Format</strong>.</p>
+
+      <h3>Scripture → General</h3>
+      <ul>
+        <li><strong>Reference Position</strong> — Where the book/chapter/verse reference appears (top or bottom of the slide).</li>
+        <li><strong>Reference Location</strong> — Show reference on same slide as text, on a separate line, or hidden.</li>
+        <li><strong>Reference Style</strong> — Formatting for the reference text (bold, italic, size, colour, opacity).</li>
+        <li><strong>Display Options</strong> — Toggle translation name display, verse numbers within text, two-verse mode (show 2 verses per slide), and more.</li>
+        <li><strong>Flow</strong> — Set minimum font size before breaking to a new slide.</li>
+      </ul>
+
+      <h3>Scripture → Font</h3>
+      <ul>
+        <li>Same options as Songs → Font: font name, size, colour, style, drop shadow, opacity, alignment, line spacing, outline, shadow, and margins — all independent from song settings.</li>
+      </ul>
+
+      <h3>Scripture → Format</h3>
+      <ul>
+        <li><strong>Auto Sizing</strong> — Scripture-specific auto-shrink settings.</li>
+        <li><strong>Formatting</strong> — Toggle uppercase scripture, show/hide verse numbers.</li>
+        <li><strong>Scripture Capitalisation</strong> — Same capitalisation controls as songs, applied to scripture text independently.</li>
+        <li><strong>Auto-Capitalize Words</strong> — Custom word list for scripture capitalisation.</li>
+      </ul>
+
+      <!-- ── PRESENTATIONS ────────────────────────────────────────────── -->
+      <h2>Presentations</h2>
+      <p>Settings for custom slide presentations created in the Presentation Editor.</p>
+      <ul>
+        <li><strong>Presentation Display</strong> — Controls how presentation slides render on the projection output.</li>
+      </ul>
+
+      <!-- ── AUDIO & AI ───────────────────────────────────────────────── -->
+      <h2>Audio & AI</h2>
+      <p>Microphone setup, AI configuration, and adaptive intelligence. Has two tabs: <strong>General</strong> and <strong>Learning</strong>.</p>
+
+      <h3>Audio & AI → General</h3>
+      <ul>
+        <li><strong>Microphone Input</strong> — Select your audio input device from the dropdown. Click <em>Refresh</em> to rescan for new devices. Use <em>Test</em> to check the microphone is working.</li>
+        <li><strong>AI & Transcription</strong> — Choose between online transcription (cloud) or offline (local Whisper). Select the Whisper model size for offline mode (tiny = fastest, small = most accurate).</li>
+        <li><strong>Claude API Key</strong> — Required for AI verse detection and sermon note generation. Get one free at <strong>console.anthropic.com</strong>.</li>
+        <li><strong>Detection Mode</strong> — <em>Online</em> uses Claude AI to identify Bible references from speech. <em>Offline</em> uses keyword matching (no API key needed, but less accurate).</li>
+        <li><strong>Confidence Threshold</strong> — How certain the AI must be before showing a detection. Higher = fewer but more accurate results.</li>
+      </ul>
+
+      <h3>Audio & AI → Learning</h3>
+      <p>The Adaptive Intelligence system learns from your services over time to improve accuracy.</p>
+      <ul>
+        <li><strong>Adaptive Corrections</strong> — Review and manage corrections the system has learned from your usage.</li>
+        <li><strong>Speaker Profiles</strong> — Create profiles for different speakers/preachers. The system adapts to each speaker's speaking style, vocabulary, and favourite passages.</li>
+        <li><strong>Custom Vocabulary</strong> — Add words or names the system should recognise (e.g. your pastor's name, local place names, theological terms).</li>
+        <li><strong>Correction Rules</strong> — Define specific corrections (e.g. always replace "profits" with "prophets" in a sermon context).</li>
+        <li><strong>Learning Suggestions</strong> — Review suggestions the system has generated and approve or dismiss them.</li>
+      </ul>
+
+      <!-- ── NETWORK ──────────────────────────────────────────────────── -->
+      <h2>Network</h2>
+      <p>Remote control and network settings.</p>
+      <ul>
+        <li><strong>Remote Control Server</strong> — Enable or disable the phone/tablet remote control server. When enabled, anyone on the same Wi-Fi network can control the presentation from their device.</li>
+        <li><strong>Remote Control Port</strong> — The port number for the remote server (default 8080). A restart is required after changing.</li>
+        <li><strong>IP Address</strong> — Shows your computer's local IP address so you know what URL to type on the remote device.</li>
+        <li><strong>QR Code Login</strong> — Scan QR codes from your phone to instantly connect to the remote control with the correct URL and role.</li>
+      </ul>
+
+      <!-- ── BIBLE VERSIONS ───────────────────────────────────────────── -->
+      <h2>Bible Versions</h2>
+      <p>Manage which Bible translations are available in AnchorCast.</p>
+      <ul>
+        <li><strong>Installed Translations</strong> — Shows all translations with their installed/not-installed status. KJV is bundled by default.</li>
+        <li><strong>Upload New Translation</strong> — Upload any Bible JSON file. Standard translations (NIV, ESV, NASB, etc.) or custom ones are accepted. Any abbreviation works.</li>
+        <li><strong>Custom Translation (Advanced)</strong> — Create your own Bible translation JSON file for specialised needs (e.g. a local language translation).</li>
+      </ul>
+
+      <div class="tip-box">
+        <div class="tip-icon">💡</div>
+        <div class="tip-text"><strong>Free Bible data:</strong> You can download free public-domain translations using the scripts in the <code>data/</code> folder: <code>download-bible.bat</code> (Windows) or <code>download-bible.sh</code> (Mac/Linux).</div>
+      </div>
+
+      <!-- ── ALERTS ───────────────────────────────────────────────────── -->
+      <h2>Alerts</h2>
+      <p>Configure how nursery and message alerts appear on the projection screen.</p>
+      <ul>
+        <li><strong>Nursery Alert Options</strong> — Customise the appearance, position, size, colours, and duration of nursery/childcare alert overlays. These are static notifications that appear on screen.</li>
+        <li><strong>Message Alert Options</strong> — Customise scrolling text messages that appear on the projection (e.g. "Happy Birthday John", announcements). Configure scroll speed, position, font, colours, and background.</li>
+      </ul>
+
+      <div class="tip-box">
+        <div class="tip-icon">💡</div>
+        <div class="tip-text"><strong>Sending alerts:</strong> You can send alerts from the bell icon (🔔) in the control bar, from <strong>Tools → Alerts</strong> in the menu, or from the phone remote control.</div>
+      </div>
+
+      <!-- ── IMPORTING FROM OTHER SOFTWARE ────────────────────────────── -->
+      <h2>Importing Songs from Other Worship Software</h2>
+      <p>AnchorCast can import your existing song library from other popular worship presentation software. Go to <strong>Settings → Main Output → Song Library Management</strong> and click <strong>Import from other app</strong>.</p>
+
+      <h3>Supported Sources</h3>
+      <ul>
+        <li><strong>EasyWorship</strong> — Select the EasyWorship <code>DATA</code> folder (contains <code>Songs.DB</code> and <code>Songs.MB</code>). Use <strong>"Choose Folder"</strong> and navigate to the EasyWorship data directory (typically <code>C:\Users\Public\Documents\Softouch\EasyWorship\Default\Databases\Data</code>).</li>
+        <li><strong>ProPresenter</strong> — Select individual <code>.pro</code>, <code>.pro4</code>, <code>.pro5</code>, <code>.pro6</code>, or <code>.proPresenter</code> song files. Use <strong>"Choose File"</strong> and select one or more ProPresenter song files.</li>
+        <li><strong>Plain Text / RTF</strong> — Any <code>.txt</code> or <code>.rtf</code> lyrics files with one song per file.</li>
+        <li><strong>SQLite Databases</strong> — Song databases from other applications (<code>.db</code>, <code>.sqlite</code>, <code>.sqlite3</code>).</li>
+      </ul>
+
+      <h3>How to Import</h3>
+      <ol>
+        <li>Open <strong>Settings</strong> (<span class="kbd">Ctrl+,</span>)</li>
+        <li>Go to <strong>Main Output</strong> in the sidebar</li>
+        <li>Scroll to <strong>Song Library Management</strong></li>
+        <li>Click <strong>Import from other app</strong></li>
+        <li>Choose <strong>"Choose File"</strong> for individual song files (ProPresenter, TXT, JSON) or <strong>"Choose Folder"</strong> for an entire library folder (EasyWorship DATA folder)</li>
+        <li>Select your files or folder — songs are imported and merged into your library</li>
+      </ol>
+
+      <h3>Import Modes</h3>
+      <ul>
+        <li><strong>Merge</strong> — Adds new songs alongside your existing library. Duplicates are detected and skipped.</li>
+        <li><strong>Replace</strong> — Replaces your entire song library with the imported songs. Use with caution.</li>
+      </ul>
+
+      <div class="tip-box">
+        <div class="tip-icon">💡</div>
+        <div class="tip-text"><strong>ProPresenter tip:</strong> Song files are typically in <code>~/Documents/ProPresenter/Libraries/</code> (macOS) or <code>C:\Users\[username]\Documents\ProPresenter\Libraries\</code> (Windows). You can select multiple files at once.</div>
+      </div>
+      <div class="tip-box">
+        <div class="tip-icon">💡</div>
+        <div class="tip-text"><strong>EasyWorship tip:</strong> Select the <strong>DATA folder</strong> itself, not individual files. The importer needs both <code>Songs.DB</code> and <code>Songs.MB</code> to extract full lyrics.</div>
+      </div>
     </div>
 
     <!-- ═══════════════════════════════════════════════════════════════════ -->
