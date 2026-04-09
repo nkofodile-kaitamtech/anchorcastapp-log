@@ -573,7 +573,7 @@ function createProjectionWindow(displayId){
       contextIsolation:true,
       preload:path.join(__dirname,'preload.js'),
       backgroundThrottling:false,
-      webSecurity:false,  // allows file:// media including WMV
+      webSecurity:false,
     },
   });
   projectionWindow._displayScaleFactor = scaleFactor;
