@@ -4950,7 +4950,7 @@ function _collectImportableSongFilesFromFolder(folderPath) {
         walk(abs, depth + 1);
       } else {
         const ext = path.extname(name).toLowerCase();
-        if (['.json', '.txt', '.rtf', '.db', '.sqlite', '.sqlite3', '.db3', '.pro', '.pro4', '.pro5', '.pro6'].includes(ext)) {
+        if (['.json', '.txt', '.rtf', '.db', '.sqlite', '.sqlite3', '.db3', '.pro', '.pro4', '.pro5', '.pro6', '.propresenter'].includes(ext)) {
           files.push(abs);
         }
       }
@@ -4971,7 +4971,7 @@ function _detectSongImportSource(targetPath) {
     return { kind: 'folder-scan', path: abs, files: _collectImportableSongFilesFromFolder(abs) };
   }
   const ext = path.extname(abs).toLowerCase();
-  if (['.pro', '.pro4', '.pro5', '.pro6'].includes(ext)) return { kind: 'propresenter-file', path: abs, files: [abs] };
+  if (['.pro', '.pro4', '.pro5', '.pro6', '.propresenter'].includes(ext)) return { kind: 'propresenter-file', path: abs, files: [abs] };
   if (/^songs\.db$/i.test(path.basename(abs))) return { kind: 'easyworship-db-file', path: abs, files: [abs] };
   if (['.json', '.txt', '.rtf', '.db', '.sqlite', '.sqlite3', '.db3'].includes(ext)) return { kind: 'direct-file', path: abs, files: [abs] };
   return { kind: 'unknown', path: abs };
@@ -5415,7 +5415,7 @@ ipcMain.handle('import-smart-song-source', async (_, { mode = 'merge' } = {}) =>
       title: 'Import From other app',
       properties: choice.response === 1 ? ['openDirectory'] : ['openFile', 'multiSelections'],
       filters: [
-        { name: 'Song Sources', extensions: ['json', 'txt', 'rtf', 'db', 'sqlite', 'sqlite3', 'db3', 'mb', 'pro', 'pro4', 'pro5', 'pro6'] },
+        { name: 'Song Sources', extensions: ['json', 'txt', 'rtf', 'db', 'sqlite', 'sqlite3', 'db3', 'mb', 'pro', 'pro4', 'pro5', 'pro6', 'propresenter'] },
         { name: 'All Files', extensions: ['*'] },
       ],
     });
