@@ -149,7 +149,7 @@ contextBridge.exposeInMainWorld('electronAPI',{
       'http-server-started',
       'remote-present','remote-queue-add','remote-set-translation','remote-present-song','remote-present-media',
       'remote-control',
-      'open-settings-modal','settings-saved','bible-versions-updated','ndi-status','open-ndi-panel',
+      'open-settings-modal','settings-saved','bible-versions-updated','ndi-status','open-ndi-panel','open-sermon-notes',
       'songs-saved',
       'transcript-result','transcript-no-key','whisper-status',
       'menu-schedule-new','menu-schedule-save','menu-schedule-save-as',
