@@ -984,36 +984,37 @@ function setupElectronEvents() {
     openNdiPanel();
   });
   // Reload song library when Song Manager saves
-  window.electronAPI.on('songs-saved', async () => {
+  window.electronAPI.on('songs-saved', () => {
     const prevSongId = State.currentSongId;
     const prevSlideIdx = State.currentSongSlideIdx;
     const wasLiveSong = !!(State.isLive && State.liveContentType === 'song' && prevSongId != null);
-    await reloadSongs();
-
-    if (prevSongId != null) {
-      const refreshedSong = (State.songs || []).find(s => String(s.id) === String(prevSongId));
-      if (refreshedSong) {
-        State.currentSongId = refreshedSong.id;
-        if (prevSlideIdx != null) {
-          State.currentSongSlideIdx = Math.max(0, Math.min(prevSlideIdx, (refreshedSong.sections?.length || 1) - 1));
+    setTimeout(async () => {
+      try {
+        await reloadSongs();
+        if (prevSongId != null) {
+          const refreshedSong = (State.songs || []).find(s => String(s.id) === String(prevSongId));
+          if (refreshedSong) {
+            State.currentSongId = refreshedSong.id;
+            if (prevSlideIdx != null) {
+              State.currentSongSlideIdx = Math.max(0, Math.min(prevSlideIdx, (refreshedSong.sections?.length || 1) - 1));
+            }
+            try { selectSong(refreshedSong.id); } catch (_) {}
+          }
         }
-        try { selectSong(refreshedSong.id); } catch (_) {}
-      }
-    }
-
-    if (wasLiveSong) {
-      const liveSong = (State.songs || []).find(s => String(s.id) === String(State.currentSongId));
-      const liveIdx = Math.max(0, Math.min(State.currentSongSlideIdx ?? 0, ((liveSong?.sections || []).length || 1) - 1));
-      if (liveSong?.sections?.[liveIdx]) {
-        const sec = liveSong.sections[liveIdx];
-        const lines = (sec.lines || []).filter(l => String(l || '').trim());
-        const themeData = getActiveSongThemeData();
-        try { renderSongLiveDisplay(liveSong, sec, lines, themeData, 'present'); } catch (_) {}
-        try { await sendSongToProjection(liveSong, liveIdx); } catch (_) {}
-      }
-    }
-
-    if (State.currentTab === 'song') toast('🎵 Song library updated');
+        if (wasLiveSong) {
+          const liveSong = (State.songs || []).find(s => String(s.id) === String(State.currentSongId));
+          const liveIdx = Math.max(0, Math.min(State.currentSongSlideIdx ?? 0, ((liveSong?.sections || []).length || 1) - 1));
+          if (liveSong?.sections?.[liveIdx]) {
+            const sec = liveSong.sections[liveIdx];
+            const lines = (sec.lines || []).filter(l => String(l || '').trim());
+            const themeData = getActiveSongThemeData();
+            try { renderSongLiveDisplay(liveSong, sec, lines, themeData, 'present'); } catch (_) {}
+            try { await sendSongToProjection(liveSong, liveIdx); } catch (_) {}
+          }
+        }
+        if (State.currentTab === 'song') toast('🎵 Song library updated');
+      } catch(_) {}
+    }, 300);
   });
 
   // Reload themes when Theme Designer saves — re-apply active themes immediately

@@ -718,13 +718,35 @@ function deleteSong() { if (currentSongId) deleteSongById(currentSongId); }
 function deleteSongById(id) {
   const song = songs.find(s => s.id === id);
   if (!song) return;
-  if (!confirm(`Delete "${song.title}"?\n\nThis cannot be undone.`)) return;
-  songs = songs.filter(s => s.id !== id);
-  currentSongId = songs[0]?.id || null;
-  renderSongList();
-  renderEditor();
-  saveSongs();
-  showToast(`🗑 Deleted`);
+  _showDeleteConfirm(song.title, () => {
+    songs = songs.filter(s => s.id !== id);
+    currentSongId = songs[0]?.id || null;
+    renderSongList();
+    renderEditor();
+    saveSongs();
+    showToast(`🗑 Deleted`);
+  });
+}
+
+function _showDeleteConfirm(title, onConfirm) {
+  const ov = document.createElement('div');
+  ov.style.cssText = 'position:fixed;inset:0;background:rgba(0,0,0,.7);z-index:9999;display:flex;align-items:center;justify-content:center;animation:fadeIn .12s ease';
+  ov.innerHTML = `
+    <div style="background:var(--panel);border:1px solid var(--border-lit);border-radius:10px;padding:24px 28px;width:360px;box-shadow:0 12px 40px rgba(0,0,0,.6)">
+      <div style="font-size:14px;font-weight:700;color:var(--text);margin-bottom:8px">Delete Song?</div>
+      <div style="font-size:12px;color:var(--text-dim);line-height:1.6;margin-bottom:20px">
+        Are you sure you want to delete "<strong style="color:var(--text)">${escHtml(title)}</strong>"?<br>This cannot be undone.
+      </div>
+      <div style="display:flex;gap:8px;justify-content:flex-end">
+        <button id="_delCancel" style="padding:7px 16px;border-radius:6px;border:1px solid var(--border-lit);background:var(--card);color:var(--text);font-size:12px;cursor:pointer;font-family:inherit">Cancel</button>
+        <button id="_delConfirm" style="padding:7px 16px;border-radius:6px;border:none;background:#cc3333;color:#fff;font-size:12px;font-weight:600;cursor:pointer;font-family:inherit">Delete</button>
+      </div>
+    </div>`;
+  document.body.appendChild(ov);
+  ov.querySelector('#_delCancel').addEventListener('click', () => ov.remove());
+  ov.querySelector('#_delConfirm').addEventListener('click', () => { ov.remove(); onConfirm(); });
+  ov.addEventListener('click', (e) => { if (e.target === ov) ov.remove(); });
+  ov.querySelector('#_delCancel').focus();
 }
 
 function songContextMenu(e, id) {
@@ -749,16 +771,13 @@ function songContextMenu(e, id) {
   setTimeout(() => document.addEventListener('click', close), 50);
 }
 
-async function saveSongs() {
+function saveSongs() {
   if (window.electronAPI?.saveSongs) {
-    try {
-      const r = await window.electronAPI.saveSongs(songs.map(s => ensureSongSchema(s))); 
-      showToast((r?.ok || r?.success) ? '✓ Saved' : '⚠ Save failed');
-    } catch (e) {
+    window.electronAPI.saveSongs(songs.map(s => ensureSongSchema(s))).then(r => {
+      if (!(r?.ok || r?.success)) showToast('⚠ Save failed');
+    }).catch(e => {
       showToast('⚠ Save failed: ' + (e.message || 'unknown error'));
-    }
-  } else {
-    showToast('✓ Saved (dev)');
+    });
   }
 }
 
