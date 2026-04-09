@@ -836,6 +836,8 @@ function bindEvents() {
   document.getElementById('exportNotesBtn').addEventListener('click', exportNotes);
   document.getElementById('copyNotesBtn').addEventListener('click', copyNotesToClipboard);
   document.getElementById('generatePresBtn').addEventListener('click', generatePresentationFromNotes);
+  document.getElementById('importNotesBtn').addEventListener('click', () => document.getElementById('importNotesFile').click());
+  document.getElementById('importNotesFile').addEventListener('change', importNotesFromFile);
 
   // NDI panel
   document.getElementById('ndiClose')?.addEventListener('click', () => closeModal('ndiOverlay'));
@@ -8008,6 +8010,189 @@ async function exportNotes() {
     await window.electronAPI.exportTranscript({ content, defaultName: 'sermon-notes.txt' });
     toast('↓ Notes exported');
   }
+}
+
+function importNotesFromFile(e) {
+  const file = e.target.files?.[0];
+  if (!file) return;
+  e.target.value = '';
+  const reader = new FileReader();
+  reader.onload = () => {
+    const text = reader.result;
+    const notes = parseImportedNotes(text);
+    State.generatedNotes = notes;
+
+    let formatted = '';
+    if (notes.title) formatted += `TITLE: ${notes.title}\n\n`;
+    if (notes.topic) formatted += `TOPIC: ${notes.topic}\n\n`;
+    if (notes.summary) formatted += `SUMMARY:\n${notes.summary}\n\n`;
+    if (notes.mainPoints?.length) {
+      formatted += 'MAIN POINTS:\n';
+      notes.mainPoints.forEach((p, i) => {
+        formatted += `\n${i+1}. ${p.heading}\n${p.content}`;
+        if (p.scriptures?.length) formatted += `\n   Scripture: ${p.scriptures.join(', ')}`;
+        formatted += '\n';
+      });
+    }
+    if (notes.keyVerses?.length) {
+      formatted += '\nKEY VERSES:\n';
+      notes.keyVerses.forEach(v => { formatted += `• ${v.ref}: ${v.text}\n`; });
+    }
+    if (notes.practicalApplications?.length) {
+      formatted += '\nPRACTICAL APPLICATIONS:\n';
+      notes.practicalApplications.forEach(a => { formatted += `• ${a}\n`; });
+    }
+    if (notes.closingThought) formatted += `\nCLOSING THOUGHT:\n${notes.closingThought}\n`;
+
+    document.getElementById('notesOutput').textContent = formatted || text;
+    toast('📂 Notes imported — ready to Generate Presentation');
+  };
+  reader.readAsText(file);
+}
+
+function parseImportedNotes(text) {
+  const notes = { title: '', topic: '', summary: '', mainPoints: [], keyVerses: [], practicalApplications: [], closingThought: '' };
+  const lines = text.split('\n');
+  let section = '';
+  let currentPoint = null;
+  let buffer = [];
+
+  function flushBuffer() {
+    const content = buffer.join('\n').trim();
+    buffer = [];
+    return content;
+  }
+
+  function finalizeSectionBuffer() {
+    if (section === 'summary') { notes.summary = flushBuffer(); }
+    else if (section === 'closing') { notes.closingThought = flushBuffer(); }
+    else { flushBuffer(); }
+  }
+
+  function commitPoint() {
+    if (currentPoint) {
+      if (!currentPoint.content) currentPoint.content = flushBuffer();
+      else flushBuffer();
+      notes.mainPoints.push(currentPoint);
+      currentPoint = null;
+    } else {
+      finalizeSectionBuffer();
+    }
+  }
+
+  for (let i = 0; i < lines.length; i++) {
+    const line = lines[i];
+    const trimmed = line.trim();
+    const upper = trimmed.toUpperCase();
+
+    if (/^TITLE\s*[:：]/i.test(trimmed)) {
+      commitPoint();
+      section = 'title';
+      notes.title = trimmed.replace(/^TITLE\s*[:：]\s*/i, '').trim();
+      continue;
+    }
+    if (/^TOPIC\s*[:：]/i.test(trimmed)) {
+      commitPoint();
+      section = 'topic';
+      notes.topic = trimmed.replace(/^TOPIC\s*[:：]\s*/i, '').trim();
+      continue;
+    }
+    if (/^SUMMARY\s*[:：]?/i.test(upper) && upper.startsWith('SUMMARY')) {
+      commitPoint();
+      section = 'summary';
+      const inline = trimmed.replace(/^SUMMARY\s*[:：]?\s*/i, '').trim();
+      if (inline) buffer.push(inline);
+      continue;
+    }
+    if (/^MAIN\s+POINTS?\s*[:：]?/i.test(trimmed)) {
+      commitPoint();
+      section = 'points';
+      continue;
+    }
+    if (/^KEY\s+VERSES?\s*[:：]?/i.test(trimmed)) {
+      commitPoint();
+      if (section === 'summary') notes.summary = flushBuffer();
+      section = 'verses';
+      continue;
+    }
+    if (/^PRACTICAL\s+APPLICATIONS?\s*[:：]?/i.test(trimmed)) {
+      commitPoint();
+      section = 'applications';
+      continue;
+    }
+    if (/^CLOSING\s+THOUGHT\s*[:：]?/i.test(trimmed)) {
+      commitPoint();
+      section = 'closing';
+      const inline = trimmed.replace(/^CLOSING\s+THOUGHT\s*[:：]?\s*/i, '').trim();
+      if (inline) buffer.push(inline);
+      continue;
+    }
+
+    if (section === 'summary') {
+      if (trimmed) buffer.push(trimmed);
+      continue;
+    }
+
+    if (section === 'points') {
+      const pointMatch = trimmed.match(/^(\d+)\.\s+(.+)/);
+      if (pointMatch) {
+        commitPoint();
+        currentPoint = { heading: pointMatch[2].trim(), content: '', scriptures: [] };
+        continue;
+      }
+      const scriptMatch = trimmed.match(/^Scripture\s*[:：]\s*(.+)/i);
+      if (scriptMatch && currentPoint) {
+        currentPoint.scriptures = scriptMatch[1].split(',').map(s => s.trim()).filter(Boolean);
+        continue;
+      }
+      if (currentPoint && trimmed) {
+        if (currentPoint.content) currentPoint.content += '\n' + trimmed;
+        else currentPoint.content = trimmed;
+      }
+      continue;
+    }
+
+    if (section === 'verses') {
+      const cleaned = trimmed.replace(/^[•\-\*]\s*/, '');
+      const colonSpaceIdx = cleaned.search(/:\s(?![0-9])/);
+      if (colonSpaceIdx > 0) {
+        const ref = cleaned.substring(0, colonSpaceIdx).trim();
+        const verseText = cleaned.substring(colonSpaceIdx + 1).trim();
+        if (ref) notes.keyVerses.push({ ref, text: verseText });
+      } else if (cleaned) {
+        notes.keyVerses.push({ ref: cleaned, text: '' });
+      }
+      continue;
+    }
+
+    if (section === 'applications') {
+      const appText = trimmed.replace(/^[•\-\*]\s*/, '').trim();
+      if (appText) notes.practicalApplications.push(appText);
+      continue;
+    }
+
+    if (section === 'closing') {
+      if (trimmed) buffer.push(trimmed);
+      continue;
+    }
+
+    if (!section && trimmed && !notes.title) {
+      notes.title = trimmed;
+      section = 'title';
+    }
+  }
+
+  commitPoint();
+
+  if (!notes.mainPoints.length && !notes.summary && notes.title) {
+    const rawLines = text.split('\n').filter(l => l.trim());
+    notes.summary = rawLines.slice(1, 4).join(' ').trim();
+    rawLines.slice(4).forEach((l, i) => {
+      notes.mainPoints.push({ heading: l.trim().substring(0, 80), content: l.trim(), scriptures: [] });
+    });
+  }
+
+  return notes;
 }
 
 async function generatePresentationFromNotes() {
