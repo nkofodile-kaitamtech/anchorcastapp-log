@@ -42,7 +42,7 @@
             "CLANG_CXX_LANGUAGE_STANDARD": "c++17",
             "GCC_ENABLE_CPP_EXCEPTIONS": "YES",
             "OTHER_LDFLAGS": [
-              "-Wl,-rpath,/Library/NDI SDK for Apple/lib/macOS",
+              "-Wl,-rpath,/tmp/ndi-sdk-apple/lib/macOS",
               "-Wl,-rpath,@loader_path"
             ]
           },

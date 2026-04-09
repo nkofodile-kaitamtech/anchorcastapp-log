@@ -1,0 +1,67 @@
+gbkeku@Godblesss-MacBook-Pro ndi-addon % bash build-ndi.sh      
+
+  ✝  AnchorCast NDI Addon Builder (macOS/Linux)
+  -----------------------------------------------
+
+  NDI SDK for Apple found.
+  Created build symlink at /tmp/ndi-sdk-apple
+  Installing node-addon-api...
+
+up to date, audited 2 packages in 538ms
+
+found 0 vulnerabilities
+  Building native addon for Electron 31.7.7...
+gyp info it worked if it ends with ok
+gyp info using node-gyp@12.2.0
+gyp info using node@24.10.0 | darwin | arm64
+gyp info find Python using Python version 3.14.2 found at "/opt/homebrew/opt/python@3.14/bin/python3.14"
+
+gyp info spawn /opt/homebrew/opt/python@3.14/bin/python3.14
+gyp info spawn args [
+gyp info spawn args '/opt/homebrew/lib/node_modules/node-gyp/gyp/gyp_main.py',
+gyp info spawn args 'binding.gyp',
+gyp info spawn args '-f',
+gyp info spawn args 'make',
+gyp info spawn args '-I',
+gyp info spawn args '/Users/gbkeku/Desktop/Coding/Java/anchorcastapp/ndi-addon/build/config.gypi',
+gyp info spawn args '-I',
+gyp info spawn args '/opt/homebrew/lib/node_modules/node-gyp/addon.gypi',
+gyp info spawn args '-I',
+gyp info spawn args '/Users/gbkeku/Library/Caches/node-gyp/31.7.7/include/node/common.gypi',
+gyp info spawn args '-Dlibrary=shared_library',
+gyp info spawn args '-Dvisibility=default',
+gyp info spawn args '-Dnode_root_dir=/Users/gbkeku/Library/Caches/node-gyp/31.7.7',
+gyp info spawn args '-Dnode_gyp_dir=/opt/homebrew/lib/node_modules/node-gyp',
+gyp info spawn args '-Dnode_lib_file=/Users/gbkeku/Library/Caches/node-gyp/31.7.7/<(target_arch)/node.lib',
+gyp info spawn args '-Dmodule_root_dir=/Users/gbkeku/Desktop/Coding/Java/anchorcastapp/ndi-addon',
+gyp info spawn args '-Dnode_engine=v8',
+gyp info spawn args '--depth=.',
+gyp info spawn args '--no-parallel',
+gyp info spawn args '--generator-output',
+gyp info spawn args 'build',
+gyp info spawn args '-Goutput_dir=.'
+gyp info spawn args ]
+gyp info spawn make
+gyp info spawn args [ 'BUILDTYPE=Release', '-C', 'build' ]
+  COPY Release/libndi.dylib
+  CXX(target) Release/obj.target/ndi_sender/src/ndi_sender.o
+  SOLINK_MODULE(target) Release/ndi_sender.node
+clang++: error: no such file or directory: 'SDK'
+clang++: error: no such file or directory: 'for'
+clang++: error: no such file or directory: 'Apple/lib/macOS'
+make: *** [Release/ndi_sender.node] Error 1
+gyp ERR! build error 
+gyp ERR! stack Error: `make` failed with exit code: 2
+gyp ERR! stack at ChildProcess.<anonymous> (/opt/homebrew/lib/node_modules/node-gyp/lib/build.js:219:23)
+gyp ERR! System Darwin 25.3.0
+gyp ERR! command "/opt/homebrew/Cellar/node/24.10.0/bin/node" "/opt/homebrew/bin/node-gyp" "rebuild" "--target=31.7.7" "--arch=arm64" "--dist-url=https://electronjs.org/headers"
+gyp ERR! cwd /Users/gbkeku/Desktop/Coding/Java/anchorcastapp/ndi-addon
+gyp ERR! node -v v24.10.0
+gyp ERR! node-gyp -v v12.2.0
+gyp ERR! not ok 
+
+  Build failed. Common fixes:
+    1. Install Xcode Command Line Tools: xcode-select --install
+    2. Install node-gyp globally: npm install -g node-gyp
+    3. Check NDI SDK path in binding.gyp
+gbkeku@Godblesss-MacBook-Pro ndi-addon %
