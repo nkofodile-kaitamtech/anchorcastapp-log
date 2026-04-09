@@ -5556,12 +5556,23 @@ function toggleTimerPopup() {
   if (p) p.style.display = p.style.display === 'none' ? 'flex' : 'none';
 }
 
+let _timerScale = 1.0;
+
+function adjustTimerSize(dir) {
+  _timerScale = Math.max(0.4, Math.min(2.0, _timerScale + dir * 0.1));
+  const pct = Math.round(_timerScale * 100);
+  toast(`⏱ Timer size: ${pct}%`);
+  if (window.electronAPI) {
+    window.electronAPI.timerScale?.({ scale: _timerScale });
+  }
+}
+
 async function startProjectionTimer() {
   const mode    = document.getElementById('timerMode')?.value || 'countdown';
   const minutes = parseInt(document.getElementById('timerMinutes')?.value || '5');
   const label   = document.getElementById('timerLabelInput')?.value || '';
   if (window.electronAPI) {
-    await window.electronAPI.showTimer({ mode, seconds: minutes * 60, label });
+    await window.electronAPI.showTimer({ mode, seconds: minutes * 60, label, scale: _timerScale });
   }
   toast(`⏱ Timer started: ${minutes}min ${mode}`);
 }

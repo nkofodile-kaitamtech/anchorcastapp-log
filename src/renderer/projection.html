@@ -172,13 +172,13 @@
 
     /* Timer/countdown overlay */
     .timer-layer {
-      position: absolute; top: 30px; right: 40px; z-index: 7;
-      display: none; flex-direction: column; align-items: flex-end;
+      position: absolute; inset: 0; z-index: 7;
+      display: none; flex-direction: column; align-items: center; justify-content: center;
     }
     .timer-layer.active { display: flex; }
     .timer-display {
       font-family: 'Cinzel', serif;
-      font-size: clamp(28px, 4vw, 64px);
+      font-size: clamp(48px, 8vw, 120px);
       color: #fff;
       text-shadow: 0 2px 20px rgba(0,0,0,0.9);
       letter-spacing: 0.05em;
@@ -186,12 +186,12 @@
     }
     .timer-label {
       font-family: 'Cinzel', serif;
-      font-size: clamp(9px, 1vw, 14px);
+      font-size: clamp(12px, 1.6vw, 22px);
       color: rgba(255,255,255,0.6);
       letter-spacing: 0.2em;
       text-transform: uppercase;
-      margin-top: 4px;
-      text-align: right;
+      margin-top: 8px;
+      text-align: center;
     }
     .timer-display.warning { color: #e74c3c; }
     .timer-display.overtime { color: #e74c3c; animation: blink 1s infinite; }
@@ -1510,6 +1510,13 @@ function showVerse(data, options = {}) {
   let timerEndTime  = null;
   let timerMode     = 'countdown'; // 'countdown' | 'countup'
 
+  function applyTimerScale(scale) {
+    const raw = Number(scale);
+    const s = Number.isFinite(raw) ? Math.max(0.4, Math.min(2.0, raw)) : 1;
+    timerDisp.style.fontSize = `clamp(${Math.round(48*s)}px, ${(8*s).toFixed(1)}vw, ${Math.round(120*s)}px)`;
+    timerLabel.style.fontSize = `clamp(${Math.round(12*s)}px, ${(1.6*s).toFixed(1)}vw, ${Math.round(22*s)}px)`;
+  }
+
   function startTimer(data) {
     stopTimer();
     timerMode    = data.mode || 'countdown';
@@ -1517,6 +1524,7 @@ function showVerse(data, options = {}) {
       ? Date.now() + (data.seconds || 0) * 1000
       : Date.now();
     timerLabel.textContent = data.label || (timerMode === 'countdown' ? 'COUNTDOWN' : 'ELAPSED');
+    if (data.scale != null) applyTimerScale(data.scale);
     timerLayer.classList.add('active');
     updateTimer();
     timerInterval = setInterval(updateTimer, 500);
@@ -1637,6 +1645,12 @@ function showVerse(data, options = {}) {
       case 'created-slide':
         showCreatedSlide(state.payload || {});
         break;
+      case 'timer':
+        startTimer(state.payload || {});
+        return;
+      case 'timer-scale':
+        applyTimerScale((state.payload || {}).scale);
+        return;
       case 'alert':
         handleAlert(state.payload || {});
         return;
@@ -1658,6 +1672,7 @@ function showVerse(data, options = {}) {
     window.electronAPI.on('clear-verse', clearVerse);
     window.electronAPI.on('show-timer',  startTimer);
     window.electronAPI.on('stop-timer',  stopTimer);
+    window.electronAPI.on('timer-scale', (d) => applyTimerScale(d?.scale));
     window.electronAPI.on('show-caption', (data) => {
       captionText.textContent = data.text || '';
       captionLayer.classList.toggle('active', !!data.text);

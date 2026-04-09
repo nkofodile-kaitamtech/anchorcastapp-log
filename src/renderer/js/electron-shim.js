@@ -248,6 +248,7 @@
     projectMedia: (d) => api('POST', '/api/render-state', { module: 'media', payload: d, updatedAt: Date.now() }),
     showTimer: (d) => api('POST', '/api/render-state', { module: 'timer', payload: d, updatedAt: Date.now() }),
     stopTimer: () => api('POST', '/api/render-state', { module: 'clear', payload: null, updatedAt: Date.now() }),
+    timerScale: (d) => api('POST', '/api/render-state', { module: 'timer-scale', payload: d, updatedAt: Date.now() }),
     showCaption: (d) => api('POST', '/api/render-state', { module: 'caption', payload: d, updatedAt: Date.now() }),
     showAlert: (d) => api('POST', '/api/render-state', { module: 'alert', payload: d, updatedAt: Date.now() }),
     clearProjection: () => api('POST', '/api/render-state', { module: 'clear', payload: null, updatedAt: Date.now() }),

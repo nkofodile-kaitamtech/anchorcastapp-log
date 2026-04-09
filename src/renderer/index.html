@@ -614,9 +614,11 @@
             <option value="countdown">Countdown</option>
             <option value="countup">Count Up</option>
           </select>
+          <button class="btn-sm" onclick="adjustTimerSize(-1)" title="Decrease size" style="font-size:12px;padding:2px 7px;font-weight:700;line-height:1">−</button>
           <input id="timerMinutes" type="number" min="0" max="120" value="5"
-            style="width:42px;font-size:10px;padding:3px 5px;background:var(--card);border:1px solid var(--border-lit);color:var(--text);border-radius:4px;font-family:inherit">
+            style="width:42px;font-size:10px;padding:3px 5px;background:var(--card);border:1px solid var(--border-lit);color:var(--text);border-radius:4px;font-family:inherit;text-align:center">
           <span style="font-size:10px;color:var(--text-dim)">min</span>
+          <button class="btn-sm" onclick="adjustTimerSize(1)" title="Increase size" style="font-size:12px;padding:2px 7px;font-weight:700;line-height:1">+</button>
           <input id="timerLabelInput" type="text" placeholder="Label…" value="SERVICE STARTS"
             style="flex:1;min-width:60px;font-size:10px;padding:3px 6px;background:var(--card);border:1px solid var(--border-lit);color:var(--text);border-radius:4px;font-family:inherit">
           <button class="btn-sm" id="timerStartBtn" style="font-size:10px;padding:3px 8px" onclick="startProjectionTimer()">▶ Start</button>

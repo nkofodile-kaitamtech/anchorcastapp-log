@@ -6211,6 +6211,11 @@ ipcMain.handle('show-timer', (_, data) => {
   return { success: true };
 });
 
+ipcMain.handle('timer-scale', (_, data) => {
+  if (projectionWindow) projectionWindow.webContents.send('timer-scale', data);
+  return { success: true };
+});
+
 ipcMain.handle('stop-timer', () => {
   if (projectionWindow) projectionWindow.webContents.send('stop-timer');
   return { success: true };

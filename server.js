@@ -257,6 +257,11 @@ app.get('/api/render-state', (req, res) => {
 app.post('/api/render-state', (req, res) => {
   if (req.body.module === 'alert' || req.body.module === 'caption') {
     emitter.emit('render-state', req.body);
+  } else if (req.body.module === 'timer-scale') {
+    if (currentRenderState.module === 'timer' && currentRenderState.payload) {
+      currentRenderState.payload.scale = req.body.payload?.scale ?? 1;
+    }
+    emitter.emit('render-state', req.body);
   } else {
     currentRenderState = req.body;
     emitter.emit('render-state', currentRenderState);
