@@ -835,6 +835,8 @@ function bindEvents() {
   document.getElementById('notesClose').addEventListener('click', () => closeModal('notesOverlay'));
   document.getElementById('exportNotesBtn').addEventListener('click', exportNotes);
   document.getElementById('copyNotesBtn').addEventListener('click', copyNotesToClipboard);
+  document.getElementById('generatePresBtn')?.addEventListener('click', generatePresFromNotes);
+  document.getElementById('importNotesBtn')?.addEventListener('click', importNotesFromFile);
 
   // NDI panel
   document.getElementById('ndiClose')?.addEventListener('click', () => closeModal('ndiOverlay'));
@@ -8003,10 +8005,269 @@ async function copyNotesToClipboard() {
 async function exportNotes() {
   const content = document.getElementById('notesOutput').textContent;
   if (!content || content.startsWith('Notes will')) { toast('⚠ Generate notes first'); return; }
-  if (window.electronAPI) {
-    await window.electronAPI.exportTranscript({ content, defaultName: 'sermon-notes.txt' });
+  if (window.electronAPI?.exportTranscript) {
+    const title = State.generatedNotes?.title
+      ? State.generatedNotes.title.replace(/[^a-z0-9]/gi, '-').toLowerCase()
+      : 'sermon-notes';
+    await window.electronAPI.exportTranscript({
+      content: State.generatedNotes
+        ? JSON.stringify(State.generatedNotes, null, 2)
+        : content,
+      defaultName: `${title}.json`,
+    });
+    toast('↓ Notes exported (JSON — reimportable)');
+  } else {
+    const blob = new Blob([content], { type: 'text/plain' });
+    const a = document.createElement('a');
+    a.href = URL.createObjectURL(blob);
+    a.download = 'sermon-notes.txt';
+    a.click();
     toast('↓ Notes exported');
   }
+}
+
+async function generatePresFromNotes() {
+  const notes = State.generatedNotes;
+  if (!notes || typeof notes !== 'object') {
+    toast('⚠ Generate or import notes first'); return;
+  }
+
+  const DARK_BG = '#0a0a1e';
+  const GOLD    = '#c9a84c';
+  const WHITE   = '#ffffff';
+  const SUBTEXT = '#94a3b8';
+
+  function txt(text, x, y, w, h, opts = {}) {
+    return {
+      type: 'text', text,
+      x, y, w, h,
+      fontSize:   opts.fontSize   ?? 28,
+      bold:       opts.bold       ?? false,
+      italic:     opts.italic     ?? false,
+      color:      opts.color      ?? WHITE,
+      align:      opts.align      ?? 'center',
+      shadow:     opts.shadow     ?? false,
+      textBg:     '#000', textBgAlpha: 0,
+      rotation:   0,
+    };
+  }
+
+  function slide(bgColor = DARK_BG) {
+    return { bg: bgColor, bgImage: null, objects: [] };
+  }
+
+  const slides = [];
+
+  const titleSlide = slide();
+  if (notes.title) {
+    titleSlide.objects.push(txt(notes.title, 120, 280, 1680, 120,
+      { fontSize: 52, bold: true, color: GOLD }));
+  }
+  if (notes.topic) {
+    titleSlide.objects.push(txt(notes.topic, 120, 430, 1680, 60,
+      { fontSize: 24, color: SUBTEXT }));
+  }
+  slides.push(titleSlide);
+
+  if (notes.summary) {
+    const s = slide();
+    s.objects.push(txt('Summary', 120, 80, 1680, 80,
+      { fontSize: 32, bold: true, color: GOLD }));
+    s.objects.push(txt(notes.summary, 120, 200, 1680, 520,
+      { fontSize: 22, align: 'left', color: WHITE }));
+    slides.push(s);
+  }
+
+  (notes.mainPoints || []).forEach((point, i) => {
+    const s = slide();
+    s.objects.push(txt(`${i + 1}. ${point.heading}`, 120, 80, 1680, 90,
+      { fontSize: 34, bold: true, color: GOLD }));
+    if (point.content) {
+      s.objects.push(txt(point.content, 120, 210, 1680, 400,
+        { fontSize: 22, align: 'left', color: WHITE }));
+    }
+    if (point.scriptures?.length) {
+      s.objects.push(txt('📖 ' + point.scriptures.join('  •  '), 120, 640, 1680, 50,
+        { fontSize: 18, color: SUBTEXT, align: 'left' }));
+    }
+    slides.push(s);
+  });
+
+  if (notes.keyVerses?.length) {
+    const s = slide();
+    s.objects.push(txt('Key Verses', 120, 80, 1680, 80,
+      { fontSize: 32, bold: true, color: GOLD }));
+    const verseText = notes.keyVerses
+      .map(v => `${v.ref}\n${v.text}`)
+      .join('\n\n');
+    s.objects.push(txt(verseText, 120, 200, 1680, 500,
+      { fontSize: 20, align: 'left', color: WHITE }));
+    slides.push(s);
+  }
+
+  if (notes.practicalApplications?.length) {
+    const s = slide();
+    s.objects.push(txt('Practical Applications', 120, 80, 1680, 80,
+      { fontSize: 32, bold: true, color: GOLD }));
+    const appText = notes.practicalApplications.map(a => `• ${a}`).join('\n\n');
+    s.objects.push(txt(appText, 120, 200, 1680, 500,
+      { fontSize: 22, align: 'left', color: WHITE }));
+    slides.push(s);
+  }
+
+  if (notes.closingThought) {
+    const s = slide();
+    s.objects.push(txt('Closing Thought', 120, 200, 1680, 80,
+      { fontSize: 30, bold: true, color: GOLD }));
+    s.objects.push(txt(notes.closingThought, 120, 330, 1680, 300,
+      { fontSize: 24, color: WHITE }));
+    slides.push(s);
+  }
+
+  if (!slides.length) { toast('⚠ No content to generate slides from'); return; }
+
+  const presName = notes.title ? `${notes.title} — Sermon` : 'Sermon Presentation';
+  const pres = {
+    id:         Date.now(),
+    name:       presName,
+    type:       'created',
+    slideCount: slides.length,
+    slides,
+  };
+
+  await _saveLocalPresentation(pres);
+  _createdPresCache = null;
+  const idx = State.presentations ? State.presentations.findIndex(p => p.id === pres.id) : -1;
+  if (idx >= 0) State.presentations[idx] = pres;
+  else if (State.presentations) State.presentations.unshift(pres);
+  else State.presentations = [pres];
+
+  closeModal('notesOverlay');
+  switchTab('pres');
+  renderPresLibStrip();
+  await selectPresentation(pres.id);
+  toast(`📑 "${presName}" — ${slides.length} slides added to library`);
+}
+
+async function importNotesFromFile() {
+  try {
+    let result;
+    if (window.electronAPI?.importNotes) {
+      result = await window.electronAPI.importNotes();
+    } else {
+      result = await new Promise(resolve => {
+        const inp = document.createElement('input');
+        inp.type = 'file'; inp.accept = '.txt,.md,.json';
+        inp.onchange = async () => {
+          const file = inp.files[0];
+          if (!file) { resolve({ success: false }); return; }
+          const content = await file.text();
+          resolve({ success: true, content, filePath: file.name });
+        };
+        inp.click();
+      });
+    }
+
+    if (!result?.success) return;
+
+    const content = result.content || '';
+    const output  = document.getElementById('notesOutput');
+
+    if ((result.filePath || '').toLowerCase().endsWith('.json')) {
+      try {
+        const parsed = JSON.parse(content);
+        if (parsed && (parsed.title || parsed.mainPoints || parsed.summary)) {
+          State.generatedNotes = parsed;
+          let formatted = '';
+          if (parsed.title)   formatted += `TITLE: ${parsed.title}\n\n`;
+          if (parsed.topic)   formatted += `TOPIC: ${parsed.topic}\n\n`;
+          if (parsed.summary) formatted += `SUMMARY:\n${parsed.summary}\n\n`;
+          if (parsed.mainPoints?.length) {
+            formatted += 'MAIN POINTS:\n';
+            parsed.mainPoints.forEach((p, i) => {
+              formatted += `\n${i+1}. ${p.heading}\n${p.content}`;
+              if (p.scriptures?.length) formatted += `\n   Scripture: ${p.scriptures.join(', ')}`;
+              formatted += '\n';
+            });
+          }
+          if (parsed.keyVerses?.length) {
+            formatted += '\nKEY VERSES:\n';
+            parsed.keyVerses.forEach(v => { formatted += `• ${v.ref}: ${v.text}\n`; });
+          }
+          if (parsed.practicalApplications?.length) {
+            formatted += '\nPRACTICAL APPLICATIONS:\n';
+            parsed.practicalApplications.forEach(a => { formatted += `• ${a}\n`; });
+          }
+          if (parsed.closingThought) formatted += `\nCLOSING THOUGHT:\n${parsed.closingThought}\n`;
+          output.textContent = formatted || content;
+          toast('↑ Notes imported — ready to generate presentation');
+          return;
+        }
+      } catch (_) { }
+    }
+
+    output.textContent = content;
+    State.generatedNotes = _parseTextNotes(content);
+    toast('↑ Notes imported');
+
+  } catch (e) {
+    toast('⚠ Import failed: ' + (e.message || 'unknown error'));
+  }
+}
+
+function _parseTextNotes(text) {
+  const lines  = text.split('\n');
+  const notes  = { title:'', topic:'', summary:'', mainPoints:[], keyVerses:[], practicalApplications:[], closingThought:'' };
+  let section  = null;
+  let buf      = [];
+  let curPoint = null;
+
+  const flush = () => {
+    if (!section) return;
+    const content = buf.join('\n').trim();
+    if (section === 'SUMMARY')   notes.summary = content;
+    if (section === 'CLOSING')   notes.closingThought = content;
+    if (section === 'POINT' && curPoint) { curPoint.content = content; notes.mainPoints.push(curPoint); curPoint = null; }
+    buf = [];
+  };
+
+  for (const line of lines) {
+    const t = line.trim();
+    if (!t) continue;
+    if (t.startsWith('TITLE:'))   { notes.title   = t.slice(6).trim(); continue; }
+    if (t.startsWith('TOPIC:'))   { notes.topic   = t.slice(6).trim(); continue; }
+    if (t === 'SUMMARY:')         { flush(); section = 'SUMMARY'; continue; }
+    if (t === 'MAIN POINTS:')     { flush(); section = 'POINTS'; continue; }
+    if (t === 'KEY VERSES:')      { flush(); section = 'VERSES'; continue; }
+    if (t === 'PRACTICAL APPLICATIONS:') { flush(); section = 'APPS'; continue; }
+    if (t === 'CLOSING THOUGHT:') { flush(); section = 'CLOSING'; continue; }
+
+    if (section === 'POINTS' && /^\d+\./.test(t)) {
+      flush(); section = 'POINT';
+      curPoint = { heading: t.replace(/^\d+\.\s*/, ''), content: '', scriptures: [] };
+      continue;
+    }
+    if (section === 'POINT' && t.startsWith('Scripture:')) {
+      if (curPoint) curPoint.scriptures = t.slice(10).split(',').map(s => s.trim());
+      continue;
+    }
+    if (section === 'VERSES' && t.startsWith('•')) {
+      const [ref, ...rest] = t.slice(1).split(':');
+      if (ref) notes.keyVerses.push({ ref: ref.trim(), text: rest.join(':').trim() });
+      continue;
+    }
+    if (section === 'APPS' && t.startsWith('•')) {
+      notes.practicalApplications.push(t.slice(1).trim());
+      continue;
+    }
+    buf.push(line);
+  }
+  flush();
+
+  if (!notes.title && !notes.summary && !notes.mainPoints.length) {
+    notes.summary = text.trim();
+  }
+  return notes;
 }
 
 // ─── NDI PANEL ────────────────────────────────────────────────────────────────

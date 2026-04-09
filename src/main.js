@@ -3611,6 +3611,24 @@ ipcMain.handle('export-transcript',async(_,opts)=>{
   return{success:false};
 });
 
+ipcMain.handle('import-notes', async () => {
+  const result = await dialog.showOpenDialog(mainWindow, {
+    title: 'Import Sermon Notes',
+    filters: [
+      { name: 'Notes', extensions: ['txt', 'md', 'json'] },
+      { name: 'All Files', extensions: ['*'] },
+    ],
+    properties: ['openFile'],
+  });
+  if (result.canceled || !result.filePaths.length) return { success: false };
+  try {
+    const content = fs.readFileSync(result.filePaths[0], 'utf-8');
+    return { success: true, content, filePath: result.filePaths[0] };
+  } catch (e) {
+    return { success: false, error: e.message };
+  }
+});
+
 ipcMain.handle('get-app-info',()=>({
   version:app.getVersion(),platform:process.platform,
   userData:UD, assetsPath:ASSETS_DIR, dataPath:DATA_DIR,

@@ -101,6 +101,7 @@ contextBridge.exposeInMainWorld('electronAPI',{
   // Export
   exportFile:     (opts) =>ipcRenderer.invoke('export-file',opts),
   exportTranscript:(opts)=>ipcRenderer.invoke('export-transcript',opts),
+  importNotes:     ()    =>ipcRenderer.invoke('import-notes'),
   // Bible data
   loadBibleData:        ()              => ipcRenderer.invoke('load-bible-data'),
   getInstalledVersions: ()              => ipcRenderer.invoke('get-installed-versions'),
