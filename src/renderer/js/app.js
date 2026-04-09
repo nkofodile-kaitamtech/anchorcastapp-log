@@ -835,6 +835,7 @@ function bindEvents() {
   document.getElementById('notesClose').addEventListener('click', () => closeModal('notesOverlay'));
   document.getElementById('exportNotesBtn').addEventListener('click', exportNotes);
   document.getElementById('copyNotesBtn').addEventListener('click', copyNotesToClipboard);
+  document.getElementById('generatePresBtn').addEventListener('click', generatePresentationFromNotes);
 
   // NDI panel
   document.getElementById('ndiClose')?.addEventListener('click', () => closeModal('ndiOverlay'));
@@ -8006,6 +8007,115 @@ async function exportNotes() {
   if (window.electronAPI) {
     await window.electronAPI.exportTranscript({ content, defaultName: 'sermon-notes.txt' });
     toast('↓ Notes exported');
+  }
+}
+
+async function generatePresentationFromNotes() {
+  const notes = State.generatedNotes;
+  if (!notes || !notes.mainPoints?.length) {
+    toast('⚠ Generate sermon notes first');
+    return;
+  }
+
+  const BG = '#08101d';
+  const GOLD = '#c9a84c';
+  const WHITE = '#ffffff';
+  const DIM = '#cccccc';
+  const FONT_TITLE = 'Cinzel';
+  const FONT_BODY = 'Crimson Pro';
+
+  function textObj(overrides) {
+    return {
+      type: 'text', font: FONT_BODY, fontSize: 34, textColor: WHITE,
+      x: 120, y: 300, w: 1680, h: 400, textAlign: 'center',
+      bold: false, italic: false, shadow: true, shadowColor: '#000000',
+      shadowBlur: 8, shadowOffsetX: 0, shadowOffsetY: 2,
+      lineSpacing: 1.4, letterSpacing: 0, textTransform: 'none',
+      fontWeight: 400, textBg: '#000', textBgAlpha: 0, rotation: 0,
+      ...overrides
+    };
+  }
+
+  const slides = [];
+
+  slides.push({ bg: BG, bgImage: null, objects: [
+    textObj({ text: notes.title || 'Sermon', font: FONT_TITLE, fontSize: 72, textColor: WHITE, x: 120, y: 280, w: 1680, h: 200, fontWeight: 700, bold: true }),
+    textObj({ text: notes.topic || '', fontSize: 28, textColor: GOLD, x: 120, y: 500, w: 1680, h: 80, letterSpacing: 3, textTransform: 'uppercase' }),
+  ]});
+
+  if (notes.summary) {
+    slides.push({ bg: BG, bgImage: null, objects: [
+      textObj({ text: 'OVERVIEW', font: FONT_TITLE, fontSize: 36, textColor: GOLD, x: 120, y: 100, w: 1680, h: 80, fontWeight: 700, bold: true, letterSpacing: 3 }),
+      textObj({ text: notes.summary, fontSize: 30, textColor: DIM, x: 120, y: 220, w: 1680, h: 600, lineSpacing: 1.6 }),
+    ]});
+  }
+
+  notes.mainPoints.forEach((point, i) => {
+    slides.push({ bg: BG, bgImage: null, objects: [
+      textObj({ text: `${i + 1}`, font: FONT_TITLE, fontSize: 120, textColor: GOLD, x: 120, y: 80, w: 200, h: 160, fontWeight: 700, bold: true, textBgAlpha: 0 }),
+      textObj({ text: point.heading, font: FONT_TITLE, fontSize: 48, textColor: WHITE, x: 320, y: 100, w: 1480, h: 140, fontWeight: 700, bold: true, textAlign: 'left' }),
+      textObj({ text: point.content, fontSize: 28, textColor: DIM, x: 160, y: 300, w: 1640, h: 460, textAlign: 'left', lineSpacing: 1.6 }),
+    ]});
+
+    if (point.scriptures?.length) {
+      point.scriptures.forEach(ref => {
+        let verseText = '';
+        if (notes.keyVerses?.length) {
+          const match = notes.keyVerses.find(v => v.ref === ref);
+          if (match) verseText = match.text;
+        }
+        slides.push({ bg: BG, bgImage: null, objects: [
+          textObj({ text: '📖', fontSize: 48, x: 860, y: 120, w: 200, h: 80 }),
+          textObj({ text: ref, font: FONT_TITLE, fontSize: 40, textColor: GOLD, x: 120, y: 220, w: 1680, h: 80, fontWeight: 700, bold: true, letterSpacing: 2 }),
+          ...(verseText ? [textObj({ text: `"${verseText}"`, fontSize: 32, textColor: WHITE, x: 160, y: 360, w: 1600, h: 400, italic: true, lineSpacing: 1.6 })] : []),
+        ]});
+      });
+    }
+  });
+
+  if (notes.practicalApplications?.length) {
+    const appText = notes.practicalApplications.map((a, i) => `${i + 1}. ${a}`).join('\n\n');
+    slides.push({ bg: BG, bgImage: null, objects: [
+      textObj({ text: 'PRACTICAL APPLICATION', font: FONT_TITLE, fontSize: 36, textColor: GOLD, x: 120, y: 100, w: 1680, h: 80, fontWeight: 700, bold: true, letterSpacing: 3 }),
+      textObj({ text: appText, fontSize: 28, textColor: DIM, x: 160, y: 240, w: 1600, h: 600, textAlign: 'left', lineSpacing: 1.6 }),
+    ]});
+  }
+
+  if (notes.closingThought) {
+    slides.push({ bg: BG, bgImage: null, objects: [
+      textObj({ text: notes.closingThought, fontSize: 34, textColor: WHITE, x: 160, y: 280, w: 1600, h: 400, italic: true, lineSpacing: 1.6 }),
+      textObj({ text: '— ' + (notes.title || 'Sermon'), fontSize: 22, textColor: GOLD, x: 160, y: 720, w: 1600, h: 60 }),
+    ]});
+  }
+
+  const presId = String(Date.now());
+  const presName = notes.title ? `${notes.title} — Sermon` : 'Sermon Presentation';
+  const pres = { id: presId, name: presName, type: 'created', slideCount: slides.length, slides, importedAt: Date.now() };
+
+  try {
+    if (window.electronAPI?.getCreatedPresentations) {
+      const existing = await window.electronAPI.getCreatedPresentations() || [];
+      existing.unshift(pres);
+      await window.electronAPI.saveCreatedPresentations(existing);
+    }
+
+    const allPres = State.presentations || [];
+    if (!allPres.find(p => p.id === presId)) {
+      allPres.unshift(pres);
+      State.presentations = allPres;
+    }
+
+    State.currentPresId = presId;
+    State.currentPresSlides = slides;
+    if (typeof renderPresLibStrip === 'function') renderPresLibStrip('');
+    if (typeof renderPresSlideStrip === 'function') renderPresSlideStrip();
+
+    closeModal('notesOverlay');
+    toast(`📽 Presentation created: ${slides.length} slides`);
+
+    addPresentationToQueue(presId);
+  } catch (e) {
+    toast('⚠ Failed to create presentation: ' + (e.message || 'unknown error'));
   }
 }
 
