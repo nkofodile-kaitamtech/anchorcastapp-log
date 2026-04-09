@@ -5557,19 +5557,23 @@ async function reloadSongs() {
 
 // ─── TIMER & CAPTION CONTROLS ─────────────────────────────────────────────────
 function toggleTimerPopup() {
-  const overlay = document.getElementById('timerOverlay');
-  if (!overlay) return;
-  if (overlay.classList.contains('active')) {
-    closeModal('timerOverlay');
-  } else {
-    showModal('timerOverlay');
-    _highlightTimerPosBtn();
+  const p = document.getElementById('timerPopup');
+  if (p) {
+    p.style.display = p.style.display === 'none' ? 'flex' : 'none';
+    if (p.style.display === 'flex') _highlightTimerPosBtn();
   }
 }
 function _highlightTimerPosBtn() {
-  document.getElementById('timerPosCenter').style.background = _timerPosition === 'center' ? 'var(--accent)' : '';
-  document.getElementById('timerPosTop').style.background = _timerPosition === 'top' ? 'var(--accent)' : '';
-  document.getElementById('timerPosEdge').style.background = _timerPosition === 'edge' ? 'var(--accent)' : '';
+  const ids = [
+    ['timerPosCenter','timerInlinePosCenter','center'],
+    ['timerPosTop','timerInlinePosTop','top'],
+    ['timerPosEdge','timerInlinePosEdge','edge'],
+  ];
+  ids.forEach(([modal,inline,pos]) => {
+    const active = _timerPosition === pos ? 'var(--accent)' : '';
+    const m = document.getElementById(modal); if (m) m.style.background = active;
+    const i = document.getElementById(inline); if (i) i.style.background = active;
+  });
 }
 
 let _timerScale = 1.0;
@@ -5594,9 +5598,10 @@ function adjustTimerSize(dir) {
 }
 
 async function startProjectionTimer() {
-  const mode    = document.getElementById('timerMode')?.value || 'countdown';
-  const minutes = parseInt(document.getElementById('timerMinutes')?.value || '5');
-  const label   = document.getElementById('timerLabelInput')?.value || '';
+  const inlineOpen = document.getElementById('timerPopup')?.style.display === 'flex';
+  const mode    = document.getElementById(inlineOpen ? 'timerInlineMode' : 'timerMode')?.value || 'countdown';
+  const minutes = parseInt(document.getElementById(inlineOpen ? 'timerInlineMinutes' : 'timerMinutes')?.value || '5');
+  const label   = document.getElementById(inlineOpen ? 'timerInlineLabel' : 'timerLabelInput')?.value || '';
   if (window.electronAPI) {
     await window.electronAPI.showTimer({ mode, seconds: minutes * 60, label, scale: _timerScale, position: _timerPosition });
   }
@@ -5612,17 +5617,12 @@ async function stopProjectionTimer() {
 let _nurseryAlertTimer = null;
 
 function toggleAlertsPopup() {
-  const overlay = document.getElementById('alertsOverlay');
-  if (!overlay) return;
-  if (overlay.classList.contains('active')) {
-    closeModal('alertsOverlay');
-  } else {
-    showModal('alertsOverlay');
-  }
+  const p = document.getElementById('alertsPopup');
+  if (p) p.style.display = p.style.display === 'none' ? 'flex' : 'none';
 }
 
 function toggleAlertsModal() {
-  toggleAlertsPopup();
+  showModal('alertsOverlay');
 }
 
 document.addEventListener('DOMContentLoaded', () => {
