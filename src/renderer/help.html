@@ -679,6 +679,39 @@ mark.help-mark{background:rgba(201,168,76,.18);color:var(--gold-b);padding:0 2px
         <li><strong>Export JSON</strong> — Export your entire song library</li>
       </ul>
 
+      <h2>Importing from Other Worship Software</h2>
+      <p>AnchorCast can import your existing song library from other popular worship presentation software. Go to <strong>Settings → Songs</strong> and click <strong>Import from other app</strong>.</p>
+
+      <h3>Supported Sources</h3>
+      <ul>
+        <li><strong>EasyWorship</strong> — Select the EasyWorship <code>DATA</code> folder (contains <code>Songs.DB</code> and <code>Songs.MB</code>). Use <strong>"Choose Folder"</strong> and navigate to the EasyWorship data directory (typically <code>C:\Users\Public\Documents\Softouch\EasyWorship\Default\Databases\Data</code>).</li>
+        <li><strong>ProPresenter</strong> — Select individual <code>.pro</code>, <code>.pro4</code>, <code>.pro5</code>, <code>.pro6</code>, or <code>.proPresenter</code> song files. Use <strong>"Choose File"</strong> and select one or more ProPresenter song files from your library folder.</li>
+        <li><strong>Plain Text / RTF</strong> — Any <code>.txt</code> or <code>.rtf</code> lyrics files with one song per file.</li>
+        <li><strong>SQLite Databases</strong> — Song databases from other applications (<code>.db</code>, <code>.sqlite</code>, <code>.sqlite3</code>).</li>
+      </ul>
+
+      <h3>How to Import</h3>
+      <ol>
+        <li>Open <strong>Settings → Songs</strong></li>
+        <li>Click <strong>Import from other app</strong></li>
+        <li>Choose <strong>"Choose File"</strong> for individual song files (ProPresenter, TXT, JSON) or <strong>"Choose Folder"</strong> for an entire library folder (EasyWorship DATA folder)</li>
+        <li>Select your files or folder</li>
+        <li>Songs will be imported and merged into your AnchorCast library</li>
+      </ol>
+
+      <h3>Import Modes</h3>
+      <ul>
+        <li><strong>Merge</strong> — Adds new songs alongside your existing library (duplicates are skipped)</li>
+        <li><strong>Replace</strong> — Replaces your entire song library with the imported songs</li>
+      </ul>
+
+      <div class="tip-box">
+        <div class="tip-text"><strong>ProPresenter tip:</strong> ProPresenter song files are typically stored in <code>~/Documents/ProPresenter/Libraries/</code> on macOS or <code>C:\Users\[username]\Documents\ProPresenter\Libraries\</code> on Windows. You can select multiple files at once.</div>
+      </div>
+      <div class="tip-box">
+        <div class="tip-text"><strong>EasyWorship tip:</strong> Make sure to select the <strong>DATA folder</strong> itself, not individual files within it. The importer needs both <code>Songs.DB</code> and <code>Songs.MB</code> to extract full lyrics.</div>
+      </div>
+
       <h2>Presenting Songs</h2>
       <p>From the main dashboard, use the <strong>Songs</strong> tab in the bottom panel to browse your library. Click a song to load it into the Preview, then use <strong>Go Live</strong> or the Present button. Navigate slides with arrow keys.</p>
     </div>
