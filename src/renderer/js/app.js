@@ -8965,8 +8965,11 @@ function _renderThemePreview(container, id) {
       ? 'Introduction'
       : 'John 3:16 · KJV';
 
+    const _hasRefBox = t.boxes.some(b => (b.role||'').toLowerCase() === 'ref');
     let boxHtml = '';
     t.boxes.forEach(box => {
+      const role = (box.role || '').toLowerCase();
+      const isMain = role === 'main';
       const bx = (box.x * sc) + 'px', by = (box.y * sc) + 'px';
       const bw = (box.w * sc) + 'px', bh = (box.h * sc) + 'px';
       const fs = Math.max(7, (box.fontSize || 52) * sc) + 'px';
@@ -8974,17 +8977,36 @@ function _renderThemePreview(container, id) {
       const bgF = box.bgOpacity > 0 && box.bgFill
         ? `background:rgba(${parseInt(box.bgFill.slice(1,3)||'0',16)},${parseInt(box.bgFill.slice(3,5)||'0',16)},${parseInt(box.bgFill.slice(5,7)||'0',16)},${box.bgOpacity/100});` : '';
       const bord = box.borderW > 0 ? `border:${Math.max(1,box.borderW*sc)}px solid ${box.borderColor||'#fff'};` : '';
-      // Use placeholder text based on box role — never live verse text
-      const previewText = box.role === 'ref' ? _placeholderRef : _placeholderMain;
+      const previewText = role === 'ref' ? _placeholderRef : _placeholderMain;
+      const _prevRefPos = State.settings?.scriptureRefPosition || 'top';
+      const _prevShowRef = State.settings?.scriptureShowReference !== false && _prevRefPos !== 'hidden';
+      let inlineRefHtml = '';
+      if (isMain && !_hasRefBox && t.category === 'scripture' && _prevShowRef) {
+        const rFF = box.refFontFamily || t.refFontFamily || box.fontFamily || 'Cinzel';
+        const rFS = Math.max(7, (box.refFontSize || t.refFontSize || Math.round((box.fontSize||52) * 0.9)) * sc) + 'px';
+        const rFC = box.refColor || t.refColor || t.accentColor || '#c9a84c';
+        const rFW = (box.refBold !== false) ? 700 : 400;
+        const rLS = box.refLineSpacing || 1.4;
+        const refMargin = _prevRefPos === 'bottom'
+          ? `margin-top:${Math.max(2, 6*sc)}px;margin-bottom:0`
+          : `margin-bottom:${Math.max(2, 6*sc)}px`;
+        inlineRefHtml = `<div style="font-family:'${rFF}',serif;font-size:${rFS};color:${rFC};font-weight:${rFW};line-height:${rLS};${refMargin};text-align:${box.align||'center'};flex-shrink:0">${escapeHtml(_placeholderRef)}</div>`;
+      }
+      const mainFlexCss = inlineRefHtml ? 'display:flex;flex-direction:column;' : '';
+      const contentHtml = inlineRefHtml
+        ? (_prevRefPos === 'bottom'
+          ? `<div style="min-height:0">${escapeHtml(previewText)}</div>${inlineRefHtml}`
+          : `${inlineRefHtml}<div style="min-height:0">${escapeHtml(previewText)}</div>`)
+        : escapeHtml(previewText);
       boxHtml += `<div style="position:absolute;left:${bx};top:${by};width:${bw};height:${bh};
-        display:flex;align-items:${box.valign==='top'?'flex-start':box.valign==='bottom'?'flex-end':'center'};
-        justify-content:${box.align==='left'?'flex-start':box.align==='right'?'flex-end':'center'};
+        display:flex;flex-direction:column;align-items:${box.align==='left'?'flex-start':box.align==='right'?'flex-end':'center'};
+        justify-content:${box.valign==='top'?'flex-start':box.valign==='bottom'?'flex-end':'center'};
         text-align:${box.align||'center'};overflow:hidden;padding:4px;box-sizing:border-box;${bgF}${bord}">
         <div style="font-size:${fs};color:${box.color||'#fff'};
           font-family:'${box.fontFamily||'DM Sans'}',sans-serif;font-weight:${box.bold?'700':'400'};
           font-style:${box.italic?'italic':'normal'};line-height:${box.lineSpacing||1.4};
-          text-shadow:${sh};white-space:pre-wrap;width:100%;text-align:${box.align||'center'}"
-        >${escapeHtml(previewText)}</div>
+          text-shadow:${sh};white-space:pre-wrap;width:100%;text-align:${box.align||'center'};${mainFlexCss}"
+        >${contentHtml}</div>
       </div>`;
     });
     container.innerHTML = `<div style="position:absolute;inset:0">${boxHtml}</div>`;
