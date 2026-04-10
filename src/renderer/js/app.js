@@ -3206,6 +3206,7 @@ function renderBoxThemeToElement(display, themeData, payload = {}) {
     let content = box.text || '';
     let contentHTML = '';
     let useHTML = false;
+    let _inlineRefHTML = '';
     if (role === 'main') {
       const isSong = Array.isArray(payload.lines);
       if (!isSong && payload.scriptureShowRefOnly) {
@@ -3238,8 +3239,9 @@ function renderBoxThemeToElement(display, themeData, payload = {}) {
 
         const _combineRefAndVerse = (refH, verseH) => {
           if (!refH) return verseH || '';
-          if (_refPos === 'bottom') return (verseH || '') + refH;
-          return refH + (verseH || '');
+          const wrV = verseH ? `<div style="flex:1;min-height:0">${verseH}</div>` : '';
+          if (_refPos === 'bottom') return wrV + refH;
+          return refH + wrV;
         };
 
         if (!isSong && payload.rangeVerses && payload.rangeVerses.length > 0) {

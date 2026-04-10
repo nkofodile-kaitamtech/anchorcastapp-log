@@ -490,8 +490,9 @@
 
     if (verseHTML === null && !inlineRefHTML) return null;
     if (!inlineRefHTML) return verseHTML;
-    if (refPos === 'bottom') return (verseHTML || '') + inlineRefHTML;
-    return inlineRefHTML + (verseHTML || '');
+    const wrappedVerse = verseHTML ? `<div style="flex:1;min-height:0">${verseHTML}</div>` : '';
+    if (refPos === 'bottom') return wrappedVerse + inlineRefHTML;
+    return inlineRefHTML + wrappedVerse;
   }
 
   function getBoxTextTransform(box, data, theme) {
