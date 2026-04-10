@@ -6302,14 +6302,19 @@ async function addMediaFiles(files) {
   await new Promise(r => setTimeout(r, 0));
   renderMediaList(document.getElementById('mediaSearchInput')?.value || '');
   toast(`🖼 Imported ${imported.length} item${imported.length !== 1 ? 's' : ''}`);
+  return imported;
 } finally {
   State._mediaImporting = false;
 }
 }
 
 async function openMediaFileLocation(item) {
-  if (!item?.path || !window.electronAPI?.openFileLocation) {
-    toast('⚠ File location is not available');
+  if (!item?.path) {
+    toast('⚠ No file path available for this media');
+    return;
+  }
+  if (!window.electronAPI?.openFileLocation || window.electronAPI?.isWeb) {
+    toast(`📂 ${item.path}`);
     return;
   }
   const result = await window.electronAPI.openFileLocation({ filePath: item.path });
@@ -6444,19 +6449,41 @@ function previewCurrentMediaFromDialog() {
 
 function importReplacementForCurrentMedia() {
   const item = (State.media || []).find(m => String(m.id) === String(State._editingMediaId));
-  if (!item) return;
-  importReplacementMediaForType(item.type || 'image');
+  if (!item) { toast('⚠ No media selected'); return; }
+  const input = document.getElementById('mediaQuickImportInput');
+  if (!input) return;
+  const acceptMap = {
+    video: '.mp4,.mov,.m4v,.webm,.avi,.mkv,.wmv',
+    audio: '.mp3,.wav,.ogg,.flac,.aac,.m4a,.wma,.opus,.aiff',
+    image: '.jpg,.jpeg,.png,.gif,.webp,.bmp,.svg,.tiff,.tif'
+  };
+  input.value = '';
+  input.accept = acceptMap[item.type] || '*/*';
+  input.onchange = async () => {
+    const files = Array.from(input.files || []);
+    if (!files.length) return;
+    const imported = await addMediaFiles(files);
+    if (imported && imported.length > 0) {
+      closeMediaPropertiesDialog();
+      toast(`📥 Imported ${imported.length} file(s) to library`);
+    }
+  };
+  input.click();
 }
 
 function copyCurrentMediaToTheme() {
   const item = (State.media || []).find(m => String(m.id) === String(State._editingMediaId));
-  if (!item) return;
+  if (!item) { toast('⚠ No media selected'); return; }
+  if (item.type !== 'image' && item.type !== 'video') {
+    toast('⚠ Only images and videos can be used as theme backgrounds');
+    return;
+  }
   const category = item.type === 'image' || item.type === 'video' ? 'song' : 'presentation';
   if (window.electronAPI?.openThemeDesigner) {
     window.electronAPI.openThemeDesigner({ category, backgroundMedia: item.path || item.name || '' });
-    toast('🎨 Opened Theme Designer with media reference');
+    toast('🎨 Opened Theme Designer with media as background');
   } else {
-    toast('ℹ Theme Designer requires the desktop app');
+    toast('⚠ Theme Designer is not available');
   }
 }
 
@@ -6603,10 +6630,11 @@ async function toggleLogo() {
 }
 
 async function openCurrentMediaFileLocation() {
-  const id = document.getElementById('mediaContextMenu')?.dataset.mediaid || State.currentMediaId;
+  const id = State._editingMediaId || document.getElementById('mediaContextMenu')?.dataset.mediaid || State.currentMediaId;
   const item = (State.media || []).find(m => String(m.id) === String(id));
   hideMediaContextMenu();
   if (item) await openMediaFileLocation(item);
+  else toast('⚠ No media selected');
 }
 
 

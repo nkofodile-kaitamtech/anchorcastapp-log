@@ -1536,7 +1536,7 @@ function showVerse(data, options = {}) {
         mediaVideo.loop  = data.loop !== false;
         mediaVideo.dataset.wantMuted = String(!!data.mute);
         mediaVideo.dataset.wantVolume = String(Math.max(0, Math.min(1, Number.isFinite(Number(data.volume)) ? Number(data.volume) : 1)));
-        mediaVideo.style.objectFit = data.aspectRatio === 'cover' ? 'cover' : 'contain';
+        mediaVideo.style.objectFit = (data.aspectRatio === 'cover' || data.aspectRatio === 'fill') ? 'cover' : 'contain';
         mediaVideo.style.display = 'block';
         mediaVideo.load();
         playProjectionVideo(mediaVideo);
@@ -1544,7 +1544,7 @@ function showVerse(data, options = {}) {
       } else {
         // Image
         mediaImg.src           = fileUrl;
-        mediaImg.style.objectFit = data.aspectRatio === 'cover' ? 'cover' : 'contain';
+        mediaImg.style.objectFit = (data.aspectRatio === 'cover' || data.aspectRatio === 'fill') ? 'cover' : 'contain';
         mediaImg.style.display = 'block';
       }
 
