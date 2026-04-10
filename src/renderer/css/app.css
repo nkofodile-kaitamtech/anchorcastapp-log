@@ -318,6 +318,7 @@ body {
 .icon-btn.queue:hover   { border-color: var(--blue); color: var(--blue-bright); background: rgba(41,128,185,0.08); }
 .icon-btn.remove:hover  { border-color: var(--live); color: var(--live); background: var(--live-dim); }
 .icon-btn.gold:hover    { border-color: var(--gold-dim); color: var(--gold); background: var(--gold-glow); }
+.icon-btn.logo-active   { border-color: var(--gold-dim); color: var(--gold); background: var(--gold-glow); }
 
 /* ── MIC LEVELS ──────────────────────────────────────────────────────────── */
 .mic-levels { display: flex; align-items: flex-end; gap: 2.5px; height: 18px; }

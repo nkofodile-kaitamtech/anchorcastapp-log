@@ -88,6 +88,13 @@ All four manager pages include `electron-shim.js` and have full web-mode support
 - `presentation-editor.html` — Slide editor. Web save uses `/api/created-presentations`; shows toast on save success/failure before closing. Web import uses file input for JSON. Has `showToast()`.
 - `theme-designer.html` — Theme editor. `pickBgImage()`/`pickBgVideo()` use file input fallbacks in web mode. Video uses `URL.createObjectURL()` when `file.path` unavailable. Has `toast()` with static `#toast` element. Scripture themes use single-box approach: one `main` box with inline reference rendered at top using `refFontFamily/refFontSize/refColor/refBold/refLineSpacing` properties. Text inspector shows a "Reference Style" section for scripture `main` boxes. Inline text editing via double-click on canvas text boxes with `contentEditable`; Escape/blur commits.
 
+### Background Logo
+- **Logo Button**: "LOGO" button in the Live Display panel header, between Alerts and Clear buttons
+- **Setting a logo**: Right-click any image or video in the Media tab → "Set as Background Logo" (saves `logoMediaId` in settings)
+- **Toggling**: Click LOGO button to show the designated media on projection; click again to clear. Button shows gold active state when logo is displayed.
+- **Auto-deactivation**: Logo state clears automatically when other content goes live (verses, songs, media, presentations) or when Clear is pressed.
+- Works with both images and looping videos.
+
 ### Remote Control (Web Mode)
 The remote control page is served at `/remote` from `server.js`. Architecture:
 - **`/api/control`** — Accepts `{action, data}` POSTs with validated actions. Each command gets a unique sequential ID. Broadcasts via SSE `remote-control` event + stores in server-side queue (max 50).

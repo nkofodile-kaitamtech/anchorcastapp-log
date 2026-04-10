@@ -765,6 +765,7 @@ function bindEvents() {
   // Live panel
   document.getElementById('clearLiveBtn').addEventListener('click', clearLive);
   document.getElementById('openLiveFullBtn').addEventListener('click', openProjection);
+  _updateLogoBtnState();
 
   // Queue
   document.getElementById('clearQueueBtn').addEventListener('click', clearQueue);
@@ -2677,6 +2678,8 @@ function presentVerseRange(book, chapter, startVerse, endVerse, ref, options = {
 }
 
 function _updateLiveDisplayRange(book, chapter, startVerse, endVerse, ref, verses) {
+  State._logoActive = false;
+  _updateLogoBtnState();
   State.liveVerse = { book, chapter, verse: startVerse, endVerse, ref, rangeVerses: verses };
   const display = document.getElementById('liveDisplay');
   const empty   = document.getElementById('liveEmpty');
@@ -3861,6 +3864,8 @@ function updateLiveDisplay(book, chapter, verse, ref) {
 }
 
 function sendPreviewToLive() {
+  State._logoActive = false;
+  _updateLogoBtnState();
   // BUG-2 FIX: Song path must not require currentSongSlideIdx != null.
   // After clearLive(), currentSongSlideIdx stays null (we preserve song identity).
   // Without this fix: sendPreviewToLive falls through to the verse check and
@@ -3914,6 +3919,8 @@ function _setLiveOn() {
 }
 
 function clearLive() {
+  State._logoActive = false;
+  _updateLogoBtnState();
   // Guard: nothing to clear
   const hasLiveContent = !!(State.liveContentType || State.liveVerse || State.currentMediaId);
   if (!hasLiveContent) {
@@ -5561,6 +5568,8 @@ async function previewSongSlide(idx) {
 }
 
 async function presentSongSlide(idx) {
+  State._logoActive = false;
+  _updateLogoBtnState();
   State.currentSongSlideIdx = idx;
   State.liveVerse = null;
   // Update list rows
@@ -6098,6 +6107,8 @@ function previewMedia(item) {
 
 // ── Send to projection (double-click or Go Live button) ───────────────────────
 async function presentMedia(item) {
+  State._logoActive = false;
+  _updateLogoBtnState();
   State.liveContentType = 'media';
   State.liveVerse = null;
   State.currentMediaId = item.id;
@@ -6476,6 +6487,97 @@ function showMediaContextMenu(e, item) {
 function hideMediaContextMenu() {
   const menu = document.getElementById('mediaContextMenu');
   if (menu) menu.style.display = 'none';
+}
+
+async function setCurrentMediaAsLogo() {
+  const id = document.getElementById('mediaContextMenu')?.dataset.mediaid || State.currentMediaId;
+  hideMediaContextMenu();
+  const item = (State.media || []).find(m => String(m.id) === String(id));
+  if (!item) { toast('⚠ No media selected'); return; }
+  if (item.type !== 'image' && item.type !== 'video') {
+    toast('⚠ Only images and videos can be used as a logo');
+    return;
+  }
+  State.settings.logoMediaId = String(item.id);
+  if (window.electronAPI) await window.electronAPI.saveSettings(State.settings, { themeOnly: true });
+  toast(`🏷 "${item.title || item.name}" set as background logo`);
+}
+
+function _updateLogoBtnState() {
+  const btn = document.getElementById('logoBtn');
+  if (!btn) return;
+  if (State._logoActive) {
+    btn.classList.add('logo-active');
+    btn.title = 'Logo is showing — click to turn off';
+  } else {
+    btn.classList.remove('logo-active');
+    const logoItem = _getLogoMediaItem();
+    btn.title = logoItem ? `Show background logo (${logoItem.title || logoItem.name})` : 'Show background logo (none set — right-click a media item to set one)';
+  }
+}
+
+function _getLogoMediaItem() {
+  const logoId = State.settings?.logoMediaId;
+  if (!logoId) return null;
+  return (State.media || []).find(m => String(m.id) === String(logoId)) || null;
+}
+
+async function toggleLogo() {
+  if (State._logoActive) {
+    clearLive();
+    State._logoActive = false;
+    _updateLogoBtnState();
+    return;
+  }
+  const item = _getLogoMediaItem();
+  if (!item) {
+    toast('⚠ No background logo set — right-click a media item in the Media tab and choose "Set as Background Logo"');
+    return;
+  }
+  State._logoActive = true;
+  State.liveContentType = 'media';
+  State.liveVerse = null;
+  State.currentMediaId = item.id;
+
+  const liveDisplay = document.getElementById('liveDisplay');
+  const liveEmpty = document.getElementById('liveEmpty');
+  if (liveDisplay) {
+    const oldMedia = liveDisplay.querySelector('video,audio');
+    if (oldMedia) { oldMedia.pause(); oldMedia.src = ''; }
+    liveDisplay.innerHTML = '';
+    liveDisplay.style.padding = '0';
+    liveDisplay.style.position = 'relative';
+    if (item.type === 'video') {
+      const vid = document.createElement('video');
+      vid.style.cssText = 'position:absolute;inset:0;width:100%;height:100%;object-fit:cover;display:block';
+      vid.loop = true;
+      vid.muted = true;
+      vid.autoplay = true;
+      vid.setAttribute('playsinline', '');
+      vid.src = toMediaUrl(item.path);
+      liveDisplay.appendChild(vid);
+      vid.load();
+      vid.play().catch(() => {});
+    } else {
+      const img = document.createElement('img');
+      img.style.cssText = 'position:absolute;inset:0;width:100%;height:100%;object-fit:contain;display:block';
+      img.src = toMediaUrl(item.path);
+      liveDisplay.appendChild(img);
+    }
+    liveDisplay.style.display = 'flex';
+    if (liveEmpty) liveEmpty.style.display = 'none';
+  }
+
+  const mediaPayload = {
+    id: item.id, name: item.title || item.name, path: item.path,
+    type: item.type, loop: true, mute: item.mute === true,
+    volume: 1, aspectRatio: item.aspectRatio || 'contain'
+  };
+  if (window.electronAPI) await window.electronAPI.projectMedia(mediaPayload);
+  else if (State.isProjectionOpen) _webPostRenderState('media', mediaPayload);
+
+  _updateLogoBtnState();
+  toast(`🏷 Logo: ${item.title || item.name}`);
 }
 
 async function openCurrentMediaFileLocation() {
@@ -6929,6 +7031,8 @@ function _updatePresPreviewArea(pres, activeIdx) {
 }
 
 async function presentPresSlide(idx, { silent = false } = {}) {
+  State._logoActive = false;
+  _updateLogoBtnState();
   previewPresSlide(idx);
   State.liveContentType = 'presentation';
   const pres  = State.presentations.find(p => String(p.id) === String(State.currentPresId));

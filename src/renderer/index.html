@@ -605,6 +605,7 @@
             <button class="icon-btn" id="timerBtn" title="Countdown timer" onclick="toggleTimerPopup()" style="font-size:11px;opacity:0.7"><svg width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><circle cx="12" cy="13" r="8"/><path d="M12 9v4l2 2"/><path d="M5 3l2 2"/><path d="M19 3l-2 2"/><line x1="12" y1="1" x2="12" y2="3"/></svg></button>
             <!-- Alerts -->
             <button class="icon-btn" id="alertsBtn" title="Alerts" onclick="toggleAlertsPopup()" style="font-size:11px">🔔</button>
+            <button class="icon-btn" id="logoBtn" title="Show background logo" onclick="toggleLogo()" style="font-size:10px;font-weight:700;letter-spacing:.3px">LOGO</button>
             <button class="icon-btn remove" id="clearLiveBtn" title="Clear live display">✕</button>
             <button class="icon-btn" id="openLiveFullBtn" title="Fullscreen projection">⛶</button>
           </div>
@@ -1029,6 +1030,8 @@
   <div class="ctx-item" onclick="setCurrentMediaMute(false)">🔊 Audio: On</div>
   <div class="ctx-sep"></div>
   <div class="ctx-item" onclick="openCurrentMediaFileLocation()">📂 Open File Location</div>
+  <div class="ctx-sep"></div>
+  <div class="ctx-item" onclick="setCurrentMediaAsLogo()">🏷 Set as Background Logo</div>
   <div class="ctx-item danger" onclick="removeCurrentMedia()">🗑 Delete</div>
 </div>
 
