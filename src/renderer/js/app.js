@@ -3214,29 +3214,54 @@ function renderBoxThemeToElement(display, themeData, payload = {}) {
         const showNums = !isSong && (payload.showVerseNumbers !== false);
         const breakOnNew = !!payload.scriptureBreakOnNewVerse;
         const _boxRefBox = (themeData?.boxes || []).find(b => (b.role||'').toLowerCase() === 'ref');
-        const _boxNumColor = _boxRefBox?.color || themeData?.refColor || themeData?.accentColor || '#c9a84c';
+        const _boxNumColor = box.refColor || _boxRefBox?.color || themeData?.refColor || themeData?.accentColor || '#c9a84c';
+        const esc = s => String(s||'').replace(/&/g,'&amp;').replace(/</g,'&lt;').replace(/>/g,'&gt;');
+        const safeNum = n => String(parseInt(n, 10) || 0);
+
+        let _inlineRefHTML = '';
+        if (!isSong && !_boxRefBox && payload.scriptureShowReference !== false) {
+          let dRef = payload.ref;
+          if (payload.scriptureAbbreviateBooks && dRef) dRef = _abbreviateRef(dRef);
+          if (dRef) {
+            const refLabel = dRef + (payload.translation ? ' (' + payload.translation + ')' : '');
+            const rFF = box.refFontFamily || themeData?.refFontFamily || box.fontFamily || 'Cinzel';
+            const rFS = box.refFontSize || themeData?.refFontSize || (box.fontSize ? Math.round(box.fontSize * 0.9) : 48);
+            const rFC = _boxNumColor;
+            const rFW = (box.refBold !== false) ? 700 : 400;
+            const rLS = box.refLineSpacing || 1.4;
+            const _refFsSc = Math.max(7, rFS * sc) + 'px';
+            _inlineRefHTML = `<div style="font-family:'${rFF}',serif;font-size:${_refFsSc};color:${rFC};font-weight:${rFW};line-height:${rLS};margin-bottom:${Math.max(4, 12*sc)}px;text-align:${box.align||'center'}">${esc(refLabel)}</div>`;
+          }
+        }
+
         if (!isSong && payload.rangeVerses && payload.rangeVerses.length > 0) {
           const sep = breakOnNew ? '\n' : '  ';
           content = payload.rangeVerses.map(v => {
             const num = showNums ? v.verse + ' ' : '';
             return num + v.text;
           }).join(sep);
+          const htmlSep = breakOnNew ? '<br>' : '  ';
+          const _boxRoc = _getRefOutlineCss(payload);
           if (showNums) {
-            const esc = s => String(s||'').replace(/&/g,'&amp;').replace(/</g,'&lt;').replace(/>/g,'&gt;');
-            const safeNum = n => String(parseInt(n, 10) || 0);
-            const htmlSep = breakOnNew ? '<br>' : '  ';
-            const _boxRoc = _getRefOutlineCss(payload);
-            contentHTML = payload.rangeVerses.map(v =>
+            contentHTML = _inlineRefHTML + payload.rangeVerses.map(v =>
               `<span class="verse-sup" style="color:${_boxNumColor};${_boxRoc}">${safeNum(v.verse)}</span>${esc(v.text)}`
             ).join(htmlSep);
-            useHTML = true;
+          } else {
+            contentHTML = _inlineRefHTML + payload.rangeVerses.map(v => esc(v.text)).join(htmlSep);
           }
+          useHTML = !!contentHTML;
         } else {
           content = isSong ? payload.lines.join('\n') : (payload.text ?? box.text ?? '');
-          if (showNums && payload.verse) {
+          if (!isSong && _inlineRefHTML) {
+            const _boxSingleRoc = _getRefOutlineCss(payload);
+            if (showNums && payload.verse) {
+              contentHTML = _inlineRefHTML + `<span class="verse-sup" style="color:${_boxNumColor};${_boxSingleRoc}">${safeNum(payload.verse)}</span>${esc(payload.text ?? box.text ?? '')}`;
+            } else {
+              contentHTML = _inlineRefHTML + esc(content);
+            }
+            useHTML = true;
+          } else if (showNums && payload.verse) {
             content = payload.verse + ' ' + content;
-            const esc = s => String(s||'').replace(/&/g,'&amp;').replace(/</g,'&lt;').replace(/>/g,'&gt;');
-            const safeNum = n => String(parseInt(n, 10) || 0);
             const _boxSingleRoc = _getRefOutlineCss(payload);
             contentHTML = `<span class="verse-sup" style="color:${_boxNumColor};${_boxSingleRoc}">${safeNum(payload.verse)}</span>${esc(payload.text ?? box.text ?? '')}`;
             useHTML = true;
@@ -3275,11 +3300,17 @@ function renderBoxThemeToElement(display, themeData, payload = {}) {
     const mL = isMain && uf.marginLeft != null ? Math.max(1, uf.marginLeft * sc) : Math.max(6, 8*sc);
     const mR = isMain && uf.marginRight != null ? Math.max(1, uf.marginRight * sc) : Math.max(6, 8*sc);
 
+    const _isSongFit = Array.isArray(payload.lines);
+    const _hasInlineRefFit = isMain && !_isSongFit
+      && !(themeData?.boxes || []).some(b => (b.role||'').toLowerCase() === 'ref')
+      && payload.scriptureShowReference !== false && payload.ref;
+    const _inlineRefHFit = _hasInlineRefFit ? (box.refFontSize || 48) * 1.6 + 20 : 0;
+
     let fittedFontSize = box.fontSize || 52;
     if (isMain) {
       const fitBox = Object.assign({}, box);
       fitBox.w = Math.max(100, box.w - ((uf.marginLeft ?? 0) + (uf.marginRight ?? 0)));
-      fitBox.h = Math.max(60, box.h - ((uf.marginTop ?? 0) + (uf.marginBottom ?? 0)));
+      fitBox.h = Math.max(60, box.h - ((uf.marginTop ?? 0) + (uf.marginBottom ?? 0)) - _inlineRefHFit);
       if (uf.fontSize) fitBox.fontSize = uf.fontSize;
       if (uf.lineSpacing) fitBox.lineSpacing = uf.lineSpacing;
       if (uf.fontStyle) {
@@ -8581,34 +8612,34 @@ const THEME_BUILTINS = [
   { id:'sanctuary', category:'scripture', name:'Sanctuary', builtIn:true,
     bgType:'radial', bgColor1:'#10082a', bgColor2:'#000518', textColor:'#ede6d8', accentColor:'#c9a84c', refColor:'#c9a84c', fontFamily:'Crimson Pro', fontSize:48,
     boxes:[
-      _defaultBox({ role:'ref', x:120, y:60, w:1680, h:120, text:'Genesis 1:1-2 (KJV)',
-        fontFamily:'Cinzel', fontSize:48, color:'#c9a84c', align:'center', valign:'center', bold:true, fontWeight:700, lineSpacing:1.2 }),
-      _defaultBox({ role:'main', x:120, y:220, w:1680, h:740, text:'In the beginning God created the heaven and the earth.',
-        fontFamily:'Crimson Pro', fontSize:56, color:'#ede6d8', align:'center', valign:'center', lineSpacing:1.7 })
+      _defaultBox({ role:'main', x:60, y:60, w:1800, h:960,
+        text:'Genesis 1:1-2 (KJV)\nIn the beginning God created the heaven and the earth.',
+        fontFamily:'Crimson Pro', fontSize:56, color:'#ede6d8', align:'center', valign:'center', lineSpacing:1.7,
+        refFontFamily:'Cinzel', refFontSize:52, refColor:'#c9a84c', refBold:true, refLineSpacing:1.4 })
     ]},
   { id:'dawn', category:'scripture', name:'Dawn', builtIn:true,
     bgType:'radial', bgColor1:'#1a0c08', bgColor2:'#080010', textColor:'#f0e8d8', accentColor:'#e8904c', refColor:'#e8904c', fontFamily:'Crimson Pro', fontSize:48,
     boxes:[
-      _defaultBox({ role:'ref', x:120, y:60, w:1680, h:120, text:'Genesis 1:1-2 (KJV)',
-        fontFamily:'Cinzel', fontSize:48, color:'#e8904c', align:'center', valign:'center', bold:true, fontWeight:700, lineSpacing:1.2 }),
-      _defaultBox({ role:'main', x:120, y:220, w:1680, h:740, text:'In the beginning God created the heaven and the earth.',
-        fontFamily:'Crimson Pro', fontSize:56, color:'#f0e8d8', align:'center', valign:'center', lineSpacing:1.7 })
+      _defaultBox({ role:'main', x:60, y:60, w:1800, h:960,
+        text:'Genesis 1:1-2 (KJV)\nIn the beginning God created the heaven and the earth.',
+        fontFamily:'Crimson Pro', fontSize:56, color:'#f0e8d8', align:'center', valign:'center', lineSpacing:1.7,
+        refFontFamily:'Cinzel', refFontSize:52, refColor:'#e8904c', refBold:true, refLineSpacing:1.4 })
     ]},
   { id:'deep', category:'scripture', name:'Deep Water', builtIn:true,
     bgType:'radial', bgColor1:'#001028', bgColor2:'#000408', textColor:'#e0ecf8', accentColor:'#4c9ae8', refColor:'#4c9ae8', fontFamily:'Crimson Pro', fontSize:48,
     boxes:[
-      _defaultBox({ role:'ref', x:120, y:60, w:1680, h:120, text:'Genesis 1:1-2 (KJV)',
-        fontFamily:'Cinzel', fontSize:48, color:'#4c9ae8', align:'center', valign:'center', bold:true, fontWeight:700, lineSpacing:1.2 }),
-      _defaultBox({ role:'main', x:120, y:220, w:1680, h:740, text:'In the beginning God created the heaven and the earth.',
-        fontFamily:'Crimson Pro', fontSize:56, color:'#e0ecf8', align:'center', valign:'center', lineSpacing:1.7 })
+      _defaultBox({ role:'main', x:60, y:60, w:1800, h:960,
+        text:'Genesis 1:1-2 (KJV)\nIn the beginning God created the heaven and the earth.',
+        fontFamily:'Crimson Pro', fontSize:56, color:'#e0ecf8', align:'center', valign:'center', lineSpacing:1.7,
+        refFontFamily:'Cinzel', refFontSize:52, refColor:'#4c9ae8', refBold:true, refLineSpacing:1.4 })
     ]},
   { id:'minimal', category:'scripture', name:'Minimal', builtIn:true,
     bgType:'solid', bgColor1:'#000', textColor:'#fff', accentColor:'#aaa', refColor:'#aaa', fontFamily:'DM Sans', fontSize:52,
     boxes:[
-      _defaultBox({ role:'ref', x:120, y:60, w:1680, h:120, text:'Genesis 1:1-2 (KJV)',
-        fontFamily:'DM Sans', fontSize:44, color:'#aaaaaa', align:'center', valign:'center', bold:true, fontWeight:700, lineSpacing:1.2 }),
-      _defaultBox({ role:'main', x:120, y:220, w:1680, h:740, text:'In the beginning God created the heaven and the earth.',
-        fontFamily:'DM Sans', fontSize:52, color:'#ffffff', align:'center', valign:'center', lineSpacing:1.7 })
+      _defaultBox({ role:'main', x:60, y:60, w:1800, h:960,
+        text:'Genesis 1:1-2 (KJV)\nIn the beginning God created the heaven and the earth.',
+        fontFamily:'DM Sans', fontSize:52, color:'#ffffff', align:'center', valign:'center', lineSpacing:1.7,
+        refFontFamily:'DM Sans', refFontSize:48, refColor:'#aaaaaa', refBold:true, refLineSpacing:1.4 })
     ]},
   { id:'pres_classic', category:'presentation', name:'Classic Dark', builtIn:true,
     bgType:'solid', bgColor1:'#0a0a1e', titleColor:'#fff', subtitleColor:'#c9a84c', fontFamily:'Cinzel', titleSize:72,

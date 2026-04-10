@@ -2428,10 +2428,10 @@ const BUILTIN_THEMES=[
    fontFamily:'Crimson Pro',fontSize:48,fontStyle:'normal',
    showVerseNum:true,textAlign:'center',padding:60,
    boxes:[
-     _builtinBox({role:'ref',x:120,y:60,w:1680,h:120,text:'Genesis 1:1-2 (KJV)',
-       fontFamily:'Cinzel',fontSize:48,color:'#c9a84c',align:'center',valign:'center',bold:true,fontWeight:700,lineSpacing:1.2}),
-     _builtinBox({role:'main',x:120,y:220,w:1680,h:740,text:'In the beginning God created the heaven and the earth.',
-       fontFamily:'Crimson Pro',fontSize:56,color:'#ede6d8',align:'center',valign:'center',lineSpacing:1.7})
+     _builtinBox({role:'main',x:60,y:60,w:1800,h:960,
+       text:'Genesis 1:1-2 (KJV)\nIn the beginning God created the heaven and the earth.',
+       fontFamily:'Crimson Pro',fontSize:56,color:'#ede6d8',align:'center',valign:'center',lineSpacing:1.7,
+       refFontFamily:'Cinzel',refFontSize:52,refColor:'#c9a84c',refBold:true,refLineSpacing:1.4})
    ]},
   {id:'dawn',name:'Dawn',builtIn:true,category:'scripture',bgType:'radial',
    bgColor1:'#1a0c08',bgColor2:'#080010',textColor:'#f0e8d8',
@@ -2439,10 +2439,10 @@ const BUILTIN_THEMES=[
    fontFamily:'Crimson Pro',fontSize:48,fontStyle:'normal',
    showVerseNum:true,textAlign:'center',padding:60,
    boxes:[
-     _builtinBox({role:'ref',x:120,y:60,w:1680,h:120,text:'Genesis 1:1-2 (KJV)',
-       fontFamily:'Cinzel',fontSize:48,color:'#e8904c',align:'center',valign:'center',bold:true,fontWeight:700,lineSpacing:1.2}),
-     _builtinBox({role:'main',x:120,y:220,w:1680,h:740,text:'In the beginning God created the heaven and the earth.',
-       fontFamily:'Crimson Pro',fontSize:56,color:'#f0e8d8',align:'center',valign:'center',lineSpacing:1.7})
+     _builtinBox({role:'main',x:60,y:60,w:1800,h:960,
+       text:'Genesis 1:1-2 (KJV)\nIn the beginning God created the heaven and the earth.',
+       fontFamily:'Crimson Pro',fontSize:56,color:'#f0e8d8',align:'center',valign:'center',lineSpacing:1.7,
+       refFontFamily:'Cinzel',refFontSize:52,refColor:'#e8904c',refBold:true,refLineSpacing:1.4})
    ]},
   {id:'deep',name:'Deep Water',builtIn:true,category:'scripture',bgType:'radial',
    bgColor1:'#001028',bgColor2:'#000408',textColor:'#e0ecf8',
@@ -2450,10 +2450,10 @@ const BUILTIN_THEMES=[
    fontFamily:'Crimson Pro',fontSize:48,fontStyle:'normal',
    showVerseNum:true,textAlign:'center',padding:60,
    boxes:[
-     _builtinBox({role:'ref',x:120,y:60,w:1680,h:120,text:'Genesis 1:1-2 (KJV)',
-       fontFamily:'Cinzel',fontSize:48,color:'#4c9ae8',align:'center',valign:'center',bold:true,fontWeight:700,lineSpacing:1.2}),
-     _builtinBox({role:'main',x:120,y:220,w:1680,h:740,text:'In the beginning God created the heaven and the earth.',
-       fontFamily:'Crimson Pro',fontSize:56,color:'#e0ecf8',align:'center',valign:'center',lineSpacing:1.7})
+     _builtinBox({role:'main',x:60,y:60,w:1800,h:960,
+       text:'Genesis 1:1-2 (KJV)\nIn the beginning God created the heaven and the earth.',
+       fontFamily:'Crimson Pro',fontSize:56,color:'#e0ecf8',align:'center',valign:'center',lineSpacing:1.7,
+       refFontFamily:'Cinzel',refFontSize:52,refColor:'#4c9ae8',refBold:true,refLineSpacing:1.4})
    ]},
   {id:'minimal',name:'Minimal',builtIn:true,category:'scripture',bgType:'solid',
    bgColor1:'#000000',bgColor2:'#000000',textColor:'#ffffff',
@@ -2461,10 +2461,10 @@ const BUILTIN_THEMES=[
    fontFamily:'DM Sans',fontSize:52,fontStyle:'normal',
    showVerseNum:false,textAlign:'center',padding:80,
    boxes:[
-     _builtinBox({role:'ref',x:120,y:60,w:1680,h:120,text:'Genesis 1:1-2 (KJV)',
-       fontFamily:'DM Sans',fontSize:44,color:'#aaaaaa',align:'center',valign:'center',bold:true,fontWeight:700,lineSpacing:1.2}),
-     _builtinBox({role:'main',x:120,y:220,w:1680,h:740,text:'In the beginning God created the heaven and the earth.',
-       fontFamily:'DM Sans',fontSize:52,color:'#ffffff',align:'center',valign:'center',lineSpacing:1.7})
+     _builtinBox({role:'main',x:60,y:60,w:1800,h:960,
+       text:'Genesis 1:1-2 (KJV)\nIn the beginning God created the heaven and the earth.',
+       fontFamily:'DM Sans',fontSize:52,color:'#ffffff',align:'center',valign:'center',lineSpacing:1.7,
+       refFontFamily:'DM Sans',refFontSize:48,refColor:'#aaaaaa',refBold:true,refLineSpacing:1.4})
    ]},
 ];
 function loadThemes(){

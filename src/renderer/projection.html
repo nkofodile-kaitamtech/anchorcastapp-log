@@ -447,22 +447,46 @@
     if (role !== 'main' || isSong) return null;
     if (data.scriptureShowRefOnly) return '';
     const showNums = (data.showVerseNumbers !== false) && (data.themeData?.showVerseNum !== false);
-    if (!showNums) return null;
     const esc = s => String(s||'').replace(/&/g,'&amp;').replace(/</g,'&lt;').replace(/>/g,'&gt;');
     const safeNum = n => String(parseInt(n, 10) || 0);
     const breakOnNew = !!data.scriptureBreakOnNewVerse;
     const refBox = (data.themeData?.boxes || []).find(b => (b.role||'').toLowerCase() === 'ref');
-    const numColor = refBox?.color || data.themeData?.refColor || data.themeData?.accentColor || '#c9a84c';
+    const numColor = box.refColor || refBox?.color || data.themeData?.refColor || data.themeData?.accentColor || '#c9a84c';
     const _roc = _projRefOutlineCss(data);
+
+    let inlineRefHTML = '';
+    if (!refBox && data.scriptureShowReference !== false) {
+      let dRef = data.scriptureAbbreviateBooks ? _abbreviateRef(data.ref) : data.ref;
+      if (dRef) {
+        const refLabel = dRef + (data.translation ? ' (' + data.translation + ')' : '');
+        const rFF = box.refFontFamily || data.themeData?.refFontFamily || box.fontFamily || 'Cinzel';
+        const rFS = box.refFontSize || data.themeData?.refFontSize || (box.fontSize ? Math.round(box.fontSize * 0.9) : 48);
+        const rFC = numColor;
+        const rFW = (box.refBold !== false) ? 700 : 400;
+        const rLS = box.refLineSpacing || 1.4;
+        inlineRefHTML = `<div style="font-family:'${rFF}',serif;font-size:${(rFS/19.2).toFixed(4)}vw;color:${rFC};font-weight:${rFW};line-height:${rLS};margin-bottom:0.6vw;text-align:${box.align||'center'}">${esc(refLabel)}</div>`;
+      }
+    }
+
     if (data.rangeVerses && data.rangeVerses.length > 0) {
       const sep = breakOnNew ? '<br>' : '  ';
-      return data.rangeVerses.map(v =>
-        `<span class="verse-num" style="color:${numColor};${_roc}">${safeNum(v.verse)}</span>${esc(v.text)}`
-      ).join(sep);
+      if (showNums) {
+        return inlineRefHTML + data.rangeVerses.map(v =>
+          `<span class="verse-num" style="color:${numColor};${_roc}">${safeNum(v.verse)}</span>${esc(v.text)}`
+        ).join(sep);
+      }
+      if (inlineRefHTML) {
+        return inlineRefHTML + data.rangeVerses.map(v => esc(v.text)).join(sep);
+      }
+      return null;
     }
-    if (data.verse) {
+    if (data.verse && showNums) {
       const text = data.text || box.text || '';
-      return `<span class="verse-num" style="color:${numColor};${_roc}">${safeNum(data.verse)}</span>${esc(text)}`;
+      return inlineRefHTML + `<span class="verse-num" style="color:${numColor};${_roc}">${safeNum(data.verse)}</span>${esc(text)}`;
+    }
+    if (inlineRefHTML) {
+      const text = data.text || box.text || '';
+      return inlineRefHTML + esc(text);
     }
     return null;
   }
@@ -648,8 +672,12 @@
         `;
         const inner = document.createElement('div');
         const plainContent = getBoxContent(box, data);
+        const _hasInlineRef = isMain && !isSong
+          && !(data.themeData?.boxes || []).some(b => (b.role||'').toLowerCase() === 'ref')
+          && data.scriptureShowReference !== false && data.ref;
+        const _inlineRefH = _hasInlineRef ? (box.refFontSize || 48) * 1.6 + 20 : 0;
         const fitBox = isMain ? Object.assign({}, box, {
-          w: box.w - (mL + mR), h: box.h - (mT + mB)
+          w: box.w - (mL + mR), h: box.h - (mT + mB) - _inlineRefH
         }) : box;
         if (isMain && userFont.fontSize) fitBox.fontSize = userFont.fontSize;
         if (isMain && userFont.lineSpacing) fitBox.lineSpacing = userFont.lineSpacing;
