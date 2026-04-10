@@ -6531,32 +6531,34 @@ function hideMediaContextMenu() {
   if (menu) menu.style.display = 'none';
 }
 
-async function setCurrentMediaAsLogo() {
+async function setCurrentMediaAsBgLogo() {
   const id = document.getElementById('mediaContextMenu')?.dataset.mediaid || State.currentMediaId;
   hideMediaContextMenu();
   const item = (State.media || []).find(m => String(m.id) === String(id));
   if (!item) { toast('⚠ No media selected'); return; }
   if (item.type !== 'image' && item.type !== 'video') {
-    toast('⚠ Only images and videos can be used as a logo');
+    toast('⚠ Only images and videos can be used as a background');
     return;
   }
   State.settings.logoMediaId = String(item.id);
   if (window.electronAPI) await window.electronAPI.saveSettings(State.settings, { themeOnly: true });
-  toast(`🏷 "${item.title || item.name}" set as background logo`);
+  toast(`🏷 "${item.title || item.name}" set as background`);
 }
+function setCurrentMediaAsLogo() { return setCurrentMediaAsBgLogo(); }
 
-function _updateLogoBtnState() {
-  const btn = document.getElementById('logoBtn');
+function _updateBgLogoBtnState() {
+  const btn = document.getElementById('bgLogoBtn');
   if (!btn) return;
   if (State._logoActive) {
     btn.classList.add('logo-active');
-    btn.title = 'Logo is showing — click to turn off';
+    btn.title = 'Background is showing — click to turn off';
   } else {
     btn.classList.remove('logo-active');
     const logoItem = _getLogoMediaItem();
-    btn.title = logoItem ? `Show background logo (${logoItem.title || logoItem.name})` : 'Show background logo (none set — right-click a media item to set one)';
+    btn.title = logoItem ? `Show background (${logoItem.title || logoItem.name})` : 'Show background (none set — right-click a media item to set one)';
   }
 }
+function _updateLogoBtnState() { _updateBgLogoBtnState(); }
 
 function _getLogoMediaItem() {
   const logoId = State.settings?.logoMediaId;
@@ -6564,16 +6566,16 @@ function _getLogoMediaItem() {
   return (State.media || []).find(m => String(m.id) === String(logoId)) || null;
 }
 
-async function toggleLogo() {
+async function toggleBgLogo() {
   if (State._logoActive) {
     clearLive();
     State._logoActive = false;
-    _updateLogoBtnState();
+    _updateBgLogoBtnState();
     return;
   }
   const item = _getLogoMediaItem();
   if (!item) {
-    toast('⚠ No background logo set — right-click a media item in the Media tab and choose "Set as Background Logo"');
+    toast('⚠ No background set — right-click a media item in the Media tab and choose "Set as Background"');
     return;
   }
   State._logoActive = true;
@@ -6621,8 +6623,157 @@ async function toggleLogo() {
   if (window.electronAPI) await window.electronAPI.projectMedia(mediaPayload);
   else if (State.isProjectionOpen) _webPostRenderState('media', mediaPayload);
 
-  _updateLogoBtnState();
-  toast(`🏷 Logo: ${item.title || item.name}`);
+  _updateBgLogoBtnState();
+  toast(`🏷 Background: ${item.title || item.name}`);
+}
+function toggleLogo() { return toggleBgLogo(); }
+
+// ── Logo Overlay (new draggable/resizable logo watermark) ──────────────────
+State._logoOverlay = {
+  src: null, type: null, fileName: null,
+  position: 'bottom-right',
+  xPct: 85, yPct: 85,
+  sizePct: 20, opacity: 100,
+  visible: false
+};
+
+function toggleLogoOverlayPopup() {
+  const popup = document.getElementById('logoOverlayPopup');
+  if (!popup) return;
+  const show = popup.style.display === 'none';
+  popup.style.display = show ? 'flex' : 'none';
+  popup.style.flexDirection = 'column';
+}
+
+function pickLogoOverlayFile() {
+  const inp = document.createElement('input');
+  inp.type = 'file';
+  inp.accept = 'image/*,video/*';
+  inp.onchange = () => {
+    const f = inp.files?.[0];
+    if (!f) return;
+    const url = URL.createObjectURL(f);
+    const isVideo = f.type.startsWith('video');
+    State._logoOverlay.src = url;
+    State._logoOverlay.type = isVideo ? 'video' : 'image';
+    State._logoOverlay.fileName = f.name;
+    State._logoOverlay._file = f;
+    const nameEl = document.getElementById('logoOverlayFileName');
+    if (nameEl) nameEl.textContent = f.name;
+    toast(`Logo: ${f.name} loaded`);
+  };
+  inp.click();
+}
+
+function _logoPositionToCoords(pos) {
+  const pad = 5;
+  switch(pos) {
+    case 'top-left':     return { xPct: pad, yPct: pad };
+    case 'top-right':    return { xPct: 100 - pad, yPct: pad };
+    case 'bottom-left':  return { xPct: pad, yPct: 100 - pad };
+    case 'bottom-right': return { xPct: 100 - pad, yPct: 100 - pad };
+    case 'center':       return { xPct: 50, yPct: 50 };
+    default:             return null;
+  }
+}
+
+function setLogoOverlayPosition(pos) {
+  State._logoOverlay.position = pos;
+  const coords = _logoPositionToCoords(pos);
+  if (coords) {
+    State._logoOverlay.xPct = coords.xPct;
+    State._logoOverlay.yPct = coords.yPct;
+  }
+  document.querySelectorAll('.logo-pos-btn').forEach(b => {
+    b.classList.toggle('active', b.dataset.pos === pos);
+  });
+  if (State._logoOverlay.visible) _sendLogoOverlay();
+}
+
+function updateLogoOverlay() {
+  const sizeSlider = document.getElementById('logoOverlaySize');
+  const opacitySlider = document.getElementById('logoOverlayOpacity');
+  const sizeVal = document.getElementById('logoOverlaySizeVal');
+  const opacityVal = document.getElementById('logoOverlayOpacityVal');
+  if (sizeSlider) {
+    State._logoOverlay.sizePct = parseInt(sizeSlider.value, 10);
+    if (sizeVal) sizeVal.textContent = sizeSlider.value + '%';
+  }
+  if (opacitySlider) {
+    State._logoOverlay.opacity = parseInt(opacitySlider.value, 10);
+    if (opacityVal) opacityVal.textContent = opacitySlider.value + '%';
+  }
+  if (State._logoOverlay.visible) _sendLogoOverlay();
+}
+
+function toggleLogoOverlayVisibility() {
+  if (!State._logoOverlay.src) {
+    toast('⚠ Choose a logo file first');
+    return;
+  }
+  State._logoOverlay.visible = !State._logoOverlay.visible;
+  _sendLogoOverlay();
+  _updateLogoOverlayBtn();
+}
+
+function hideLogoOverlay() {
+  State._logoOverlay.visible = false;
+  _sendLogoOverlay();
+  _updateLogoOverlayBtn();
+}
+
+function _updateLogoOverlayBtn() {
+  const btn = document.getElementById('logoOverlayBtn');
+  if (!btn) return;
+  if (State._logoOverlay.visible) {
+    btn.classList.add('logo-active');
+    btn.title = 'Logo overlay is showing — click to toggle popup';
+  } else {
+    btn.classList.remove('logo-active');
+    btn.title = 'Logo overlay';
+  }
+}
+
+function _sendLogoOverlay() {
+  const ov = State._logoOverlay;
+  const payload = {
+    visible: ov.visible,
+    src: ov.src || null,
+    type: ov.type || 'image',
+    xPct: ov.xPct,
+    yPct: ov.yPct,
+    sizePct: ov.sizePct,
+    opacity: ov.opacity / 100,
+    position: ov.position,
+    draggable: ov.position === 'custom'
+  };
+  if (window.electronAPI?.sendLogoOverlay) {
+    window.electronAPI.sendLogoOverlay(payload);
+  } else if (State.isProjectionOpen) {
+    _webPostRenderState('logo-overlay', payload);
+  }
+}
+
+function _handleLogoOverlayDragUpdate(data) {
+  if (data && typeof data.xPct === 'number') {
+    State._logoOverlay.xPct = data.xPct;
+    State._logoOverlay.yPct = data.yPct;
+    if (typeof data.sizePct === 'number') {
+      State._logoOverlay.sizePct = data.sizePct;
+      const sizeSlider = document.getElementById('logoOverlaySize');
+      const sizeVal = document.getElementById('logoOverlaySizeVal');
+      if (sizeSlider) sizeSlider.value = Math.round(data.sizePct);
+      if (sizeVal) sizeVal.textContent = Math.round(data.sizePct) + '%';
+    }
+    State._logoOverlay.position = data.position || 'custom';
+    document.querySelectorAll('.logo-pos-btn').forEach(b => {
+      b.classList.toggle('active', b.dataset.pos === State._logoOverlay.position);
+    });
+  }
+}
+
+if (window.electronAPI?.on) {
+  window.electronAPI.on('logo-overlay-drag-update', _handleLogoOverlayDragUpdate);
 }
 
 async function openCurrentMediaFileLocation() {

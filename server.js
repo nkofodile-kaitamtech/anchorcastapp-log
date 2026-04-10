@@ -262,10 +262,17 @@ app.post('/api/render-state', (req, res) => {
       currentRenderState.payload.scale = req.body.payload?.scale ?? 1;
     }
     emitter.emit('render-state', req.body);
+  } else if (req.body.module === 'logo-overlay') {
+    emitter.emit('render-state', req.body);
   } else {
     currentRenderState = req.body;
     emitter.emit('render-state', currentRenderState);
   }
+  res.json({ ok: true });
+});
+
+app.post('/api/logo-overlay-drag-update', (req, res) => {
+  emitter.emit('logo-overlay-drag-update', req.body);
   res.json({ ok: true });
 });
 
@@ -345,6 +352,7 @@ app.get('/api/events', (req, res) => {
     'songs-saved': (d) => send('songs-saved', d),
     'bible-versions-updated': () => send('bible-versions-updated', {}),
     'render-state': (d) => send('render-state', d),
+    'logo-overlay-drag-update': (d) => send('logo-overlay-drag-update', d),
   };
 
   Object.entries(handlers).forEach(([ev, fn]) => emitter.on(ev, fn));

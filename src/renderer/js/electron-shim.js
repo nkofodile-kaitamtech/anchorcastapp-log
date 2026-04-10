@@ -38,6 +38,7 @@
       'menu-schedule-load-file','show-created-slide',
       'pres-editor-load','pres-editor-saved','show-presentation-slide',
       'theme-designer-open','song-manager-new-song','song-manager-open-song',
+      'logo-overlay','logo-overlay-drag-update',
     ];
     events.forEach(ev => {
       es.addEventListener(ev, (e) => {
@@ -246,6 +247,7 @@
     projectVerse: (d) => api('POST', '/api/render-state', { module: 'verse', payload: d, updatedAt: Date.now() }),
     projectSong: (d) => api('POST', '/api/render-state', { module: 'song', payload: d, updatedAt: Date.now() }),
     projectMedia: (d) => api('POST', '/api/render-state', { module: 'media', payload: d, updatedAt: Date.now() }),
+    sendLogoOverlay: (d) => api('POST', '/api/render-state', { module: 'logo-overlay', payload: d, updatedAt: Date.now() }),
     showTimer: (d) => api('POST', '/api/render-state', { module: 'timer', payload: d, updatedAt: Date.now() }),
     stopTimer: () => api('POST', '/api/render-state', { module: 'clear', payload: null, updatedAt: Date.now() }),
     timerScale: (d) => api('POST', '/api/render-state', { module: 'timer-scale', payload: d, updatedAt: Date.now() }),

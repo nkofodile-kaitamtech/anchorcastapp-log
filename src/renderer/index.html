@@ -605,7 +605,8 @@
             <button class="icon-btn" id="timerBtn" title="Countdown timer" onclick="toggleTimerPopup()" style="font-size:11px;opacity:0.7"><svg width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><circle cx="12" cy="13" r="8"/><path d="M12 9v4l2 2"/><path d="M5 3l2 2"/><path d="M19 3l-2 2"/><line x1="12" y1="1" x2="12" y2="3"/></svg></button>
             <!-- Alerts -->
             <button class="icon-btn" id="alertsBtn" title="Alerts" onclick="toggleAlertsPopup()" style="font-size:11px">🔔</button>
-            <button class="icon-btn" id="logoBtn" title="Show background logo" onclick="toggleLogo()" style="font-size:10px;font-weight:700;letter-spacing:.3px">LOGO</button>
+            <button class="icon-btn" id="logoOverlayBtn" title="Logo overlay" onclick="toggleLogoOverlayPopup()" style="font-size:10px;font-weight:700;letter-spacing:.3px">LOGO</button>
+            <button class="icon-btn" id="bgLogoBtn" title="Show background" onclick="toggleBgLogo()" style="font-size:10px;font-weight:700;letter-spacing:.3px">BG</button>
             <button class="icon-btn remove" id="clearLiveBtn" title="Clear live display">✕</button>
             <button class="icon-btn" id="openLiveFullBtn" title="Fullscreen projection">⛶</button>
           </div>
@@ -651,6 +652,38 @@
           </div>
           <div id="messageAlertQueue" style="font-size:10px;color:var(--text-dim);display:none"></div>
         </div>
+
+        <!-- Logo overlay popup (inline control bar) -->
+        <div id="logoOverlayPopup" style="display:none;padding:10px 12px;background:var(--deep);border-bottom:1px solid var(--border);gap:8px;flex-wrap:wrap;align-items:center">
+          <div style="display:flex;align-items:center;gap:6px;width:100%">
+            <span style="font-size:10px;color:var(--text-dim);font-weight:700;letter-spacing:.06em;text-transform:uppercase;white-space:nowrap">Logo Overlay</span>
+            <button class="btn-sm" id="logoOverlayPickBtn" onclick="pickLogoOverlayFile()" style="font-size:10px;padding:3px 8px;white-space:nowrap">Choose File</button>
+            <span id="logoOverlayFileName" style="font-size:10px;color:var(--text-dim);flex:1;overflow:hidden;text-overflow:ellipsis;white-space:nowrap">No file selected</span>
+          </div>
+          <div style="display:flex;align-items:center;gap:8px;width:100%;flex-wrap:wrap">
+            <label style="font-size:10px;color:var(--text-dim);white-space:nowrap">Size</label>
+            <input id="logoOverlaySize" type="range" min="5" max="80" value="20" style="flex:1;min-width:60px;accent-color:var(--gold)" oninput="updateLogoOverlay()">
+            <span id="logoOverlaySizeVal" style="font-size:10px;color:var(--text-dim);min-width:28px">20%</span>
+            <label style="font-size:10px;color:var(--text-dim);white-space:nowrap">Opacity</label>
+            <input id="logoOverlayOpacity" type="range" min="10" max="100" value="100" style="flex:1;min-width:60px;accent-color:var(--gold)" oninput="updateLogoOverlay()">
+            <span id="logoOverlayOpacityVal" style="font-size:10px;color:var(--text-dim);min-width:28px">100%</span>
+          </div>
+          <div style="display:flex;align-items:center;gap:4px;width:100%">
+            <span style="font-size:10px;color:var(--text-dim);white-space:nowrap">Position</span>
+            <div style="display:flex;gap:2px;border:1px solid var(--border-lit);border-radius:4px;overflow:hidden">
+              <button class="btn-sm logo-pos-btn" data-pos="top-left" onclick="setLogoOverlayPosition('top-left')" title="Top Left" style="font-size:9px;padding:3px 6px;border-radius:0;border:none">TL</button>
+              <button class="btn-sm logo-pos-btn" data-pos="top-right" onclick="setLogoOverlayPosition('top-right')" title="Top Right" style="font-size:9px;padding:3px 6px;border-radius:0;border:none;border-left:1px solid var(--border-lit)">TR</button>
+              <button class="btn-sm logo-pos-btn" data-pos="bottom-left" onclick="setLogoOverlayPosition('bottom-left')" title="Bottom Left" style="font-size:9px;padding:3px 6px;border-radius:0;border:none;border-left:1px solid var(--border-lit)">BL</button>
+              <button class="btn-sm logo-pos-btn active" data-pos="bottom-right" onclick="setLogoOverlayPosition('bottom-right')" title="Bottom Right" style="font-size:9px;padding:3px 6px;border-radius:0;border:none;border-left:1px solid var(--border-lit)">BR</button>
+              <button class="btn-sm logo-pos-btn" data-pos="center" onclick="setLogoOverlayPosition('center')" title="Center" style="font-size:9px;padding:3px 6px;border-radius:0;border:none;border-left:1px solid var(--border-lit)">C</button>
+              <button class="btn-sm logo-pos-btn" data-pos="custom" onclick="setLogoOverlayPosition('custom')" title="Custom (drag on projection)" style="font-size:9px;padding:3px 6px;border-radius:0;border:none;border-left:1px solid var(--border-lit)">Drag</button>
+            </div>
+            <div style="flex:1"></div>
+            <button class="btn-sm" id="logoOverlayShowBtn" onclick="toggleLogoOverlayVisibility()" style="font-size:10px;padding:3px 10px">Show</button>
+            <button class="btn-sm" onclick="hideLogoOverlay()" style="font-size:10px;padding:3px 8px">Hide</button>
+          </div>
+        </div>
+
         <div class="verse-canvas" id="liveCanvas" data-theme="sanctuary">
           <div class="verse-bg"></div>
           <div class="verse-canvas-empty" id="liveEmpty">
@@ -1031,7 +1064,7 @@
   <div class="ctx-sep"></div>
   <div class="ctx-item" onclick="openCurrentMediaFileLocation()">📂 Open File Location</div>
   <div class="ctx-sep"></div>
-  <div class="ctx-item" onclick="setCurrentMediaAsLogo()">🏷 Set as Background Logo</div>
+  <div class="ctx-item" onclick="setCurrentMediaAsBgLogo()">🏷 Set as Background</div>
   <div class="ctx-item danger" onclick="removeCurrentMedia()">🗑 Delete</div>
 </div>
 
@@ -1092,8 +1125,8 @@
             <div class="form-grid-2">
               <label class="media-toggle-row">
                 <span>
-                  <strong>Use as logo background</strong>
-                  <small>Allow this item to be used in branded backgrounds later.</small>
+                  <strong>Use as background</strong>
+                  <small>Allow this item to be used as a quick-access background.</small>
                 </span>
                 <input id="mediaPropLogoBg" type="checkbox">
               </label>

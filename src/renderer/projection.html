@@ -256,6 +256,34 @@
     @keyframes alertFadeIn { from { opacity: 0; transform: scale(0.9); } to { opacity: 1; transform: scale(1); } }
     @keyframes alertScroll { from { transform: translateX(0); } to { transform: translateX(-100%); } }
 
+    /* Logo overlay layer */
+    .logo-overlay-layer {
+      position: absolute; z-index: 10;
+      display: none; pointer-events: none;
+    }
+    .logo-overlay-layer.active { display: block; }
+    .logo-overlay-layer.draggable { pointer-events: auto; cursor: grab; }
+    .logo-overlay-layer.dragging { cursor: grabbing; }
+    .logo-overlay-layer img,
+    .logo-overlay-layer video {
+      width: 100%; height: 100%;
+      object-fit: contain;
+      pointer-events: none;
+      user-select: none;
+      -webkit-user-drag: none;
+    }
+    .logo-overlay-layer .logo-resize-handle {
+      position: absolute; bottom: -4px; right: -4px;
+      width: 14px; height: 14px;
+      background: rgba(201,168,76,0.6);
+      border: 1px solid rgba(201,168,76,0.9);
+      border-radius: 2px;
+      cursor: nwse-resize;
+      pointer-events: auto;
+      display: none;
+    }
+    .logo-overlay-layer.draggable .logo-resize-handle { display: block; }
+
     /* Theme variants */
     body[data-theme="dawn"] .bg {
       background: radial-gradient(ellipse at 40% 50%, #1a0c08 0%, #080010 55%, #000 100%);
@@ -293,6 +321,11 @@
 <!-- Message alert overlay -->
 <div class="message-alert-layer pos-top" id="messageAlertLayer">
   <div class="message-alert-text" id="messageAlertText"></div>
+</div>
+
+<!-- Logo overlay layer (draggable/resizable) -->
+<div class="logo-overlay-layer" id="logoOverlayLayer">
+  <div class="logo-resize-handle" id="logoResizeHandle"></div>
 </div>
 
 <!-- Fade transition overlay -->
@@ -334,6 +367,8 @@
   const nurseryAlertText  = document.getElementById('nurseryAlertText');
   const messageAlertLayer = document.getElementById('messageAlertLayer');
   const messageAlertText  = document.getElementById('messageAlertText');
+  const logoOverlayLayer  = document.getElementById('logoOverlayLayer');
+  const logoResizeHandle  = document.getElementById('logoResizeHandle');
 
 
   function clearProjectionMediaState() {
@@ -1737,8 +1772,145 @@ function showVerse(data, options = {}) {
     }
   }
 
+  // ── Logo Overlay (draggable/resizable watermark) ─────────────────────────
+  let _logoOverlayState = { visible: false, src: null, type: 'image', xPct: 95, yPct: 95, sizePct: 20, opacity: 1, position: 'bottom-right', draggable: false };
+  let _logoDragState = null;
+  let _logoResizeState = null;
+
+  function handleLogoOverlay(data) {
+    if (!data) { logoOverlayLayer.classList.remove('active'); return; }
+    Object.assign(_logoOverlayState, data);
+    if (!_logoOverlayState.visible || !_logoOverlayState.src) {
+      logoOverlayLayer.classList.remove('active', 'draggable');
+      return;
+    }
+    const existing = logoOverlayLayer.querySelector('img, video');
+    const srcMatch = existing && existing.getAttribute('data-logo-src') === _logoOverlayState.src;
+    if (!srcMatch) {
+      const old = logoOverlayLayer.querySelector('img, video');
+      if (old) { if (old.pause) old.pause(); old.remove(); }
+      let el;
+      if (_logoOverlayState.type === 'video') {
+        el = document.createElement('video');
+        el.autoplay = true; el.loop = true; el.muted = true;
+        el.setAttribute('playsinline', '');
+        el.src = _logoOverlayState.src;
+        el.load();
+        el.play().catch(() => {});
+      } else {
+        el = document.createElement('img');
+        el.src = _logoOverlayState.src;
+      }
+      el.setAttribute('data-logo-src', _logoOverlayState.src);
+      logoOverlayLayer.insertBefore(el, logoResizeHandle);
+    }
+    const vw = window.innerWidth;
+    const vh = window.innerHeight;
+    const size = Math.round(vw * _logoOverlayState.sizePct / 100);
+    logoOverlayLayer.style.width = size + 'px';
+    logoOverlayLayer.style.height = size + 'px';
+    logoOverlayLayer.style.opacity = _logoOverlayState.opacity;
+    const anchorX = vw * _logoOverlayState.xPct / 100;
+    const anchorY = vh * _logoOverlayState.yPct / 100;
+    let left, top;
+    const pos = _logoOverlayState.position;
+    if (pos === 'top-left') { left = anchorX; top = anchorY; }
+    else if (pos === 'top-right') { left = anchorX - size; top = anchorY; }
+    else if (pos === 'bottom-left') { left = anchorX; top = anchorY - size; }
+    else if (pos === 'bottom-right') { left = anchorX - size; top = anchorY - size; }
+    else if (pos === 'center') { left = anchorX - size / 2; top = anchorY - size / 2; }
+    else { left = anchorX - size / 2; top = anchorY - size / 2; }
+    logoOverlayLayer.style.left = Math.max(0, Math.min(vw - size, left)) + 'px';
+    logoOverlayLayer.style.top = Math.max(0, Math.min(vh - size, top)) + 'px';
+    logoOverlayLayer.classList.add('active');
+    logoOverlayLayer.classList.toggle('draggable', !!_logoOverlayState.draggable);
+  }
+
+  logoOverlayLayer.addEventListener('mousedown', (e) => {
+    if (!_logoOverlayState.draggable) return;
+    if (e.target === logoResizeHandle) return;
+    e.preventDefault();
+    logoOverlayLayer.classList.add('dragging');
+    _logoDragState = {
+      startX: e.clientX, startY: e.clientY,
+      origLeft: logoOverlayLayer.offsetLeft, origTop: logoOverlayLayer.offsetTop
+    };
+  });
+
+  logoResizeHandle.addEventListener('mousedown', (e) => {
+    if (!_logoOverlayState.draggable) return;
+    e.preventDefault();
+    e.stopPropagation();
+    _logoResizeState = {
+      startX: e.clientX, startY: e.clientY,
+      origW: logoOverlayLayer.offsetWidth, origH: logoOverlayLayer.offsetHeight
+    };
+  });
+
+  document.addEventListener('mousemove', (e) => {
+    if (_logoDragState) {
+      const dx = e.clientX - _logoDragState.startX;
+      const dy = e.clientY - _logoDragState.startY;
+      const vw = window.innerWidth;
+      const vh = window.innerHeight;
+      const w = logoOverlayLayer.offsetWidth;
+      const h = logoOverlayLayer.offsetHeight;
+      const newLeft = Math.max(0, Math.min(vw - w, _logoDragState.origLeft + dx));
+      const newTop = Math.max(0, Math.min(vh - h, _logoDragState.origTop + dy));
+      logoOverlayLayer.style.left = newLeft + 'px';
+      logoOverlayLayer.style.top = newTop + 'px';
+    }
+    if (_logoResizeState) {
+      const dx = e.clientX - _logoResizeState.startX;
+      const dy = e.clientY - _logoResizeState.startY;
+      const delta = Math.max(dx, dy);
+      const newSize = Math.max(30, _logoResizeState.origW + delta);
+      logoOverlayLayer.style.width = newSize + 'px';
+      logoOverlayLayer.style.height = newSize + 'px';
+    }
+  });
+
+  document.addEventListener('mouseup', () => {
+    let changed = false;
+    if (_logoDragState) {
+      logoOverlayLayer.classList.remove('dragging');
+      const vw = window.innerWidth;
+      const vh = window.innerHeight;
+      const w = logoOverlayLayer.offsetWidth;
+      const cx = logoOverlayLayer.offsetLeft + w / 2;
+      const cy = logoOverlayLayer.offsetTop + w / 2;
+      _logoOverlayState.xPct = (cx / vw) * 100;
+      _logoOverlayState.yPct = (cy / vh) * 100;
+      _logoOverlayState.position = 'custom';
+      _logoDragState = null;
+      changed = true;
+    }
+    if (_logoResizeState) {
+      const vw = window.innerWidth;
+      _logoOverlayState.sizePct = (logoOverlayLayer.offsetWidth / vw) * 100;
+      _logoResizeState = null;
+      changed = true;
+    }
+    if (changed) {
+      const update = { xPct: _logoOverlayState.xPct, yPct: _logoOverlayState.yPct, sizePct: _logoOverlayState.sizePct, position: _logoOverlayState.position };
+      if (window.electronAPI?.logoOverlayDragUpdate) {
+        window.electronAPI.logoOverlayDragUpdate(update);
+      } else {
+        fetch('/api/logo-overlay-drag-update', { method: 'POST', headers: { 'Content-Type': 'application/json' }, body: JSON.stringify(update) }).catch(() => {});
+      }
+    }
+  });
+
+  window.addEventListener('resize', () => {
+    if (_logoOverlayState.visible) handleLogoOverlay(_logoOverlayState);
+  });
+
   function dispatchRenderState(rawState) {
     const state = normalizeRenderState(rawState);
+    if (state.module === 'logo-overlay') {
+      handleLogoOverlay(state.payload || {});
+      return;
+    }
     lastRenderState = state;
     switch (state.module) {
       case 'scripture':
@@ -1794,6 +1966,7 @@ function showVerse(data, options = {}) {
       captionLayer.classList.toggle('active', !!data.text);
     });
     window.electronAPI.on('show-alert', handleAlert);
+    window.electronAPI.on('logo-overlay', handleLogoOverlay);
     window.electronAPI.getCurrentRenderState?.().then(dispatchRenderState).catch(() => {});
   } else {
     fetch('/api/render-state').then(r => r.json()).then(state => {

@@ -88,12 +88,29 @@ All four manager pages include `electron-shim.js` and have full web-mode support
 - `presentation-editor.html` — Slide editor. Web save uses `/api/created-presentations`; shows toast on save success/failure before closing. Web import uses file input for JSON. Has `showToast()`.
 - `theme-designer.html` — Theme editor. `pickBgImage()`/`pickBgVideo()` use file input fallbacks in web mode. Video uses `URL.createObjectURL()` when `file.path` unavailable. Has `toast()` with static `#toast` element. Scripture themes use single-box approach: one `main` box with inline reference rendered at top using `refFontFamily/refFontSize/refColor/refBold/refLineSpacing` properties. Text inspector shows a "Reference Style" section for scripture `main` boxes. Inline text editing via double-click on canvas text boxes with `contentEditable`; Escape/blur commits.
 
-### Background Logo
-- **Logo Button**: "LOGO" button in the Live Display panel header, between Alerts and Clear buttons
-- **Setting a logo**: Right-click any image or video in the Media tab → "Set as Background Logo" (saves `logoMediaId` in settings)
-- **Toggling**: Click LOGO button to show the designated media on projection; click again to clear. Button shows gold active state when logo is displayed.
-- **Auto-deactivation**: Logo state clears automatically when other content goes live (verses, songs, media, presentations) or when Clear is pressed.
+### Background (formerly "Logo")
+- **BG Button**: "BG" button in the Live Display panel header — renamed from the old "LOGO" button
+- **Setting a background**: Right-click any image or video in the Media tab → "Set as Background" (saves `logoMediaId` in settings)
+- **Toggling**: Click BG button to show the designated media on projection; click again to clear. Button shows gold active state when background is displayed.
+- **Auto-deactivation**: Background state clears automatically when other content goes live (verses, songs, media, presentations) or when Clear is pressed.
 - Works with both images and looping videos.
+- **Backward compat**: `toggleLogo()`, `setCurrentMediaAsLogo()`, `_updateLogoBtnState()` are aliases that forward to the renamed functions.
+
+### Logo Overlay (new)
+- **LOGO Button**: "LOGO" button in the Live Display panel header, between Alerts and BG buttons
+- **Purpose**: Draggable, resizable logo watermark that overlays on top of all projection content (z-index 10)
+- **Controls** (inline popup, like Timer/Alerts):
+  - Choose File: Pick any image or video to use as the logo overlay
+  - Size slider: 5%–80% of projection width
+  - Opacity slider: 10%–100%
+  - Position presets: TL, TR, BL, BR, Center, or Drag (custom)
+  - Show/Hide buttons
+- **Drag & Resize**: When position is set to "Drag" (custom), the logo can be dragged freely on the projection window and resized via a corner handle
+- **State sync**: Drag/resize updates from projection are sent back to the controller via `logo-overlay-drag-update` IPC channel; controller UI (sliders, position buttons) updates accordingly
+- **Persistence**: Logo overlay state is stored in main process (`currentLogoOverlayState`) and replayed when projection window opens/reloads
+- **Independence**: Logo overlay is an independent layer — does not interfere with `currentRenderState`. Clearing live content does not remove the logo overlay.
+- **IPC**: `send-logo-overlay` (controller→projection), `logo-overlay-drag-update` (projection→controller)
+- **Web mode**: Uses SSE events `logo-overlay` and `logo-overlay-drag-update`; POST to `/api/render-state` with module `logo-overlay` does not overwrite main render state
 
 ### Remote Control (Web Mode)
 The remote control page is served at `/remote` from `server.js`. Architecture:

@@ -59,6 +59,7 @@ let currentLiveVerse=null;
 let currentBackgroundMedia=null;
 let currentSettings={ whisperSource:'local', onlineMode:false };
 let currentRenderState={ module:'clear', payload:null, updatedAt:0, backgroundMedia:null };
+let currentLogoOverlayState = null;
 let pendingScheduleOpenPath = null;
 
 function buildRenderState(module, payload = null, extra = {}){
@@ -74,6 +75,9 @@ function pushRenderStateToProjection(state){
 function projectionWindowReadySync(){
   if(projectionWindow && !projectionWindow.isDestroyed()){
     projectionWindow.webContents.send('render-state', currentRenderState);
+    if (currentLogoOverlayState) {
+      projectionWindow.webContents.send('logo-overlay', currentLogoOverlayState);
+    }
   }
 }
 
@@ -5976,6 +5980,24 @@ ipcMain.handle('open-file-location', async (_, { filePath }) => {
 ipcMain.handle('project-media', (_, data) => {
   currentBackgroundMedia = data || null;
   pushRenderStateToProjection(buildRenderState('media', data, { backgroundMedia: data || null }));
+  return { success: true };
+});
+
+ipcMain.handle('send-logo-overlay', (_, data) => {
+  currentLogoOverlayState = data || null;
+  if (projectionWindow && !projectionWindow.isDestroyed()) {
+    projectionWindow.webContents.send('logo-overlay', data);
+  }
+  return { success: true };
+});
+
+ipcMain.handle('logo-overlay-drag-update', (_, data) => {
+  if (currentLogoOverlayState && data) {
+    Object.assign(currentLogoOverlayState, data);
+  }
+  if (mainWindow && !mainWindow.isDestroyed()) {
+    mainWindow.webContents.send('logo-overlay-drag-update', data);
+  }
   return { success: true };
 });
 
