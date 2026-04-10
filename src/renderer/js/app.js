@@ -3218,6 +3218,7 @@ function renderBoxThemeToElement(display, themeData, payload = {}) {
         const esc = s => String(s||'').replace(/&/g,'&amp;').replace(/</g,'&lt;').replace(/>/g,'&gt;');
         const safeNum = n => String(parseInt(n, 10) || 0);
 
+        const _refPos = payload.scriptureRefPosition || 'top';
         let _inlineRefHTML = '';
         if (!isSong && !_boxRefBox && payload.scriptureShowReference !== false) {
           let dRef = payload.ref;
@@ -3230,9 +3231,16 @@ function renderBoxThemeToElement(display, themeData, payload = {}) {
             const rFW = (box.refBold !== false) ? 700 : 400;
             const rLS = box.refLineSpacing || 1.4;
             const _refFsSc = Math.max(7, rFS * sc) + 'px';
-            _inlineRefHTML = `<div style="font-family:'${rFF}',serif;font-size:${_refFsSc};color:${rFC};font-weight:${rFW};line-height:${rLS};margin-bottom:${Math.max(4, 12*sc)}px;text-align:${box.align||'center'}">${esc(refLabel)}</div>`;
+            const _refMargin = _refPos === 'bottom' ? `margin-top:${Math.max(4, 12*sc)}px;margin-bottom:0` : `margin-bottom:${Math.max(4, 12*sc)}px`;
+            _inlineRefHTML = `<div style="font-family:'${rFF}',serif;font-size:${_refFsSc};color:${rFC};font-weight:${rFW};line-height:${rLS};${_refMargin};text-align:${box.align||'center'};flex-shrink:0">${esc(refLabel)}</div>`;
           }
         }
+
+        const _combineRefAndVerse = (refH, verseH) => {
+          if (!refH) return verseH || '';
+          if (_refPos === 'bottom') return (verseH || '') + refH;
+          return refH + (verseH || '');
+        };
 
         if (!isSong && payload.rangeVerses && payload.rangeVerses.length > 0) {
           const sep = breakOnNew ? '\n' : '  ';
@@ -3243,11 +3251,11 @@ function renderBoxThemeToElement(display, themeData, payload = {}) {
           const htmlSep = breakOnNew ? '<br>' : '  ';
           const _boxRoc = _getRefOutlineCss(payload);
           if (showNums) {
-            contentHTML = _inlineRefHTML + payload.rangeVerses.map(v =>
+            contentHTML = _combineRefAndVerse(_inlineRefHTML, payload.rangeVerses.map(v =>
               `<span class="verse-sup" style="color:${_boxNumColor};${_boxRoc}">${safeNum(v.verse)}</span>${esc(v.text)}`
-            ).join(htmlSep);
+            ).join(htmlSep));
           } else {
-            contentHTML = _inlineRefHTML + payload.rangeVerses.map(v => esc(v.text)).join(htmlSep);
+            contentHTML = _combineRefAndVerse(_inlineRefHTML, payload.rangeVerses.map(v => esc(v.text)).join(htmlSep));
           }
           useHTML = !!contentHTML;
         } else {
@@ -3255,9 +3263,9 @@ function renderBoxThemeToElement(display, themeData, payload = {}) {
           if (!isSong && _inlineRefHTML) {
             const _boxSingleRoc = _getRefOutlineCss(payload);
             if (showNums && payload.verse) {
-              contentHTML = _inlineRefHTML + `<span class="verse-sup" style="color:${_boxNumColor};${_boxSingleRoc}">${safeNum(payload.verse)}</span>${esc(payload.text ?? box.text ?? '')}`;
+              contentHTML = _combineRefAndVerse(_inlineRefHTML, `<span class="verse-sup" style="color:${_boxNumColor};${_boxSingleRoc}">${safeNum(payload.verse)}</span>${esc(payload.text ?? box.text ?? '')}`);
             } else {
-              contentHTML = _inlineRefHTML + esc(content);
+              contentHTML = _combineRefAndVerse(_inlineRefHTML, esc(content));
             }
             useHTML = true;
           } else if (showNums && payload.verse) {
@@ -3304,7 +3312,7 @@ function renderBoxThemeToElement(display, themeData, payload = {}) {
     const _hasInlineRefFit = isMain && !_isSongFit
       && !(themeData?.boxes || []).some(b => (b.role||'').toLowerCase() === 'ref')
       && payload.scriptureShowReference !== false && payload.ref;
-    const _inlineRefHFit = _hasInlineRefFit ? (box.refFontSize || 48) * 1.6 + 20 : 0;
+    const _inlineRefHFit = _hasInlineRefFit ? (box.refFontSize || 48) * 2.0 + 30 : 0;
 
     let fittedFontSize = box.fontSize || 52;
     if (isMain) {
@@ -3355,12 +3363,13 @@ function renderBoxThemeToElement(display, themeData, payload = {}) {
       }
     }
 
+    const _innerFlexCss = (useHTML && _inlineRefHTML) ? ';display:flex;flex-direction:column;height:100%' : '';
     html += `<div style="position:absolute;left:${bx};top:${by};width:${bw};height:${bh};
       display:flex;flex-direction:column;align-items:${box.align==='left'?'flex-start':box.align==='right'?'flex-end':'center'};
-      justify-content:${vAlign};
+      justify-content:${vAlign};overflow:hidden;
       padding:${mT.toFixed(1)}px ${mR.toFixed(1)}px ${mB.toFixed(1)}px ${mL.toFixed(1)}px;box-sizing:border-box;${bgF}${bord}
       ${box.borderRadius ? `border-radius:${box.borderRadius*sc}px;` : ''}">
-        <div style="${finalDivCss}">${useHTML ? contentHTML : String(content || '')
+        <div style="${finalDivCss}${_innerFlexCss}">${useHTML ? contentHTML : String(content || '')
             .replace(/&/g,'&amp;').replace(/</g,'&lt;').replace(/>/g,'&gt;')
             .replace(/\n/g,'<br>')}</div>
       </div>`;

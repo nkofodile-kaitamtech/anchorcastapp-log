@@ -453,6 +453,7 @@
     const refBox = (data.themeData?.boxes || []).find(b => (b.role||'').toLowerCase() === 'ref');
     const numColor = box.refColor || refBox?.color || data.themeData?.refColor || data.themeData?.accentColor || '#c9a84c';
     const _roc = _projRefOutlineCss(data);
+    const refPos = data.scriptureRefPosition || 'top';
 
     let inlineRefHTML = '';
     if (!refBox && data.scriptureShowReference !== false) {
@@ -464,31 +465,33 @@
         const rFC = numColor;
         const rFW = (box.refBold !== false) ? 700 : 400;
         const rLS = box.refLineSpacing || 1.4;
-        inlineRefHTML = `<div style="font-family:'${rFF}',serif;font-size:${(rFS/19.2).toFixed(4)}vw;color:${rFC};font-weight:${rFW};line-height:${rLS};margin-bottom:0.6vw;text-align:${box.align||'center'}">${esc(refLabel)}</div>`;
+        const refMargin = refPos === 'bottom' ? 'margin-top:0.6vw;margin-bottom:0' : 'margin-bottom:0.6vw';
+        inlineRefHTML = `<div style="font-family:'${rFF}',serif;font-size:${(rFS/19.2).toFixed(4)}vw;color:${rFC};font-weight:${rFW};line-height:${rLS};${refMargin};text-align:${box.align||'center'};flex-shrink:0">${esc(refLabel)}</div>`;
       }
     }
 
+    let verseHTML = null;
     if (data.rangeVerses && data.rangeVerses.length > 0) {
       const sep = breakOnNew ? '<br>' : '  ';
       if (showNums) {
-        return inlineRefHTML + data.rangeVerses.map(v =>
+        verseHTML = data.rangeVerses.map(v =>
           `<span class="verse-num" style="color:${numColor};${_roc}">${safeNum(v.verse)}</span>${esc(v.text)}`
         ).join(sep);
+      } else if (inlineRefHTML) {
+        verseHTML = data.rangeVerses.map(v => esc(v.text)).join(sep);
       }
-      if (inlineRefHTML) {
-        return inlineRefHTML + data.rangeVerses.map(v => esc(v.text)).join(sep);
-      }
-      return null;
-    }
-    if (data.verse && showNums) {
+    } else if (data.verse && showNums) {
       const text = data.text || box.text || '';
-      return inlineRefHTML + `<span class="verse-num" style="color:${numColor};${_roc}">${safeNum(data.verse)}</span>${esc(text)}`;
-    }
-    if (inlineRefHTML) {
+      verseHTML = `<span class="verse-num" style="color:${numColor};${_roc}">${safeNum(data.verse)}</span>${esc(text)}`;
+    } else if (inlineRefHTML) {
       const text = data.text || box.text || '';
-      return inlineRefHTML + esc(text);
+      verseHTML = esc(text);
     }
-    return null;
+
+    if (verseHTML === null && !inlineRefHTML) return null;
+    if (!inlineRefHTML) return verseHTML;
+    if (refPos === 'bottom') return (verseHTML || '') + inlineRefHTML;
+    return inlineRefHTML + (verseHTML || '');
   }
 
   function getBoxTextTransform(box, data, theme) {
@@ -675,7 +678,7 @@
         const _hasInlineRef = isMain && !isSong
           && !(data.themeData?.boxes || []).some(b => (b.role||'').toLowerCase() === 'ref')
           && data.scriptureShowReference !== false && data.ref;
-        const _inlineRefH = _hasInlineRef ? (box.refFontSize || 48) * 1.6 + 20 : 0;
+        const _inlineRefH = _hasInlineRef ? (box.refFontSize || 48) * 2.0 + 30 : 0;
         const fitBox = isMain ? Object.assign({}, box, {
           w: box.w - (mL + mR), h: box.h - (mT + mB) - _inlineRefH
         }) : box;
@@ -725,12 +728,16 @@
             boxFinalCss += `;-webkit-text-stroke:${(_rW/19.2).toFixed(4)}vw rgba(${_rR},${_rG},${_rB},${_rO});paint-order:stroke fill`;
           }
         }
-        inner.style.cssText = boxFinalCss;
         inner.dataset.role = role;
         const htmlContent = getBoxContentHTML(box, data);
-        if (htmlContent) {
+        if (htmlContent && _hasInlineRef) {
+          inner.style.cssText = boxFinalCss + ';display:flex;flex-direction:column;height:100%';
+          inner.innerHTML = htmlContent;
+        } else if (htmlContent) {
+          inner.style.cssText = boxFinalCss;
           inner.innerHTML = htmlContent;
         } else {
+          inner.style.cssText = boxFinalCss;
           inner.textContent = plainContent;
         }
         el.appendChild(inner);
