@@ -144,8 +144,7 @@ input[type=color]{opacity:0;position:absolute;pointer-events:none;width:1px;heig
 <!-- Toolbar -->
 <div id="toolbar">
   <span class="tlabel">Add:</span>
-  <button class="tbtn" onclick="addTextBox('main')">T Text Box</button>
-  <button class="tbtn" onclick="addTextBox('title')">✦ Title Box</button>
+  <button class="tbtn" onclick="addTextBox('main')">T Text</button>
   <div class="tsep"></div>
   <span class="tlabel">BG:</span>
   <button class="tbtn" onclick="pickBgImage()">🖼 Image</button>
@@ -226,8 +225,7 @@ input[type=color]{opacity:0;position:absolute;pointer-events:none;width:1px;heig
 
 <!-- Context menu -->
 <div id="ctxMenu">
-  <div class="ctx-i" onclick="addTextBox('main')">+ Add Text Box</div>
-  <div class="ctx-i" onclick="addTextBox('title')">+ Add Title Box</div>
+  <div class="ctx-i" onclick="addTextBox('main')">+ Add Text</div>
   <div class="ctx-sep"></div>
   <div class="ctx-i" onclick="pickBgImage()">🖼 Set Background Image…</div>
   <div class="ctx-i" onclick="pickBgVideo()">▶ Set Background Video…</div>
@@ -645,16 +643,13 @@ function addTextBox(role) {
   if (t.builtIn) { cloneTheme(); t = getTheme(); }
   snap();
   const box = {
-    role,
-    x: role==='title' ? 120 : 80,
-    y: role==='title' ? 80 : 300,
-    w: 1680, h: role==='title' ? 200 : 480,
-    text: role==='title' ? 'Genesis 1:1-2 (KJV)' : role==='main'
-      ? 'In the beginning God created\nthe heaven and the earth.' : 'Text here…',
-    fontFamily:'DM Sans', fontSize: role==='title' ? 56 : 72,
-    color: role==='title' ? '#c9a84c' : '#ffffff',
+    role: role || 'main',
+    x: 80, y: 200, w: 1760, h: 680,
+    text: 'Double click to edit',
+    fontFamily:'DM Sans', fontSize:56,
+    color:'#ffffff',
     align:'center', valign:'center',
-    bold: role==='title', italic:false, lineSpacing:1.4, textTransform:'none', fontWeight: role==='title' ? 700 : 400, letterSpacing:0,
+    bold:false, italic:false, lineSpacing:1.4, textTransform:'none', fontWeight:400, letterSpacing:0,
     shadow:true, shadowColor:'#000000', shadowBlur:8, shadowOffsetX:0, shadowOffsetY:2,
     bgFill:'', bgOpacity:0, borderW:0, borderColor:'#ffffff', borderRadius:0
   };
