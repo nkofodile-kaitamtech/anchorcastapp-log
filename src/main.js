@@ -1,6 +1,6 @@
 // AnchorCast — Main Process v2
 // HTTP remote control · NDI hooks · sermon history · theme designer window
-const {app,BrowserWindow,ipcMain,screen,dialog,Menu,shell,protocol,net,clipboard}=require('electron');
+const {app,BrowserWindow,ipcMain,screen,dialog,Menu,shell,protocol,net,clipboard,powerSaveBlocker}=require('electron');
 const path=require('path');
 const fs=require('fs');
 const http=require('http');
@@ -555,6 +555,9 @@ function createMainWindow(){
   });
 }
 
+let projectionPowerBlockerId = null;
+let projectionDisplayListenersAttached = false;
+
 function createProjectionWindow(displayId){
   if(projectionWindow){projectionWindow.focus();return;}
   const displays=screen.getAllDisplays();
@@ -572,10 +575,10 @@ function createProjectionWindow(displayId){
       contextIsolation:true,
       preload:path.join(__dirname,'preload.js'),
       backgroundThrottling:false,
-      webSecurity:false,  // allows file:// media including WMV
+      webSecurity:false,
     },
   });
-  // Store display info for NDI capture
+  projectionWindow._targetDisplayId = target.id;
   projectionWindow._displayScaleFactor = scaleFactor;
   projectionWindow._displayWidth  = width;
   projectionWindow._displayHeight = height;
@@ -583,12 +586,58 @@ function createProjectionWindow(displayId){
   projectionWindow.webContents.on('did-finish-load', () => {
     try { projectionWindowReadySync(); } catch(e) {}
   });
+
+  if (projectionPowerBlockerId !== null && powerSaveBlocker.isStarted(projectionPowerBlockerId)) {
+    powerSaveBlocker.stop(projectionPowerBlockerId);
+  }
+  projectionPowerBlockerId = powerSaveBlocker.start('prevent-display-sleep');
+
+  if (!projectionDisplayListenersAttached) {
+    projectionDisplayListenersAttached = true;
+
+    screen.on('display-removed', (_evt, removedDisplay) => {
+      if (!projectionWindow || projectionWindow.isDestroyed()) return;
+      if (projectionWindow._targetDisplayId === removedDisplay.id) {
+        projectionWindow._lostTargetDisplay = true;
+        const remaining = screen.getAllDisplays();
+        const fallback = remaining.find(d => d.id !== screen.getPrimaryDisplay().id) || remaining[0];
+        if (fallback) {
+          const b = fallback.bounds;
+          projectionWindow._targetDisplayId = fallback.id;
+          projectionWindow._displayScaleFactor = fallback.scaleFactor || 1;
+          projectionWindow._displayWidth = b.width;
+          projectionWindow._displayHeight = b.height;
+          projectionWindow.setBounds({ x: b.x, y: b.y, width: b.width, height: b.height });
+          projectionWindow.setFullScreen(true);
+        }
+      }
+    });
+
+    screen.on('display-added', (_evt, newDisplay) => {
+      if (!projectionWindow || projectionWindow.isDestroyed()) return;
+      if (!projectionWindow._lostTargetDisplay) return;
+      if (newDisplay.id === screen.getPrimaryDisplay().id) return;
+      projectionWindow._lostTargetDisplay = false;
+      const b = newDisplay.bounds;
+      projectionWindow._targetDisplayId = newDisplay.id;
+      projectionWindow._displayScaleFactor = newDisplay.scaleFactor || 1;
+      projectionWindow._displayWidth = b.width;
+      projectionWindow._displayHeight = b.height;
+      projectionWindow.setBounds({ x: b.x, y: b.y, width: b.width, height: b.height });
+      projectionWindow.setFullScreen(true);
+    });
+  }
+
   projectionWindow.on('closed',()=>{
     projectionWindow=null;
     currentLiveVerse=null;
     currentBackgroundMedia=null;
     buildRenderState('clear', null, { backgroundMedia: null });
     mainWindow?.webContents.send('projection-closed');
+    if (projectionPowerBlockerId !== null && powerSaveBlocker.isStarted(projectionPowerBlockerId)) {
+      powerSaveBlocker.stop(projectionPowerBlockerId);
+      projectionPowerBlockerId = null;
+    }
   });
   mainWindow?.webContents.send('projection-opened',{displayId:target.id});
 }
