@@ -8547,21 +8547,93 @@ let _themeFilter   = '';
 let _themeCtxId    = null;   // theme id under right-click
 
 // Built-in themes mirrored here so the grid works without opening the full designer
+const _defaultBox = (overrides) => ({
+  text:'', bold:false, italic:false, lineSpacing:1.4, textTransform:'none', fontWeight:400, letterSpacing:0,
+  shadow:true, shadowColor:'#000000', shadowBlur:8, shadowOffsetX:0, shadowOffsetY:2,
+  bgFill:'', bgOpacity:0, borderW:0, borderColor:'#ffffff', borderRadius:0, ...overrides
+});
+
 const THEME_BUILTINS = [
-  // Song — use fonts with proper lowercase glyphs (Cinzel is ALL-CAPS only)
-  { id:'song_sanctuary', category:'song', name:'Sanctuary', builtIn:true, bgType:'solid', bgColor1:'#0a0a1e', textColor:'#fff', accentColor:'#c9a84c', fontFamily:'Crimson Pro', fontSize:56 },
-  { id:'song_dawn', category:'song', name:'Dawn Worship', builtIn:true, bgType:'radial', bgColor1:'#1a0c08', bgColor2:'#080010', textColor:'#f0e8d8', accentColor:'#e8904c', fontFamily:'Crimson Pro', fontSize:56 },
-  { id:'song_minimal', category:'song', name:'Minimal', builtIn:true, bgType:'solid', bgColor1:'#000', textColor:'#fff', accentColor:'#aaa', fontFamily:'DM Sans', fontSize:56 },
-  { id:'song_midnight', category:'song', name:'Midnight Blue', builtIn:true, bgType:'linear', bgColor1:'#001040', bgColor2:'#000820', textColor:'#e0ecff', accentColor:'#4c9ae8', fontFamily:'DM Sans', fontSize:54 },
-  // Scripture
-  { id:'sanctuary', category:'scripture', name:'Sanctuary', builtIn:true, bgType:'radial', bgColor1:'#10082a', bgColor2:'#000518', textColor:'#ede6d8', accentColor:'#c9a84c', fontFamily:'Crimson Pro', fontSize:48 },
-  { id:'dawn', category:'scripture', name:'Dawn', builtIn:true, bgType:'radial', bgColor1:'#1a0c08', bgColor2:'#080010', textColor:'#f0e8d8', accentColor:'#e8904c', fontFamily:'Crimson Pro', fontSize:48 },
-  { id:'deep', category:'scripture', name:'Deep Water', builtIn:true, bgType:'radial', bgColor1:'#001028', bgColor2:'#000408', textColor:'#e0ecf8', accentColor:'#4c9ae8', fontFamily:'Crimson Pro', fontSize:48 },
-  { id:'minimal', category:'scripture', name:'Minimal', builtIn:true, bgType:'solid', bgColor1:'#000', textColor:'#fff', accentColor:'#aaa', fontFamily:'DM Sans', fontSize:52 },
-  // Presentation
-  { id:'pres_classic', category:'presentation', name:'Classic Dark', builtIn:true, bgType:'solid', bgColor1:'#0a0a1e', titleColor:'#fff', subtitleColor:'#c9a84c', fontFamily:'Cinzel', titleSize:72 },
-  { id:'pres_modern', category:'presentation', name:'Modern', builtIn:true, bgType:'linear', bgColor1:'#1a1a2e', bgColor2:'#16213e', titleColor:'#e8e8f0', subtitleColor:'#4c9ae8', fontFamily:'DM Sans', titleSize:64 },
-  { id:'pres_worship', category:'presentation', name:'Worship', builtIn:true, bgType:'radial', bgColor1:'#1a0a08', bgColor2:'#080010', titleColor:'#f0e8d8', subtitleColor:'#e8904c', fontFamily:'Cinzel', titleSize:68 },
+  { id:'song_sanctuary', category:'song', name:'Sanctuary', builtIn:true,
+    bgType:'solid', bgColor1:'#0a0a1e', textColor:'#fff', accentColor:'#c9a84c', fontFamily:'Crimson Pro', fontSize:56,
+    boxes:[
+      _defaultBox({ role:'main', x:80, y:200, w:1760, h:680, text:'song text line one\nsong text line two\nsong text line three',
+        fontFamily:'DM Sans', fontSize:72, color:'#ffffff', align:'center', valign:'center', bold:true, fontWeight:700 })
+    ]},
+  { id:'song_dawn', category:'song', name:'Dawn Worship', builtIn:true,
+    bgType:'radial', bgColor1:'#1a0c08', bgColor2:'#080010', textColor:'#f0e8d8', accentColor:'#e8904c', fontFamily:'Crimson Pro', fontSize:56,
+    boxes:[
+      _defaultBox({ role:'main', x:80, y:200, w:1760, h:680, text:'song text line one\nsong text line two\nsong text line three',
+        fontFamily:'Crimson Pro', fontSize:72, color:'#f0e8d8', align:'center', valign:'center', bold:true, fontWeight:700 })
+    ]},
+  { id:'song_minimal', category:'song', name:'Minimal', builtIn:true,
+    bgType:'solid', bgColor1:'#000', textColor:'#fff', accentColor:'#aaa', fontFamily:'DM Sans', fontSize:56,
+    boxes:[
+      _defaultBox({ role:'main', x:80, y:200, w:1760, h:680, text:'song text line one\nsong text line two\nsong text line three',
+        fontFamily:'DM Sans', fontSize:72, color:'#ffffff', align:'center', valign:'center', bold:true, fontWeight:700 })
+    ]},
+  { id:'song_midnight', category:'song', name:'Midnight Blue', builtIn:true,
+    bgType:'linear', bgColor1:'#001040', bgColor2:'#000820', textColor:'#e0ecff', accentColor:'#4c9ae8', fontFamily:'DM Sans', fontSize:54,
+    boxes:[
+      _defaultBox({ role:'main', x:80, y:200, w:1760, h:680, text:'song text line one\nsong text line two\nsong text line three',
+        fontFamily:'DM Sans', fontSize:72, color:'#e0ecff', align:'center', valign:'center', bold:true, fontWeight:700 })
+    ]},
+  { id:'sanctuary', category:'scripture', name:'Sanctuary', builtIn:true,
+    bgType:'radial', bgColor1:'#10082a', bgColor2:'#000518', textColor:'#ede6d8', accentColor:'#c9a84c', refColor:'#c9a84c', fontFamily:'Crimson Pro', fontSize:48,
+    boxes:[
+      _defaultBox({ role:'ref', x:120, y:60, w:1680, h:120, text:'Genesis 1:1-2 (KJV)',
+        fontFamily:'Cinzel', fontSize:48, color:'#c9a84c', align:'center', valign:'center', bold:true, fontWeight:700, lineSpacing:1.2 }),
+      _defaultBox({ role:'main', x:120, y:220, w:1680, h:740, text:'In the beginning God created the heaven and the earth.',
+        fontFamily:'Crimson Pro', fontSize:56, color:'#ede6d8', align:'center', valign:'center', lineSpacing:1.7 })
+    ]},
+  { id:'dawn', category:'scripture', name:'Dawn', builtIn:true,
+    bgType:'radial', bgColor1:'#1a0c08', bgColor2:'#080010', textColor:'#f0e8d8', accentColor:'#e8904c', refColor:'#e8904c', fontFamily:'Crimson Pro', fontSize:48,
+    boxes:[
+      _defaultBox({ role:'ref', x:120, y:60, w:1680, h:120, text:'Genesis 1:1-2 (KJV)',
+        fontFamily:'Cinzel', fontSize:48, color:'#e8904c', align:'center', valign:'center', bold:true, fontWeight:700, lineSpacing:1.2 }),
+      _defaultBox({ role:'main', x:120, y:220, w:1680, h:740, text:'In the beginning God created the heaven and the earth.',
+        fontFamily:'Crimson Pro', fontSize:56, color:'#f0e8d8', align:'center', valign:'center', lineSpacing:1.7 })
+    ]},
+  { id:'deep', category:'scripture', name:'Deep Water', builtIn:true,
+    bgType:'radial', bgColor1:'#001028', bgColor2:'#000408', textColor:'#e0ecf8', accentColor:'#4c9ae8', refColor:'#4c9ae8', fontFamily:'Crimson Pro', fontSize:48,
+    boxes:[
+      _defaultBox({ role:'ref', x:120, y:60, w:1680, h:120, text:'Genesis 1:1-2 (KJV)',
+        fontFamily:'Cinzel', fontSize:48, color:'#4c9ae8', align:'center', valign:'center', bold:true, fontWeight:700, lineSpacing:1.2 }),
+      _defaultBox({ role:'main', x:120, y:220, w:1680, h:740, text:'In the beginning God created the heaven and the earth.',
+        fontFamily:'Crimson Pro', fontSize:56, color:'#e0ecf8', align:'center', valign:'center', lineSpacing:1.7 })
+    ]},
+  { id:'minimal', category:'scripture', name:'Minimal', builtIn:true,
+    bgType:'solid', bgColor1:'#000', textColor:'#fff', accentColor:'#aaa', refColor:'#aaa', fontFamily:'DM Sans', fontSize:52,
+    boxes:[
+      _defaultBox({ role:'ref', x:120, y:60, w:1680, h:120, text:'Genesis 1:1-2 (KJV)',
+        fontFamily:'DM Sans', fontSize:44, color:'#aaaaaa', align:'center', valign:'center', bold:true, fontWeight:700, lineSpacing:1.2 }),
+      _defaultBox({ role:'main', x:120, y:220, w:1680, h:740, text:'In the beginning God created the heaven and the earth.',
+        fontFamily:'DM Sans', fontSize:52, color:'#ffffff', align:'center', valign:'center', lineSpacing:1.7 })
+    ]},
+  { id:'pres_classic', category:'presentation', name:'Classic Dark', builtIn:true,
+    bgType:'solid', bgColor1:'#0a0a1e', titleColor:'#fff', subtitleColor:'#c9a84c', fontFamily:'Cinzel', titleSize:72,
+    boxes:[
+      _defaultBox({ role:'title', x:120, y:280, w:1680, h:320, text:'PRESENTATION TITLE',
+        fontFamily:'Cinzel', fontSize:80, color:'#ffffff', align:'center', valign:'center', bold:true, fontWeight:700, lineSpacing:1.2 }),
+      _defaultBox({ role:'subtitle', x:120, y:640, w:1680, h:200, text:'Subtitle or verse reference',
+        fontFamily:'Cinzel', fontSize:40, color:'#c9a84c', align:'center', valign:'center', italic:true, lineSpacing:1.3 })
+    ]},
+  { id:'pres_modern', category:'presentation', name:'Modern', builtIn:true,
+    bgType:'linear', bgColor1:'#1a1a2e', bgColor2:'#16213e', titleColor:'#e8e8f0', subtitleColor:'#4c9ae8', fontFamily:'DM Sans', titleSize:64,
+    boxes:[
+      _defaultBox({ role:'title', x:120, y:280, w:1680, h:320, text:'PRESENTATION TITLE',
+        fontFamily:'DM Sans', fontSize:72, color:'#e8e8f0', align:'center', valign:'center', bold:true, fontWeight:700, lineSpacing:1.2 }),
+      _defaultBox({ role:'subtitle', x:120, y:640, w:1680, h:200, text:'Subtitle or verse reference',
+        fontFamily:'DM Sans', fontSize:36, color:'#4c9ae8', align:'center', valign:'center', lineSpacing:1.3 })
+    ]},
+  { id:'pres_worship', category:'presentation', name:'Worship', builtIn:true,
+    bgType:'radial', bgColor1:'#1a0a08', bgColor2:'#080010', titleColor:'#f0e8d8', subtitleColor:'#e8904c', fontFamily:'Cinzel', titleSize:68,
+    boxes:[
+      _defaultBox({ role:'title', x:120, y:280, w:1680, h:320, text:'PRESENTATION TITLE',
+        fontFamily:'Cinzel', fontSize:72, color:'#f0e8d8', align:'center', valign:'center', bold:true, fontWeight:700, lineSpacing:1.2 }),
+      _defaultBox({ role:'subtitle', x:120, y:640, w:1680, h:200, text:'Subtitle or verse reference',
+        fontFamily:'Cinzel', fontSize:38, color:'#e8904c', align:'center', valign:'center', italic:true, lineSpacing:1.3 })
+    ]},
 ];
 
 function _getAllThemes() {
