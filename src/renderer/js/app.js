@@ -6105,6 +6105,14 @@ function previewMedia(item) {
   if (pt) pt.textContent = `${icons[item.type] || '🖼'} ${item.type === 'video' ? 'Video' : item.type === 'audio' ? 'Audio' : 'Image'} Preview`;
 }
 
+function _mediaObjectFit(item) {
+  if (item.stretchToOutput) return 'cover';
+  const ar = (item.aspectRatio || 'auto').toLowerCase();
+  if (ar === 'cover' || ar === 'fill') return 'cover';
+  if (ar === 'contain' || ar === 'fit') return 'contain';
+  return 'contain';
+}
+
 // ── Send to projection (double-click or Go Live button) ───────────────────────
 async function presentMedia(item) {
   State._logoActive = false;
@@ -6142,20 +6150,19 @@ async function presentMedia(item) {
       aud.load(); aud.play().catch(()=>{});
       liveDisplay.appendChild(aud);
     } else if (item.type === 'video') {
-      // Remove verse-display padding so video fills fully
       liveDisplay.style.padding  = '0';
       liveDisplay.style.position = 'relative';
+      const fitMode = _mediaObjectFit(item);
       const vid = document.createElement('video');
-      vid.style.cssText = 'position:absolute;inset:0;width:100%;height:100%;object-fit:cover;display:block';
+      vid.style.cssText = `position:absolute;inset:0;width:100%;height:100%;object-fit:${fitMode};display:block`;
       vid.loop     = item.loop !== false;
-      vid.muted    = true; // keep local preview/live panel muted to avoid echo
+      vid.muted    = true;
       vid.autoplay = true;
       vid.setAttribute('playsinline', '');
       vid.src = toMediaUrl(item.path);
       liveDisplay.appendChild(vid);
       vid.load();
       vid.play().catch(() => {
-        // autoplay blocked — show a clickable overlay
         const ov = document.createElement('div');
         ov.style.cssText = 'position:absolute;inset:0;display:flex;align-items:center;justify-content:center;cursor:pointer;background:rgba(0,0,0,.5)';
         ov.innerHTML = '<span style="font-size:32px;color:#fff">▶</span>';
@@ -6163,11 +6170,11 @@ async function presentMedia(item) {
         liveDisplay.appendChild(ov);
       });
     } else {
-      // Image
       liveDisplay.style.padding  = '0';
       liveDisplay.style.position = 'relative';
+      const fitMode = _mediaObjectFit(item);
       const img = document.createElement('img');
-      img.style.cssText = 'position:absolute;inset:0;width:100%;height:100%;object-fit:cover;display:block';
+      img.style.cssText = `position:absolute;inset:0;width:100%;height:100%;object-fit:${fitMode};display:block`;
       img.src = toMediaUrl(item.path);
       liveDisplay.appendChild(img);
     }
@@ -6176,11 +6183,12 @@ async function presentMedia(item) {
     if (liveEmpty) liveEmpty.style.display = 'none';
   }
 
+  const effectiveAR = item.stretchToOutput ? 'cover' : (item.aspectRatio || 'contain');
   if (State.isLive) {
     const mediaPayload = {
       id: item.id, name: item.title || item.name, path: item.path,
       type: item.type, loop: item.loop !== false, mute: item.mute === true,
-      volume: Number.isFinite(Number(item.volume)) ? (Number(item.volume) > 2 ? Number(item.volume) / 100 : Number(item.volume)) : 1, aspectRatio: item.aspectRatio || 'contain'
+      volume: Number.isFinite(Number(item.volume)) ? (Number(item.volume) > 2 ? Number(item.volume) / 100 : Number(item.volume)) : 1, aspectRatio: effectiveAR
     };
     if (window.electronAPI) await window.electronAPI.projectMedia(mediaPayload);
     else if (State.isProjectionOpen) _webPostRenderState('media', mediaPayload);
@@ -6364,7 +6372,7 @@ async function editCurrentMediaProperties() {
   gainLabel.textContent = `${gainEl.value}%`;
   pathEl.textContent = item.path || 'No stored path';
   typeChip.textContent = (item.type || 'media').toUpperCase();
-  logoBgEl.checked = !!item.useAsLogoBackground;
+  logoBgEl.checked = !!item.useAsLogoBackground || String(State.settings?.logoMediaId) === String(item.id);
   stretchEl.checked = !!item.stretchToOutput;
 
   const safePath = String(item.path || '').split('\\').join('/');
@@ -6402,16 +6410,28 @@ async function saveMediaPropertiesDialog() {
   item.aspectRatio = document.getElementById('mediaPropAspect')?.value || 'auto';
   const repeat = document.getElementById('mediaPropRepeat')?.value || 'auto';
   item.loop = repeat === 'loop' ? true : (repeat === 'once' ? false : item.loop ?? true);
-  item.useAsLogoBackground = !!document.getElementById('mediaPropLogoBg')?.checked;
+  const wantsLogo = !!document.getElementById('mediaPropLogoBg')?.checked;
+  item.useAsLogoBackground = wantsLogo;
   item.stretchToOutput = !!document.getElementById('mediaPropStretch')?.checked;
   if (item.type === 'video' || item.type === 'audio') {
     item.mute = !!document.getElementById('mediaPropMute')?.checked;
     item.volume = Math.max(0, Math.min(2, Number(document.getElementById('mediaPropGain')?.value || 100) / 100));
   }
+  if (wantsLogo && (item.type === 'image' || item.type === 'video')) {
+    State.settings.logoMediaId = String(item.id);
+    if (window.electronAPI) await window.electronAPI.saveSettings(State.settings, { themeOnly: true });
+    _updateLogoBtnState();
+  } else if (!wantsLogo && String(State.settings?.logoMediaId) === String(item.id)) {
+    State.settings.logoMediaId = null;
+    if (window.electronAPI) await window.electronAPI.saveSettings(State.settings, { themeOnly: true });
+    _updateLogoBtnState();
+  }
   if (window.electronAPI) await window.electronAPI.saveMedia(State.media);
   renderMediaList(document.getElementById('mediaSearchInput')?.value || '');
   closeMediaPropertiesDialog();
-  if (String(State.currentMediaId) === String(item.id)) previewMedia(item);
+  const isCurrentMedia = String(State.currentMediaId) === String(item.id);
+  if (isCurrentMedia) previewMedia(item);
+  if (isCurrentMedia && State.liveContentType === 'media') presentMedia(item);
   toast('✓ Media properties saved');
 }
 
@@ -6547,9 +6567,10 @@ async function toggleLogo() {
     liveDisplay.innerHTML = '';
     liveDisplay.style.padding = '0';
     liveDisplay.style.position = 'relative';
+    const fitMode = _mediaObjectFit(item);
     if (item.type === 'video') {
       const vid = document.createElement('video');
-      vid.style.cssText = 'position:absolute;inset:0;width:100%;height:100%;object-fit:cover;display:block';
+      vid.style.cssText = `position:absolute;inset:0;width:100%;height:100%;object-fit:${fitMode};display:block`;
       vid.loop = true;
       vid.muted = true;
       vid.autoplay = true;
@@ -6560,7 +6581,7 @@ async function toggleLogo() {
       vid.play().catch(() => {});
     } else {
       const img = document.createElement('img');
-      img.style.cssText = 'position:absolute;inset:0;width:100%;height:100%;object-fit:contain;display:block';
+      img.style.cssText = `position:absolute;inset:0;width:100%;height:100%;object-fit:${fitMode};display:block`;
       img.src = toMediaUrl(item.path);
       liveDisplay.appendChild(img);
     }
@@ -6568,10 +6589,11 @@ async function toggleLogo() {
     if (liveEmpty) liveEmpty.style.display = 'none';
   }
 
+  const logoFit = item.stretchToOutput ? 'cover' : (item.aspectRatio || 'contain');
   const mediaPayload = {
     id: item.id, name: item.title || item.name, path: item.path,
     type: item.type, loop: true, mute: item.mute === true,
-    volume: 1, aspectRatio: item.aspectRatio || 'contain'
+    volume: 1, aspectRatio: logoFit
   };
   if (window.electronAPI) await window.electronAPI.projectMedia(mediaPayload);
   else if (State.isProjectionOpen) _webPostRenderState('media', mediaPayload);
