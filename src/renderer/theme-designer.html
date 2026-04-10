@@ -615,6 +615,7 @@ function drawCanvas() {
     el.appendChild(rh);
 
     el.addEventListener('mousedown', e => onBoxMouseDown(e, i));
+    el.addEventListener('dblclick', e => startInlineEdit(e, i));
     cv.appendChild(el);
   });
 
@@ -658,9 +659,91 @@ function addTextBox(role) {
   refresh();
 }
 
+// ─── INLINE TEXT EDITING ──────────────────────────────────────────────────────
+let _inlineEditIdx = null;
+
+function startInlineEdit(e, idx) {
+  e.stopPropagation();
+  e.preventDefault();
+  let t = getTheme(); if (!t || !t.boxes[idx]) return;
+  if (t.builtIn) {
+    cloneTheme();
+    t = getTheme();
+    if (!t || !t.boxes[idx]) return;
+    drawCanvas();
+    renderInspector();
+  }
+  if (_inlineEditIdx === idx) return;
+  if (_inlineEditIdx !== null) stopInlineEdit();
+
+  _inlineEditIdx = idx;
+  selIdx = idx;
+
+  const boxEl = document.querySelector(`.text-box[data-idx="${idx}"]`);
+  if (!boxEl) return;
+  const contentWrapper = boxEl.querySelector('.tb-content');
+  const contentDiv = contentWrapper?.querySelector('div');
+  if (!contentDiv) return;
+
+  boxEl.style.cursor = 'text';
+  boxEl.style.userSelect = 'text';
+  contentWrapper.style.pointerEvents = 'auto';
+  contentDiv.contentEditable = 'true';
+  contentDiv.style.cursor = 'text';
+  contentDiv.style.outline = 'none';
+  contentDiv.style.caretColor = '#fff';
+  contentDiv.focus();
+
+  const sel = window.getSelection();
+  const range = document.createRange();
+  range.selectNodeContents(contentDiv);
+  sel.removeAllRanges();
+  sel.addRange(range);
+
+  contentDiv.addEventListener('blur', _onInlineEditBlur);
+  contentDiv.addEventListener('keydown', _onInlineEditKey);
+}
+
+function _onInlineEditBlur(e) {
+  stopInlineEdit();
+}
+
+function _onInlineEditKey(e) {
+  if (e.key === 'Escape') {
+    e.preventDefault();
+    stopInlineEdit();
+  }
+}
+
+function stopInlineEdit() {
+  if (_inlineEditIdx === null) return;
+  const t = getTheme();
+  const boxEl = document.querySelector(`.text-box[data-idx="${_inlineEditIdx}"]`);
+  if (boxEl && t && t.boxes[_inlineEditIdx]) {
+    const contentDiv = boxEl.querySelector('.tb-content > div');
+    if (contentDiv) {
+      contentDiv.removeEventListener('blur', _onInlineEditBlur);
+      contentDiv.removeEventListener('keydown', _onInlineEditKey);
+      contentDiv.contentEditable = 'false';
+      contentDiv.style.cursor = '';
+
+      const newText = contentDiv.innerText || '';
+      if (newText !== t.boxes[_inlineEditIdx].text) {
+        snap();
+        t.boxes[_inlineEditIdx].text = newText;
+      }
+    }
+  }
+  _inlineEditIdx = null;
+  refresh();
+}
+
 // ─── MOUSE HANDLING ───────────────────────────────────────────────────────────
 function onBoxMouseDown(e, idx) {
   e.stopPropagation();
+  if (_inlineEditIdx === idx) return;
+  if (e.target.contentEditable === 'true' || e.target.closest?.('[contenteditable="true"]')) return;
+  if (_inlineEditIdx !== null) stopInlineEdit();
   const cv = document.getElementById('slideCanvas');
   const cvRect = cv.getBoundingClientRect();
   const t = getTheme(); if (!t) return;
@@ -685,6 +768,7 @@ function onBoxMouseDown(e, idx) {
 
 document.getElementById('slideCanvas').addEventListener('mousedown', e => {
   if (e.target.dataset.idx !== undefined) return;
+  if (_inlineEditIdx !== null) stopInlineEdit();
   selIdx = null; drawCanvas(); renderInspector();
 });
 
@@ -716,6 +800,10 @@ function onUp() {
 }
 
 function onKey(e) {
+  if (_inlineEditIdx !== null) {
+    if (e.key === 'Escape') { stopInlineEdit(); e.preventDefault(); }
+    return;
+  }
   if ((e.ctrlKey||e.metaKey) && e.key==='z') { e.preventDefault(); undo(); return; }
   if ((e.ctrlKey||e.metaKey) && (e.key==='y'||(e.shiftKey&&e.key==='Z'))) { e.preventDefault(); redo(); return; }
   if (e.target.tagName==='INPUT'||e.target.tagName==='TEXTAREA'||e.target.tagName==='SELECT') return;
