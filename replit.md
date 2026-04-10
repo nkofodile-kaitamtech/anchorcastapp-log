@@ -86,7 +86,7 @@ All four manager pages include `electron-shim.js` and have full web-mode support
 - `song-manager.html` — Create/edit/import/export songs. Web export uses Blob downloads; web import uses file input for JSON/TXT. Save checks `r?.ok || r?.success`. Has `showToast()`.
 - `bible-manager.html` — Manage Bible translations. Close/Done/Back buttons use `closeManager()`. Settings save/load includes all form fields (scriptureRefLocation, showCopyright, ccliNumber, presTransition, presAutoAdvance, presAutoInterval). Has `toast()`. Dedicated mode sidebar width: 100px.
 - `presentation-editor.html` — Slide editor. Web save uses `/api/created-presentations`; shows toast on save success/failure before closing. Web import uses file input for JSON. Has `showToast()`.
-- `theme-designer.html` — Theme editor. `pickBgImage()`/`pickBgVideo()` use file input fallbacks in web mode. Video uses `URL.createObjectURL()` when `file.path` unavailable. Has `toast()` with static `#toast` element.
+- `theme-designer.html` — Theme editor. `pickBgImage()`/`pickBgVideo()` use file input fallbacks in web mode. Video uses `URL.createObjectURL()` when `file.path` unavailable. Has `toast()` with static `#toast` element. Scripture themes use single-box approach: one `main` box with inline reference rendered at top using `refFontFamily/refFontSize/refColor/refBold/refLineSpacing` properties. Text inspector shows a "Reference Style" section for scripture `main` boxes. Inline text editing via double-click on canvas text boxes with `contentEditable`; Escape/blur commits.
 
 ### Remote Control (Web Mode)
 The remote control page is served at `/remote` from `server.js`. Architecture:

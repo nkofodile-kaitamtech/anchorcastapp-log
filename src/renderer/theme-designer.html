@@ -654,6 +654,13 @@ function addTextBox(role) {
     shadow:true, shadowColor:'#000000', shadowBlur:8, shadowOffsetX:0, shadowOffsetY:2,
     bgFill:'', bgOpacity:0, borderW:0, borderColor:'#ffffff', borderRadius:0
   };
+  if (t.category === 'scripture') {
+    box.refFontFamily = 'Cinzel';
+    box.refFontSize = 38;
+    box.refColor = '#c9a84c';
+    box.refBold = true;
+    box.refLineSpacing = 1.4;
+  }
   t.boxes.push(box);
   selIdx = t.boxes.length - 1;
   refresh();
@@ -726,6 +733,10 @@ function stopInlineEdit() {
       contentDiv.removeEventListener('keydown', _onInlineEditKey);
       contentDiv.contentEditable = 'false';
       contentDiv.style.cursor = '';
+      const contentWrapper = boxEl.querySelector('.tb-content');
+      if (contentWrapper) contentWrapper.style.pointerEvents = '';
+      boxEl.style.cursor = '';
+      boxEl.style.userSelect = '';
 
       const newText = contentDiv.innerText || '';
       if (newText !== t.boxes[_inlineEditIdx].text) {
@@ -1071,6 +1082,27 @@ function renderTextInspector(el, t, box) {
     <div class="ig"><label class="il">Letter Spacing — <span id="vLTR">${Number(b.letterSpacing||0).toFixed(1)}</span>px</label>
       <input type="range" class="range" min="-2" max="12" step="0.1" value="${b.letterSpacing||0}"
         oninput="updBox('letterSpacing',+this.value);document.getElementById('vLTR').textContent=(+this.value).toFixed(1)"></div>
+    ${t?.category==='scripture' && box.role==='main' && box.refColor !== undefined ? `
+    <div class="idivider"></div>
+    <div class="isec">Reference Style</div>
+    <div class="hint" style="padding:0 0 6px 0;font-size:10px">Format the Bible reference line separately from the verse text</div>
+    <div class="ig"><label class="il">Ref Font</label>
+      <select class="is" onchange="updBox('refFontFamily',this.value)">
+        ${fonts.map(f=>`<option${(box.refFontFamily||'Cinzel')===f?' selected':''}>${f}</option>`).join('')}
+      </select></div>
+    <div class="ig"><label class="il">Ref Size — <span id="vRFS">${box.refFontSize||38}</span>px</label>
+      <input type="range" class="range" min="12" max="120" value="${box.refFontSize||38}"
+        oninput="updBox('refFontSize',+this.value);document.getElementById('vRFS').textContent=this.value"></div>
+    <div class="ig"><label class="il">Ref Color</label>
+      <div class="color-row">
+        <div class="cswatch" style="background:${box.refColor||'#c9a84c'}" onclick="openPicker('refColor','${box.refColor||'#c9a84c'}')"></div>
+        <span style="font-size:11px;color:var(--sub)">${box.refColor||'#c9a84c'}</span>
+      </div></div>
+    <div class="ig"><label class="check-row"><input type="checkbox" ${box.refBold!==false?'checked':''} onchange="updBox('refBold',this.checked)"> Ref Bold</label></div>
+    <div class="ig"><label class="il">Ref Line Spacing — <span id="vRLS">${(box.refLineSpacing||1.4).toFixed(1)}</span></label>
+      <input type="range" class="range" min="1" max="2.5" step="0.1" value="${box.refLineSpacing||1.4}"
+        oninput="updBox('refLineSpacing',+this.value);document.getElementById('vRLS').textContent=(+this.value).toFixed(1)"></div>
+    `:''}
     <div class="idivider"></div>
     <div class="isec">Shadow</div>
     <div class="ig"><label class="il">Shadow Color</label>
