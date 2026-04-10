@@ -707,31 +707,6 @@ YOUR</textarea>
           </div>
         </div>
 
-        <div class="section-title" style="margin-top:16px">Reference Outline</div>
-        <div class="form-row">
-          <div class="form-group">
-            <label class="form-label">Style</label>
-            <select class="form-select" id="scriptureRefOutlineStyle">
-              <option value="none" selected>None</option>
-              <option value="outer">Enabled</option>
-            </select>
-          </div>
-          <div class="form-group">
-            <label class="form-label">Color</label>
-            <input type="color" id="scriptureRefOutlineColor" value="#000000" style="width:100%;height:36px;border:1px solid var(--border);border-radius:6px;background:var(--input);cursor:pointer">
-          </div>
-        </div>
-        <div class="form-row">
-          <div class="form-group">
-            <label class="form-label">Size (px)</label>
-            <input class="form-input" type="number" id="scriptureRefOutlineWidth" value="0" min="0" max="40" step="1">
-          </div>
-          <div class="form-group">
-            <label class="form-label">Opacity (%)</label>
-            <input class="form-input" type="number" id="scriptureRefOutlineOpacity" value="100" min="0" max="100" step="5">
-          </div>
-        </div>
-
         <div class="section-title" style="margin-top:16px">Display Options</div>
         <label class="check-group" style="margin-bottom:8px">
           <input type="checkbox" id="scriptureShowCompletePassage">
@@ -966,6 +941,145 @@ YOUR</textarea>
             <input class="form-input" type="number" id="scriptureMarginBottom" value="22" min="0" max="400" step="2">
           </div>
         </div>
+      </div>
+
+      <!-- ════════════════════════════════════════════════
+           SCRIPTURE — Reference
+      ════════════════════════════════════════════════ -->
+      <div class="pane" id="pane-scripture-reference">
+
+        <div class="section-title">Reference Font</div>
+        <div class="form-row">
+          <div class="form-group">
+            <label class="form-label">Font Name</label>
+            <select class="form-select" id="scriptureRefFontFamily">
+              <option value="Cinzel" selected>Cinzel</option>
+              <option value="Calibri">Calibri</option>
+              <option value="Arial">Arial</option>
+              <option value="DM Sans">DM Sans</option>
+              <option value="Crimson Pro">Crimson Pro</option>
+              <option value="Georgia">Georgia</option>
+              <option value="Times New Roman">Times New Roman</option>
+              <option value="Verdana">Verdana</option>
+              <option value="Trebuchet MS">Trebuchet MS</option>
+              <option value="Tahoma">Tahoma</option>
+              <option value="Impact">Impact</option>
+              <option value="Segoe UI">Segoe UI</option>
+              <option value="Open Sans">Open Sans</option>
+              <option value="Roboto">Roboto</option>
+              <option value="Lato">Lato</option>
+            </select>
+          </div>
+          <div class="form-group">
+            <label class="form-label">Size</label>
+            <input class="form-input" type="number" id="scriptureRefFontSize" value="38" min="12" max="120" step="2">
+          </div>
+        </div>
+        <div class="form-row">
+          <div class="form-group">
+            <label class="form-label">Color</label>
+            <input type="color" id="scriptureRefFontColor" value="#c9a84c" style="width:100%;height:36px;border:1px solid var(--border);border-radius:6px;background:var(--input);cursor:pointer">
+          </div>
+          <div class="form-group">
+            <label class="form-label">Style</label>
+            <select class="form-select" id="scriptureRefFontStyle">
+              <option value="normal">Normal</option>
+              <option value="bold" selected>Bold</option>
+              <option value="italic">Italic</option>
+              <option value="bold-italic">Bold Italic</option>
+            </select>
+          </div>
+        </div>
+        <div class="form-row">
+          <div class="form-group" style="display:flex;gap:16px;align-items:center;padding-top:6px">
+            <label class="check-group" style="margin:0">
+              <input type="checkbox" id="scriptureRefUnderline">
+              <div><div class="check-label">Underline</div></div>
+            </label>
+            <label class="check-group" style="margin:0">
+              <input type="checkbox" id="scriptureRefUppercase" checked>
+              <div><div class="check-label">Uppercase</div></div>
+            </label>
+          </div>
+          <div class="form-group">
+            <label class="form-label">Opacity (%)</label>
+            <input class="form-input" type="number" id="scriptureRefFontOpacity" value="90" min="0" max="100" step="5">
+          </div>
+        </div>
+
+        <div class="section-title" style="margin-top:16px">Alignment</div>
+        <div class="form-group">
+          <label class="form-label">Text Alignment</label>
+          <select class="form-select" id="scriptureRefTextAlign">
+            <option value="center" selected>Center</option>
+            <option value="left">Left</option>
+            <option value="right">Right</option>
+          </select>
+        </div>
+        <div class="form-group">
+          <label class="form-label">Letter Spacing (em)</label>
+          <input class="form-input" type="number" id="scriptureRefLetterSpacing" value="0.25" min="0" max="1" step="0.05">
+        </div>
+
+        <div class="section-title" style="margin-top:24px">Reference Outline</div>
+        <div class="form-row">
+          <div class="form-group">
+            <label class="form-label">Style</label>
+            <select class="form-select" id="scriptureRefOutlineStyle">
+              <option value="none" selected>None</option>
+              <option value="outer">Enabled</option>
+            </select>
+          </div>
+          <div class="form-group">
+            <label class="form-label">Color</label>
+            <input type="color" id="scriptureRefOutlineColor" value="#000000" style="width:100%;height:36px;border:1px solid var(--border);border-radius:6px;background:var(--input);cursor:pointer">
+          </div>
+        </div>
+        <div class="form-row">
+          <div class="form-group">
+            <label class="form-label">Size (px)</label>
+            <input class="form-input" type="number" id="scriptureRefOutlineWidth" value="0" min="0" max="40" step="1">
+          </div>
+          <div class="form-group">
+            <label class="form-label">Opacity (%)</label>
+            <input class="form-input" type="number" id="scriptureRefOutlineOpacity" value="100" min="0" max="100" step="5">
+          </div>
+        </div>
+
+        <div class="section-title" style="margin-top:24px">Reference Shadow</div>
+        <label class="check-group" style="margin-bottom:12px">
+          <input type="checkbox" id="scriptureRefShadowEnabled">
+          <div>
+            <div class="check-label">Enable Reference Shadow</div>
+            <div class="check-sub">Adds a drop shadow behind the reference text.</div>
+          </div>
+        </label>
+        <div class="form-row">
+          <div class="form-group">
+            <label class="form-label">Shadow Color</label>
+            <input type="color" id="scriptureRefShadowColor" value="#000000" style="width:100%;height:36px;border:1px solid var(--border);border-radius:6px;background:var(--input);cursor:pointer">
+          </div>
+          <div class="form-group">
+            <label class="form-label">Shadow Blur (px)</label>
+            <input class="form-input" type="number" id="scriptureRefShadowBlur" value="4" min="0" max="50" step="1">
+          </div>
+        </div>
+        <div class="form-row">
+          <div class="form-group">
+            <label class="form-label">Offset X (px)</label>
+            <input class="form-input" type="number" id="scriptureRefShadowX" value="1" min="-20" max="20" step="1">
+          </div>
+          <div class="form-group">
+            <label class="form-label">Offset Y (px)</label>
+            <input class="form-input" type="number" id="scriptureRefShadowY" value="1" min="-20" max="20" step="1">
+          </div>
+        </div>
+        <div class="form-group">
+          <label class="form-label">Shadow Opacity (%)</label>
+          <input class="form-input" type="number" id="scriptureRefShadowOpacity" value="60" min="0" max="100" step="5">
+        </div>
+
+        <button class="btn-cancel" type="button" onclick="resetScriptureRefDefaults()" style="margin-top:12px">Reset</button>
       </div>
 
       <!-- ════════════════════════════════════════════════
@@ -1484,7 +1598,7 @@ YOUR</textarea>
 const SECTION_TABS = {
   main:       ['General'],
   song:       ['General', 'Font', 'Labels', 'Format'],
-  scripture:  ['General', 'Font', 'Format'],
+  scripture:  ['General', 'Font', 'Reference', 'Format'],
   pres:       ['General'],
   audio:      ['General', 'Learning'],
   network:    ['General'],
@@ -2380,10 +2494,25 @@ async function saveSettings() {
       scriptureTextTransform: document.querySelector('input[name="scriptureTextTransform"]:checked')?.value || 'none',
       scriptureRefPosition: document.getElementById('scriptureRefPosition')?.value || 'top',
       scriptureRefLocation: document.getElementById('scriptureRefLocation')?.value || 'each',
+      scriptureRefFontFamily: document.getElementById('scriptureRefFontFamily')?.value || 'Cinzel',
+      scriptureRefFontSize: parseInt(document.getElementById('scriptureRefFontSize')?.value || '38'),
+      scriptureRefFontColor: document.getElementById('scriptureRefFontColor')?.value || '#c9a84c',
+      scriptureRefFontStyle: document.getElementById('scriptureRefFontStyle')?.value || 'bold',
+      scriptureRefUnderline: document.getElementById('scriptureRefUnderline')?.checked ?? false,
+      scriptureRefUppercase: document.getElementById('scriptureRefUppercase')?.checked ?? true,
+      scriptureRefFontOpacity: parseInt(document.getElementById('scriptureRefFontOpacity')?.value || '90'),
+      scriptureRefTextAlign: document.getElementById('scriptureRefTextAlign')?.value || 'center',
+      scriptureRefLetterSpacing: parseFloat(document.getElementById('scriptureRefLetterSpacing')?.value || '0.25'),
       scriptureRefOutlineStyle: document.getElementById('scriptureRefOutlineStyle')?.value || 'none',
       scriptureRefOutlineColor: document.getElementById('scriptureRefOutlineColor')?.value || '#000000',
       scriptureRefOutlineWidth: parseInt(document.getElementById('scriptureRefOutlineWidth')?.value || '0'),
       scriptureRefOutlineOpacity: parseInt(document.getElementById('scriptureRefOutlineOpacity')?.value || '100'),
+      scriptureRefShadowEnabled: document.getElementById('scriptureRefShadowEnabled')?.checked ?? false,
+      scriptureRefShadowColor: document.getElementById('scriptureRefShadowColor')?.value || '#000000',
+      scriptureRefShadowBlur: parseInt(document.getElementById('scriptureRefShadowBlur')?.value || '4'),
+      scriptureRefShadowX: parseInt(document.getElementById('scriptureRefShadowX')?.value || '1'),
+      scriptureRefShadowY: parseInt(document.getElementById('scriptureRefShadowY')?.value || '1'),
+      scriptureRefShadowOpacity: parseInt(document.getElementById('scriptureRefShadowOpacity')?.value || '60'),
       scriptureShowReference: document.getElementById('scriptureShowReference')?.checked ?? true,
       scriptureShowCompletePassage: document.getElementById('scriptureShowCompletePassage')?.checked ?? false,
       scriptureReferenceIndent: document.getElementById('scriptureReferenceIndent')?.checked ?? true,
@@ -2690,10 +2819,25 @@ async function init() {
   if (s.scriptureTextTransform) { const r = document.querySelector(`input[name="scriptureTextTransform"][value="${s.scriptureTextTransform}"]`); if (r) r.checked = true; }
   if (s.scriptureRefPosition) document.getElementById('scriptureRefPosition').value = s.scriptureRefPosition;
   if (s.scriptureRefLocation) document.getElementById('scriptureRefLocation').value = s.scriptureRefLocation;
+  if (s.scriptureRefFontFamily) document.getElementById('scriptureRefFontFamily').value = s.scriptureRefFontFamily;
+  if (s.scriptureRefFontSize != null) document.getElementById('scriptureRefFontSize').value = s.scriptureRefFontSize;
+  if (s.scriptureRefFontColor) document.getElementById('scriptureRefFontColor').value = s.scriptureRefFontColor;
+  if (s.scriptureRefFontStyle) document.getElementById('scriptureRefFontStyle').value = s.scriptureRefFontStyle;
+  document.getElementById('scriptureRefUnderline').checked = !!s.scriptureRefUnderline;
+  document.getElementById('scriptureRefUppercase').checked = s.scriptureRefUppercase !== false;
+  if (s.scriptureRefFontOpacity != null) document.getElementById('scriptureRefFontOpacity').value = s.scriptureRefFontOpacity;
+  if (s.scriptureRefTextAlign) document.getElementById('scriptureRefTextAlign').value = s.scriptureRefTextAlign;
+  if (s.scriptureRefLetterSpacing != null) document.getElementById('scriptureRefLetterSpacing').value = s.scriptureRefLetterSpacing;
   if (s.scriptureRefOutlineStyle) document.getElementById('scriptureRefOutlineStyle').value = s.scriptureRefOutlineStyle;
   if (s.scriptureRefOutlineColor) document.getElementById('scriptureRefOutlineColor').value = s.scriptureRefOutlineColor;
   if (s.scriptureRefOutlineWidth != null) document.getElementById('scriptureRefOutlineWidth').value = s.scriptureRefOutlineWidth;
   if (s.scriptureRefOutlineOpacity != null) document.getElementById('scriptureRefOutlineOpacity').value = s.scriptureRefOutlineOpacity;
+  document.getElementById('scriptureRefShadowEnabled').checked = !!s.scriptureRefShadowEnabled;
+  if (s.scriptureRefShadowColor) document.getElementById('scriptureRefShadowColor').value = s.scriptureRefShadowColor;
+  if (s.scriptureRefShadowBlur != null) document.getElementById('scriptureRefShadowBlur').value = s.scriptureRefShadowBlur;
+  if (s.scriptureRefShadowX != null) document.getElementById('scriptureRefShadowX').value = s.scriptureRefShadowX;
+  if (s.scriptureRefShadowY != null) document.getElementById('scriptureRefShadowY').value = s.scriptureRefShadowY;
+  if (s.scriptureRefShadowOpacity != null) document.getElementById('scriptureRefShadowOpacity').value = s.scriptureRefShadowOpacity;
   document.getElementById('scriptureShowReference').checked = s.scriptureShowReference !== false;
   document.getElementById('scriptureShowCompletePassage').checked = !!s.scriptureShowCompletePassage;
   document.getElementById('scriptureReferenceIndent').checked = s.scriptureReferenceIndent !== false;
@@ -2881,10 +3025,6 @@ function resetScriptureFontDefaults() {
   document.getElementById('scriptureLineSpacing').value = '1.4';
   document.getElementById('scriptureTextAlign').value = '';
   document.getElementById('scriptureVerticalAlign').value = '';
-  document.getElementById('scriptureRefOutlineStyle').value = 'none';
-  document.getElementById('scriptureRefOutlineColor').value = '#000000';
-  document.getElementById('scriptureRefOutlineWidth').value = '0';
-  document.getElementById('scriptureRefOutlineOpacity').value = '100';
   document.getElementById('scriptureOutlineStyle').value = 'outer';
   document.getElementById('scriptureOutlineColor').value = '#000000';
   document.getElementById('scriptureOutlineJoin').value = 'round';
@@ -2900,6 +3040,28 @@ function resetScriptureFontDefaults() {
   document.getElementById('scriptureMarginTop').value = '22';
   document.getElementById('scriptureMarginRight').value = '200';
   document.getElementById('scriptureMarginBottom').value = '22';
+}
+
+function resetScriptureRefDefaults() {
+  document.getElementById('scriptureRefFontFamily').value = 'Cinzel';
+  document.getElementById('scriptureRefFontSize').value = '38';
+  document.getElementById('scriptureRefFontColor').value = '#c9a84c';
+  document.getElementById('scriptureRefFontStyle').value = 'bold';
+  document.getElementById('scriptureRefUnderline').checked = false;
+  document.getElementById('scriptureRefUppercase').checked = true;
+  document.getElementById('scriptureRefFontOpacity').value = '90';
+  document.getElementById('scriptureRefTextAlign').value = 'center';
+  document.getElementById('scriptureRefLetterSpacing').value = '0.25';
+  document.getElementById('scriptureRefOutlineStyle').value = 'none';
+  document.getElementById('scriptureRefOutlineColor').value = '#000000';
+  document.getElementById('scriptureRefOutlineWidth').value = '0';
+  document.getElementById('scriptureRefOutlineOpacity').value = '100';
+  document.getElementById('scriptureRefShadowEnabled').checked = false;
+  document.getElementById('scriptureRefShadowColor').value = '#000000';
+  document.getElementById('scriptureRefShadowBlur').value = '4';
+  document.getElementById('scriptureRefShadowX').value = '1';
+  document.getElementById('scriptureRefShadowY').value = '1';
+  document.getElementById('scriptureRefShadowOpacity').value = '60';
 }
 
 function resetSongFontDefaults() {
