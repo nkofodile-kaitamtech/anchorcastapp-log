@@ -6120,20 +6120,17 @@ async function presentMedia(item) {
   State.liveContentType = 'media';
   State.liveVerse = null;
   State.currentMediaId = item.id;
-  // First preview it in Program Preview
+  if (!State.isLive) _setLiveOn();
   previewMedia(item);
 
-  // Then update Live Display canvas
   const liveDisplay = document.getElementById('liveDisplay');
   const liveEmpty   = document.getElementById('liveEmpty');
   if (liveDisplay) {
-    // Stop any existing media
     const oldMedia = liveDisplay.querySelector('video,audio');
     if (oldMedia) { oldMedia.pause(); oldMedia.src = ''; }
     liveDisplay.innerHTML = '';
 
     if (item.type === 'audio') {
-      // Reset any media-mode styles
       liveDisplay.style.padding = '';
       liveDisplay.style.position = 'relative';
       liveDisplay.innerHTML = `
@@ -6184,15 +6181,13 @@ async function presentMedia(item) {
   }
 
   const effectiveAR = item.stretchToOutput ? 'cover' : (item.aspectRatio || 'contain');
-  if (State.isLive) {
-    const mediaPayload = {
-      id: item.id, name: item.title || item.name, path: item.path,
-      type: item.type, loop: item.loop !== false, mute: item.mute === true,
-      volume: Number.isFinite(Number(item.volume)) ? (Number(item.volume) > 2 ? Number(item.volume) / 100 : Number(item.volume)) : 1, aspectRatio: effectiveAR
-    };
-    if (window.electronAPI) await window.electronAPI.projectMedia(mediaPayload);
-    else if (State.isProjectionOpen) _webPostRenderState('media', mediaPayload);
-  }
+  const mediaPayload = {
+    id: item.id, name: item.title || item.name, path: item.path,
+    type: item.type, loop: item.loop !== false, mute: item.mute === true,
+    volume: Number.isFinite(Number(item.volume)) ? (Number(item.volume) > 2 ? Number(item.volume) / 100 : Number(item.volume)) : 1, aspectRatio: effectiveAR
+  };
+  if (window.electronAPI) await window.electronAPI.projectMedia(mediaPayload);
+  else if (State.isProjectionOpen) _webPostRenderState('media', mediaPayload);
   const icons = { video:'🎬', audio:'🎵', image:'🖼' };
   toast(`${icons[item.type] || '🖼'} ${item.name}`);
 }
@@ -6585,6 +6580,7 @@ async function toggleLogo() {
   State.liveContentType = 'media';
   State.liveVerse = null;
   State.currentMediaId = item.id;
+  if (!State.isLive) _setLiveOn();
 
   const liveDisplay = document.getElementById('liveDisplay');
   const liveEmpty = document.getElementById('liveEmpty');

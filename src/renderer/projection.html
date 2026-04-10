@@ -910,7 +910,7 @@ function showMediaBackground(data) {
     mediaVideo.loop = normalized.loop !== false;
     mediaVideo.dataset.wantMuted = String(!!normalized.mute);
     mediaVideo.dataset.wantVolume = String(Math.max(0, Math.min(1, Number.isFinite(Number(normalized.volume)) ? Number(normalized.volume) : 1)));
-    mediaVideo.style.objectFit = normalized.aspectRatio === 'cover' ? 'cover' : 'contain';
+    mediaVideo.style.objectFit = (normalized.aspectRatio === 'cover' || normalized.aspectRatio === 'fill') ? 'cover' : 'contain';
     mediaVideo.style.display = 'block';
     if (!sameBg || mediaVideo.dataset.mediaUrl !== fileUrl) {
       mediaVideo.src = fileUrl;
@@ -919,7 +919,7 @@ function showMediaBackground(data) {
     }
     playProjectionVideo(mediaVideo);
   } else if (mediaType === 'image') {
-    mediaImg.style.objectFit = normalized.aspectRatio === 'cover' ? 'cover' : 'contain';
+    mediaImg.style.objectFit = (normalized.aspectRatio === 'cover' || normalized.aspectRatio === 'fill') ? 'cover' : 'contain';
     mediaImg.style.display = 'block';
     if (!sameBg || mediaImg.dataset.mediaUrl !== fileUrl) {
       mediaImg.src = fileUrl;
