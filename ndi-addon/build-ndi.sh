@@ -60,11 +60,6 @@ if [ $? -ne 0 ]; then
     exit 1
 fi
 
-if [ "$(uname)" = "Darwin" ] && [ -f "build/Release/ndi_sender.node" ]; then
-    echo "  Patching rpath for NDI SDK location..."
-    install_name_tool -add_rpath "/Library/NDI SDK for Apple/lib/macOS" build/Release/ndi_sender.node 2>/dev/null || true
-fi
-
 echo ""
 echo "  ✓ NDI addon built successfully!"
 echo "  File: build/Release/ndi_sender.node"
