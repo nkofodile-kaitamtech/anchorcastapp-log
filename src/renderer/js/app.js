@@ -2718,7 +2718,8 @@ function _updateLiveDisplayRange(book, chapter, startVerse, endVerse, ref, verse
       translation: State.currentTranslation,
       text: plainText,
       showVerseNumbers: showVerseNums,
-      scriptureShowReference: _scrSfs.scriptureShowReference !== false,
+      scriptureShowReference: _scrSfs.scriptureShowReference !== false && (_scrSfs.scriptureRefPosition || 'top') !== 'hidden',
+      scriptureRefPosition: _scrSfs.scriptureRefPosition || 'top',
       scriptureTextTransform: _getScriptureTransform(),
       scriptureAbbreviateBooks: !!_scrSfs.scriptureAbbreviateBooks,
       scriptureShowRefOnly: !!_scrSfs.scriptureShowRefOnly,
@@ -2814,8 +2815,8 @@ function _updateLiveDisplayRange(book, chapter, startVerse, endVerse, ref, verse
     refOutline = `-webkit-text-stroke:${row}px rgba(${rr},${rg},${rb},${roo});paint-order:stroke fill;`;
   }
 
-  const showRef = sfs.scriptureShowReference !== false;
   const refPos = sfs.scriptureRefPosition || 'top';
+  const showRef = sfs.scriptureShowReference !== false && refPos !== 'hidden';
   const dRef = _formatRef(ref);
   const refHtml = showRef ? `<div class="verse-ref-label" style="order:${refPos==='bottom'?'2':'0'};${refOutline}">${dRef} · ${State.currentTranslation}</div>` : '';
 
@@ -2855,7 +2856,7 @@ function _syncProjectionRange(book, chapter, startVerse, endVerse, ref, verses) 
     showVerseNumbers: showVerseNums,
     scriptureRefPosition: sfs.scriptureRefPosition || 'top',
     scriptureRefLocation: sfs.scriptureRefLocation || 'each',
-    scriptureShowReference: sfs.scriptureShowReference !== false,
+    scriptureShowReference: sfs.scriptureShowReference !== false && (sfs.scriptureRefPosition || 'top') !== 'hidden',
     scriptureTextTransform: _getScriptureTransform(),
     scriptureAbbreviateBooks: !!sfs.scriptureAbbreviateBooks,
     scriptureShowRefOnly: !!sfs.scriptureShowRefOnly,
@@ -3725,7 +3726,8 @@ function updateLiveDisplay(book, chapter, verse, ref) {
       translation: State.currentTranslation,
       text: partText || '',
       showVerseNumbers: showVerseNums,
-      scriptureShowReference: _scrSfs.scriptureShowReference !== false,
+      scriptureShowReference: _scrSfs.scriptureShowReference !== false && (_scrSfs.scriptureRefPosition || 'top') !== 'hidden',
+      scriptureRefPosition: _scrSfs.scriptureRefPosition || 'top',
       scriptureTextTransform: _getScriptureTransform(),
       scriptureAbbreviateBooks: !!_scrSfs.scriptureAbbreviateBooks,
       scriptureShowRefOnly: !!_scrSfs.scriptureShowRefOnly,
@@ -3831,7 +3833,7 @@ function updateLiveDisplay(book, chapter, verse, ref) {
     refOutlineCss = `-webkit-text-stroke:${row}px rgba(${_rr},${_rg},${_rb},${roo});paint-order:stroke fill;`;
   }
 
-  const showRef = sfs.scriptureShowReference !== false;
+  const showRef = sfs.scriptureShowReference !== false && refPos !== 'hidden';
   const refOnly = !!sfs.scriptureShowRefOnly;
   const effectiveRefPos = showRef ? refPos : 'hidden';
   const dRef = _formatRef(ref);
@@ -4007,7 +4009,7 @@ function syncProjection() {
     showVerseNumbers: showVerseNums,
     scriptureRefPosition: sfs.scriptureRefPosition || 'top',
     scriptureRefLocation: sfs.scriptureRefLocation || 'each',
-    scriptureShowReference: sfs.scriptureShowReference !== false,
+    scriptureShowReference: sfs.scriptureShowReference !== false && (sfs.scriptureRefPosition || 'top') !== 'hidden',
     scriptureTextTransform: _getScriptureTransform(),
     scriptureAbbreviateBooks: !!sfs.scriptureAbbreviateBooks,
     scriptureShowRefOnly: !!sfs.scriptureShowRefOnly,
