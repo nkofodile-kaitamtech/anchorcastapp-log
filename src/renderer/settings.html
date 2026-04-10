@@ -268,6 +268,41 @@
           </div>
         </div>
         <div class="form-hint">Use <strong>Tools → External Output</strong> for OBS frame path and full NDI setup.</div>
+
+        <div class="section-title">Overlay on Media</div>
+        <label class="check-group">
+          <input type="checkbox" id="overlayTextOnMedia">
+          <div>
+            <div class="check-label">Overlay songs / scripture on projected media</div>
+            <div class="check-sub">Keep the current video or image in the background when sending scripture or songs live.</div>
+          </div>
+        </label>
+        <label class="check-group">
+          <input type="checkbox" id="overlayTextOnMediaSongs">
+          <div>
+            <div class="check-label">Allow song overlay</div>
+            <div class="check-sub">Songs can remain over active image or video backgrounds.</div>
+          </div>
+        </label>
+        <label class="check-group">
+          <input type="checkbox" id="overlayTextOnMediaScripture">
+          <div>
+            <div class="check-label">Allow scripture overlay</div>
+            <div class="check-sub">Scripture can remain over active image or video backgrounds.</div>
+          </div>
+        </label>
+        <label class="check-group">
+          <input type="checkbox" id="overlayTextOnMediaLowerThird">
+          <div>
+            <div class="check-label">Use lower-third mode</div>
+            <div class="check-sub">Place overlay text lower on the screen instead of centered.</div>
+          </div>
+        </label>
+        <div class="form-group">
+          <label class="form-label">Background dim behind overlaid text</label>
+          <input class="form-input" type="range" min="0" max="90" step="5" id="overlayTextOnMediaDim">
+          <div class="form-hint">Controls darkness added over the active background for readability.</div>
+        </div>
       </div>
 
       <!-- ════════════════════════════════════════════════
@@ -328,41 +363,6 @@
         <div id="songLibraryInfo" class="form-hint" style="margin-bottom:14px">Loading song library details…</div>
 
         <input type="hidden" id="songVerticalAlign" value="">
-
-<div class="section-title">Overlay on Media</div>
-<label class="check-group">
-  <input type="checkbox" id="overlayTextOnMedia">
-  <div>
-    <div class="check-label">Overlay songs / scripture on projected media</div>
-    <div class="check-sub">Keep the current video or image in the background when sending scripture or songs live.</div>
-  </div>
-</label>
-<label class="check-group">
-  <input type="checkbox" id="overlayTextOnMediaSongs">
-  <div>
-    <div class="check-label">Allow song overlay</div>
-    <div class="check-sub">Songs can remain over active image or video backgrounds.</div>
-  </div>
-</label>
-<label class="check-group">
-  <input type="checkbox" id="overlayTextOnMediaScripture">
-  <div>
-    <div class="check-label">Allow scripture overlay</div>
-    <div class="check-sub">Scripture can remain over active image or video backgrounds.</div>
-  </div>
-</label>
-<label class="check-group">
-  <input type="checkbox" id="overlayTextOnMediaLowerThird">
-  <div>
-    <div class="check-label">Use lower-third mode</div>
-    <div class="check-sub">Place overlay text lower on the screen instead of centered.</div>
-  </div>
-</label>
-<div class="form-group">
-  <label class="form-label">Background dim behind overlaid text</label>
-  <input class="form-input" type="range" min="0" max="90" step="5" id="overlayTextOnMediaDim">
-  <div class="form-hint">Controls darkness added over the active background for readability.</div>
-</div>
 
         <div class="section-title">Copyright Info</div>
         <label class="check-group">
