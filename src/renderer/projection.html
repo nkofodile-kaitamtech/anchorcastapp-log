@@ -885,6 +885,12 @@ function inferMediaType(data, mediaPath = '') {
   return 'image';
 }
 
+function resolveObjectFit(data) {
+  const fit = data?.objectFit || data?.aspectRatio || 'contain';
+  if (fit === 'fill' || fit === 'cover' || fit === 'contain') return fit;
+  return 'contain';
+}
+
 function showMediaBackground(data) {
   const candidate = (data && getMediaPath(data)) ? data : lastProjectedBackgroundMedia;
   const mediaPath = getMediaPath(candidate);
@@ -910,7 +916,7 @@ function showMediaBackground(data) {
     mediaVideo.loop = normalized.loop !== false;
     mediaVideo.dataset.wantMuted = String(!!normalized.mute);
     mediaVideo.dataset.wantVolume = String(Math.max(0, Math.min(1, Number.isFinite(Number(normalized.volume)) ? Number(normalized.volume) : 1)));
-    mediaVideo.style.objectFit = (normalized.aspectRatio === 'cover' || normalized.aspectRatio === 'fill') ? 'cover' : 'contain';
+    mediaVideo.style.objectFit = resolveObjectFit(normalized);
     mediaVideo.style.display = 'block';
     if (!sameBg || mediaVideo.dataset.mediaUrl !== fileUrl) {
       mediaVideo.src = fileUrl;
@@ -919,7 +925,7 @@ function showMediaBackground(data) {
     }
     playProjectionVideo(mediaVideo);
   } else if (mediaType === 'image') {
-    mediaImg.style.objectFit = (normalized.aspectRatio === 'cover' || normalized.aspectRatio === 'fill') ? 'cover' : 'contain';
+    mediaImg.style.objectFit = resolveObjectFit(normalized);
     mediaImg.style.display = 'block';
     if (!sameBg || mediaImg.dataset.mediaUrl !== fileUrl) {
       mediaImg.src = fileUrl;
@@ -1536,15 +1542,14 @@ function showVerse(data, options = {}) {
         mediaVideo.loop  = data.loop !== false;
         mediaVideo.dataset.wantMuted = String(!!data.mute);
         mediaVideo.dataset.wantVolume = String(Math.max(0, Math.min(1, Number.isFinite(Number(data.volume)) ? Number(data.volume) : 1)));
-        mediaVideo.style.objectFit = (data.aspectRatio === 'cover' || data.aspectRatio === 'fill') ? 'cover' : 'contain';
+        mediaVideo.style.objectFit = resolveObjectFit(data);
         mediaVideo.style.display = 'block';
         mediaVideo.load();
         playProjectionVideo(mediaVideo);
 
       } else {
-        // Image
         mediaImg.src           = fileUrl;
-        mediaImg.style.objectFit = (data.aspectRatio === 'cover' || data.aspectRatio === 'fill') ? 'cover' : 'contain';
+        mediaImg.style.objectFit = resolveObjectFit(data);
         mediaImg.style.display = 'block';
       }
 

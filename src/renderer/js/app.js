@@ -337,12 +337,12 @@ function renderLiveBackgroundMedia(container, item) {
     if (!vid) {
       container.innerHTML = '';
       vid = document.createElement('video');
-      vid.style.cssText = 'position:absolute;inset:0;width:100%;height:100%;display:block;object-fit:' + (item.aspectRatio === 'cover' ? 'cover' : 'contain');
+      vid.style.cssText = 'position:absolute;inset:0;width:100%;height:100%;display:block;object-fit:' + _mediaObjectFit(item);
       vid.autoplay = true;
       vid.setAttribute('playsinline', '');
       container.appendChild(vid);
     }
-    vid.style.objectFit = (item.aspectRatio === 'cover' ? 'cover' : 'contain');
+    vid.style.objectFit = _mediaObjectFit(item);
     vid.loop = item.loop !== false;
     vid.muted = true;
     const nextSrc = toMediaUrl(item.path);
@@ -357,10 +357,10 @@ function renderLiveBackgroundMedia(container, item) {
   if (!img) {
     container.innerHTML = '';
     img = document.createElement('img');
-    img.style.cssText = 'position:absolute;inset:0;width:100%;height:100%;display:block;object-fit:' + (item.aspectRatio === 'cover' ? 'cover' : 'contain');
+    img.style.cssText = 'position:absolute;inset:0;width:100%;height:100%;display:block;object-fit:' + _mediaObjectFit(item);
     container.appendChild(img);
   }
-  img.style.objectFit = (item.aspectRatio === 'cover' ? 'cover' : 'contain');
+  img.style.objectFit = _mediaObjectFit(item);
   const nextSrc = toMediaUrl(item.path);
   if (!sameItem) img.src = nextSrc;
 }
@@ -4103,7 +4103,7 @@ async function _syncCurrentProjection() {
           id: item.id, name: item.title || item.name, path: item.path,
           type: item.type, loop: item.loop !== false, mute: item.mute === true,
           volume: Number.isFinite(Number(item.volume)) ? (Number(item.volume) > 2 ? Number(item.volume) / 100 : Number(item.volume)) : 1,
-          aspectRatio: item.aspectRatio || 'contain'
+          objectFit: _mediaObjectFit(item)
         };
         if (window.electronAPI) await window.electronAPI.projectMedia(mediaPayload);
         else _webPostRenderState('media', mediaPayload);
@@ -6106,7 +6106,7 @@ function previewMedia(item) {
 }
 
 function _mediaObjectFit(item) {
-  if (item.stretchToOutput) return 'cover';
+  if (item.stretchToOutput) return 'fill';
   const ar = (item.aspectRatio || 'auto').toLowerCase();
   if (ar === 'cover' || ar === 'fill') return 'cover';
   if (ar === 'contain' || ar === 'fit') return 'contain';
@@ -6180,11 +6180,11 @@ async function presentMedia(item) {
     if (liveEmpty) liveEmpty.style.display = 'none';
   }
 
-  const effectiveAR = item.stretchToOutput ? 'cover' : (item.aspectRatio || 'contain');
+  const effectiveAR = _mediaObjectFit(item);
   const mediaPayload = {
     id: item.id, name: item.title || item.name, path: item.path,
     type: item.type, loop: item.loop !== false, mute: item.mute === true,
-    volume: Number.isFinite(Number(item.volume)) ? (Number(item.volume) > 2 ? Number(item.volume) / 100 : Number(item.volume)) : 1, aspectRatio: effectiveAR
+    volume: Number.isFinite(Number(item.volume)) ? (Number(item.volume) > 2 ? Number(item.volume) / 100 : Number(item.volume)) : 1, objectFit: effectiveAR
   };
   if (window.electronAPI) await window.electronAPI.projectMedia(mediaPayload);
   else if (State.isProjectionOpen) _webPostRenderState('media', mediaPayload);
@@ -6612,11 +6612,11 @@ async function toggleLogo() {
     if (liveEmpty) liveEmpty.style.display = 'none';
   }
 
-  const logoFit = item.stretchToOutput ? 'cover' : (item.aspectRatio || 'contain');
+  const logoFit = _mediaObjectFit(item);
   const mediaPayload = {
     id: item.id, name: item.title || item.name, path: item.path,
     type: item.type, loop: true, mute: item.mute === true,
-    volume: 1, aspectRatio: logoFit
+    volume: 1, objectFit: logoFit
   };
   if (window.electronAPI) await window.electronAPI.projectMedia(mediaPayload);
   else if (State.isProjectionOpen) _webPostRenderState('media', mediaPayload);
