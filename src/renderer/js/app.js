@@ -3240,7 +3240,7 @@ function renderBoxThemeToElement(display, themeData, payload = {}) {
 
         const _combineRefAndVerse = (refH, verseH) => {
           if (!refH) return verseH || '';
-          const wrV = verseH ? `<div style="flex:1;min-height:0">${verseH}</div>` : '';
+          const wrV = verseH ? `<div style="min-height:0">${verseH}</div>` : '';
           if (_refPos === 'bottom') return wrV + refH;
           return refH + wrV;
         };
@@ -3366,7 +3366,7 @@ function renderBoxThemeToElement(display, themeData, payload = {}) {
       }
     }
 
-    const _innerFlexCss = (useHTML && _inlineRefHTML) ? ';display:flex;flex-direction:column;height:100%' : '';
+    const _innerFlexCss = (useHTML && _inlineRefHTML) ? ';display:flex;flex-direction:column' : '';
     html += `<div style="position:absolute;left:${bx};top:${by};width:${bw};height:${bh};
       display:flex;flex-direction:column;align-items:${box.align==='left'?'flex-start':box.align==='right'?'flex-end':'center'};
       justify-content:${vAlign};overflow:hidden;

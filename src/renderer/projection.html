@@ -490,7 +490,7 @@
 
     if (verseHTML === null && !inlineRefHTML) return null;
     if (!inlineRefHTML) return verseHTML;
-    const wrappedVerse = verseHTML ? `<div style="flex:1;min-height:0">${verseHTML}</div>` : '';
+    const wrappedVerse = verseHTML ? `<div style="min-height:0">${verseHTML}</div>` : '';
     if (refPos === 'bottom') return wrappedVerse + inlineRefHTML;
     return inlineRefHTML + wrappedVerse;
   }
@@ -732,7 +732,7 @@
         inner.dataset.role = role;
         const htmlContent = getBoxContentHTML(box, data);
         if (htmlContent && _hasInlineRef) {
-          inner.style.cssText = boxFinalCss + ';display:flex;flex-direction:column;height:100%';
+          inner.style.cssText = boxFinalCss + ';display:flex;flex-direction:column';
           inner.innerHTML = htmlContent;
         } else if (htmlContent) {
           inner.style.cssText = boxFinalCss;
