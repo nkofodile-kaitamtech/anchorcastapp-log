@@ -584,21 +584,60 @@ function drawCanvas() {
     content.style.padding = '8px';
     content.style.textAlign = box.align || 'center';
 
-    const span = document.createElement('div');
     const nb = normalizeBoxStyle(box, t.category);
-    span.style.fontFamily  = `'${nb.fontFamily||'DM Sans'}',serif`;
-    span.style.fontSize    = ((nb.fontSize||52) * sc) + 'px';
-    span.style.color       = nb.color || '#fff';
-    span.style.fontWeight  = String(nb.fontWeight || (nb.bold ? 700 : 400));
-    span.style.fontStyle   = nb.italic ? 'italic' : 'normal';
-    span.style.lineHeight  = String(nb.lineSpacing || 1.4);
-    span.style.letterSpacing = ((Number(nb.letterSpacing || 0)) * sc) + 'px';
-    span.style.textTransform = nb.textTransform || 'none';
-    span.style.whiteSpace  = 'pre-wrap';
-    span.style.width       = '100%';
-    span.style.textShadow  = nb.shadow === false ? 'none' : `${(Number(nb.shadowOffsetX||0) * sc).toFixed(1)}px ${(Number(nb.shadowOffsetY||2) * sc).toFixed(1)}px ${(Math.max(0, Number(nb.shadowBlur ?? 8)) * sc).toFixed(1)}px ${nb.shadowColor || '#000000'}`;
-    span.textContent = nb.text || '';
-    content.appendChild(span);
+    const shadowVal = nb.shadow === false ? 'none' : `${(Number(nb.shadowOffsetX||0) * sc).toFixed(1)}px ${(Number(nb.shadowOffsetY||2) * sc).toFixed(1)}px ${(Math.max(0, Number(nb.shadowBlur ?? 8)) * sc).toFixed(1)}px ${nb.shadowColor || '#000000'}`;
+
+    const hasRefProps = t.category === 'scripture' && box.role === 'main' && box.refColor !== undefined;
+    const fullText = nb.text || '';
+    const lines = fullText.split('\n');
+
+    if (hasRefProps && lines.length >= 2) {
+      const refLine = lines[0];
+      const bodyText = lines.slice(1).join('\n');
+
+      const refSpan = document.createElement('div');
+      refSpan.style.fontFamily = `'${box.refFontFamily||'Cinzel'}',serif`;
+      refSpan.style.fontSize = ((box.refFontSize||38) * sc) + 'px';
+      refSpan.style.color = box.refColor || '#c9a84c';
+      refSpan.style.fontWeight = box.refBold !== false ? '700' : '400';
+      refSpan.style.lineHeight = String(box.refLineSpacing || 1.4);
+      refSpan.style.textAlign = box.align || 'center';
+      refSpan.style.width = '100%';
+      refSpan.style.textShadow = shadowVal;
+      refSpan.style.marginBottom = (4 * sc) + 'px';
+      refSpan.textContent = refLine;
+      content.appendChild(refSpan);
+
+      const bodySpan = document.createElement('div');
+      bodySpan.style.fontFamily = `'${nb.fontFamily||'DM Sans'}',serif`;
+      bodySpan.style.fontSize = ((nb.fontSize||52) * sc) + 'px';
+      bodySpan.style.color = nb.color || '#fff';
+      bodySpan.style.fontWeight = String(nb.fontWeight || (nb.bold ? 700 : 400));
+      bodySpan.style.fontStyle = nb.italic ? 'italic' : 'normal';
+      bodySpan.style.lineHeight = String(nb.lineSpacing || 1.4);
+      bodySpan.style.letterSpacing = ((Number(nb.letterSpacing || 0)) * sc) + 'px';
+      bodySpan.style.textTransform = nb.textTransform || 'none';
+      bodySpan.style.whiteSpace = 'pre-wrap';
+      bodySpan.style.width = '100%';
+      bodySpan.style.textShadow = shadowVal;
+      bodySpan.textContent = bodyText;
+      content.appendChild(bodySpan);
+    } else {
+      const span = document.createElement('div');
+      span.style.fontFamily  = `'${nb.fontFamily||'DM Sans'}',serif`;
+      span.style.fontSize    = ((nb.fontSize||52) * sc) + 'px';
+      span.style.color       = nb.color || '#fff';
+      span.style.fontWeight  = String(nb.fontWeight || (nb.bold ? 700 : 400));
+      span.style.fontStyle   = nb.italic ? 'italic' : 'normal';
+      span.style.lineHeight  = String(nb.lineSpacing || 1.4);
+      span.style.letterSpacing = ((Number(nb.letterSpacing || 0)) * sc) + 'px';
+      span.style.textTransform = nb.textTransform || 'none';
+      span.style.whiteSpace  = 'pre-wrap';
+      span.style.width       = '100%';
+      span.style.textShadow  = shadowVal;
+      span.textContent = fullText;
+      content.appendChild(span);
+    }
     el.appendChild(content);
 
     // Resize handles
@@ -689,30 +728,41 @@ function startInlineEdit(e, idx) {
   const boxEl = document.querySelector(`.text-box[data-idx="${idx}"]`);
   if (!boxEl) return;
   const contentWrapper = boxEl.querySelector('.tb-content');
-  const contentDiv = contentWrapper?.querySelector('div');
-  if (!contentDiv) return;
+  if (!contentWrapper) return;
+  const allDivs = contentWrapper.querySelectorAll(':scope > div');
+  if (!allDivs.length) return;
 
   boxEl.style.cursor = 'text';
   boxEl.style.userSelect = 'text';
   contentWrapper.style.pointerEvents = 'auto';
-  contentDiv.contentEditable = 'true';
-  contentDiv.style.cursor = 'text';
-  contentDiv.style.outline = 'none';
-  contentDiv.style.caretColor = '#fff';
-  contentDiv.focus();
 
+  allDivs.forEach(d => {
+    d.contentEditable = 'true';
+    d.style.cursor = 'text';
+    d.style.outline = 'none';
+    d.style.caretColor = '#fff';
+    d.addEventListener('blur', _onInlineEditBlur);
+    d.addEventListener('keydown', _onInlineEditKey);
+  });
+
+  const lastDiv = allDivs[allDivs.length - 1];
+  lastDiv.focus();
   const sel = window.getSelection();
   const range = document.createRange();
-  range.selectNodeContents(contentDiv);
+  range.selectNodeContents(lastDiv);
   sel.removeAllRanges();
   sel.addRange(range);
-
-  contentDiv.addEventListener('blur', _onInlineEditBlur);
-  contentDiv.addEventListener('keydown', _onInlineEditKey);
 }
 
 function _onInlineEditBlur(e) {
-  stopInlineEdit();
+  setTimeout(() => {
+    if (_inlineEditIdx === null) return;
+    const boxEl = document.querySelector(`.text-box[data-idx="${_inlineEditIdx}"]`);
+    if (!boxEl) { stopInlineEdit(); return; }
+    const active = document.activeElement;
+    if (active && boxEl.contains(active) && active.contentEditable === 'true') return;
+    stopInlineEdit();
+  }, 0);
 }
 
 function _onInlineEditKey(e) {
@@ -727,22 +777,26 @@ function stopInlineEdit() {
   const t = getTheme();
   const boxEl = document.querySelector(`.text-box[data-idx="${_inlineEditIdx}"]`);
   if (boxEl && t && t.boxes[_inlineEditIdx]) {
-    const contentDiv = boxEl.querySelector('.tb-content > div');
-    if (contentDiv) {
-      contentDiv.removeEventListener('blur', _onInlineEditBlur);
-      contentDiv.removeEventListener('keydown', _onInlineEditKey);
-      contentDiv.contentEditable = 'false';
-      contentDiv.style.cursor = '';
-      const contentWrapper = boxEl.querySelector('.tb-content');
-      if (contentWrapper) contentWrapper.style.pointerEvents = '';
-      boxEl.style.cursor = '';
-      boxEl.style.userSelect = '';
+    const contentWrapper = boxEl.querySelector('.tb-content');
+    const allDivs = contentWrapper?.querySelectorAll(':scope > div') || [];
 
-      const newText = contentDiv.innerText || '';
-      if (newText !== t.boxes[_inlineEditIdx].text) {
-        snap();
-        t.boxes[_inlineEditIdx].text = newText;
-      }
+    let newText = '';
+    allDivs.forEach((d, i) => {
+      d.removeEventListener('blur', _onInlineEditBlur);
+      d.removeEventListener('keydown', _onInlineEditKey);
+      d.contentEditable = 'false';
+      d.style.cursor = '';
+      if (i > 0) newText += '\n';
+      newText += (d.innerText || '');
+    });
+
+    if (contentWrapper) contentWrapper.style.pointerEvents = '';
+    boxEl.style.cursor = '';
+    boxEl.style.userSelect = '';
+
+    if (newText !== t.boxes[_inlineEditIdx].text) {
+      snap();
+      t.boxes[_inlineEditIdx].text = newText;
     }
   }
   _inlineEditIdx = null;
