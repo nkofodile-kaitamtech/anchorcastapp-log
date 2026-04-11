@@ -5508,6 +5508,7 @@ function renderSongList(filter = '') {
       <div class="song-item-actions">
         <button class="song-item-btn" data-action="schedule" title="Add all slides to Schedule">+📋</button>
         <button class="song-item-btn" data-action="edit" title="Edit song">✏</button>
+        <button class="song-item-btn" data-action="delete" title="Delete song" style="color:var(--live);border-color:rgba(224,82,82,.3)">🗑</button>
       </div>
     </div>`;
   }).join('');
@@ -5523,6 +5524,7 @@ function _songListClickHandler(e) {
   const action = e.target.closest('[data-action]')?.dataset.action;
   if (action === 'schedule') { addSongToQueue(song.id); return; }
   if (action === 'edit')     { if (window.electronAPI) window.electronAPI.openSongManager({ songId: song.id }); return; }
+  if (action === 'delete')   { deleteSong(song.id); return; }
   selectSong(song.id);
 }
 function _songListDragHandler(e) {
@@ -5535,6 +5537,25 @@ function _songListDragHandler(e) {
     type: 'song', songId: song.id, songTitle: song.title, author: song.author || ''
   }));
   e.dataTransfer.effectAllowed = 'copy';
+}
+
+function deleteSong(songId) {
+  const song = (State.songs || []).find(s => String(s.id) === String(songId));
+  if (!song) return;
+  _confirmModal(`Delete "${song.title || 'Untitled'}"? This cannot be undone.`, async () => {
+    State.songs = (State.songs || []).filter(s => String(s.id) !== String(songId));
+    if (String(State.currentSongId) === String(songId)) {
+      State.currentSongId = null;
+      State.currentSongSlides = [];
+      const slidesList = document.getElementById('songSlidesList');
+      if (slidesList) slidesList.innerHTML = '';
+    }
+    State.queue = State.queue.filter(q => !(q.type === 'song' && String(q.songId) === String(songId)) && !(q.type === 'song-slide' && String(q.songId) === String(songId)));
+    if (window.electronAPI?.saveSongs) await window.electronAPI.saveSongs(State.songs);
+    renderSongList();
+    renderQueue();
+    toast(`🗑 Deleted: "${song.title}"`);
+  });
 }
 
 // ── Song selection — loads slides into Program Preview ────────────────────────
@@ -6064,7 +6085,7 @@ function renderMediaList(filter = '') {
         <button class="media-row-btn live" data-action="live" title="Send to projection">▶</button>
         <button class="media-row-btn" data-action="sched" title="Add to schedule">+</button>
         <button class="media-row-btn" data-action="open" title="Open file location">📂</button>
-        <button class="media-row-btn" data-action="del" title="Remove from library">✕</button>
+        <button class="media-row-btn" data-action="del" title="Delete from library" style="color:var(--live);border-color:rgba(224,82,82,.3)">🗑</button>
       </div>`;
 
     row.draggable = true;
@@ -6896,10 +6917,17 @@ async function openCurrentMediaFileLocation() {
 
 
 async function removeMedia(id) {
-  State.media = (State.media || []).filter(m => String(m.id) !== String(id));
-  if (String(State.currentMediaId) === String(id)) State.currentMediaId = null;
-  if (window.electronAPI) await window.electronAPI.saveMedia(State.media);
-  renderMediaList();
+  const item = (State.media || []).find(m => String(m.id) === String(id));
+  const name = item?.title || item?.name || 'this item';
+  _confirmModal(`Delete "${name}"? This cannot be undone.`, async () => {
+    State.media = (State.media || []).filter(m => String(m.id) !== String(id));
+    if (String(State.currentMediaId) === String(id)) State.currentMediaId = null;
+    State.queue = State.queue.filter(q => !(q.type === 'media' && String(q.mediaId) === String(id)));
+    if (window.electronAPI) await window.electronAPI.saveMedia(State.media);
+    renderMediaList();
+    renderQueue();
+    toast(`🗑 Deleted: "${name}"`);
+  });
 }
 
 function addMediaToQueue(item) {
