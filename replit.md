@@ -125,6 +125,12 @@ All four manager pages include `electron-shim.js` and have full web-mode support
 - **Security**: Preset IDs sanitized (alphanumeric + underscore/hyphen only); file write/delete constrained to PRESETS_ASSETS directory; client-provided `savedPath` is stripped and never trusted
 - **Logo file persistence**: On save, logo overlay image is read as base64, sent to backend, written to `PresetAssets/preset_logo_{id}.{ext}`. On load, Electron uses `file://` path; web mode uses `/preset-assets/` static route
 
+### Schedule Panel
+- **Drag-to-schedule**: Bible verses, songs, and media can be dragged from their content panels and dropped onto any queue item or section header in the schedule. Items are inserted after the drop target. Dropping on empty space in the queue body appends to the end.
+- **Drag reorder**: Existing queue items can be dragged by their handle to reorder within the schedule. Uses `_dragSrcIdx` global for reorder tracking; external content drops use `application/anchorcast-item` MIME type to distinguish from reorder.
+- **Auto-play**: "Auto" button cycles through all schedule items automatically (images 5s, verses 8s, songs 10s, videos/audio wait for `ended` event). Button turns red "Stop" when active.
+- **Section headers**: Divider rows with editable labels for organizing schedule items into groups.
+
 ### Remote Control (Web Mode)
 The remote control page is served at `/remote` from `server.js`. Architecture:
 - **`/api/control`** — Accepts `{action, data}` POSTs with validated actions. Each command gets a unique sequential ID. Broadcasts via SSE `remote-control` event + stores in server-side queue (max 50).

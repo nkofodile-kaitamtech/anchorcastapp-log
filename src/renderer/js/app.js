@@ -674,6 +674,8 @@ function bindEvents() {
 
   // Song list click — single delegated handler, wired once here
   document.getElementById('songListBody')?.addEventListener('click', _songListClickHandler);
+  document.getElementById('songListBody')?.addEventListener('dragstart', _songListDragHandler);
+  _makeQueueBodyDropTarget();
   // Song slides click — single delegated handler, wired once here
   document.getElementById('songSlidesList')?.addEventListener('click',   _songSlideClickHandler);
   document.getElementById('songSlidesList')?.addEventListener('dblclick', _songSlideClickHandler);
@@ -4406,9 +4408,9 @@ function renderQueue() {
           onclick="event.stopPropagation()"
           onchange="updateSectionLabel(${i}, this.value)">
         <button class="queue-section-remove" onclick="removeFromQueue(${i})" title="Remove section">✕</button>`;
-      // Drag support for sections too
       _makeQueueItemDraggable(sec, i);
-      body.insertBefore(sec, emptyEl.nextSibling);
+      _makeQueueDropTarget(sec, i);
+      body.appendChild(sec);
       return;
     }
 
@@ -4472,7 +4474,8 @@ function renderQueue() {
     });
 
     _makeQueueItemDraggable(div, i);
-    body.insertBefore(div, emptyEl.nextSibling);
+    _makeQueueDropTarget(div, i);
+    body.appendChild(div);
   });
 
   // Scroll active item into view
@@ -4491,6 +4494,7 @@ function _makeQueueItemDraggable(el, idx) {
     e.dataTransfer.effectAllowed = 'move';
   });
   el.addEventListener('dragend', () => {
+    _dragSrcIdx = null;
     el.classList.remove('dragging');
     document.querySelectorAll('.queue-item, .queue-section').forEach(e => e.classList.remove('drag-over'));
   });
@@ -4503,6 +4507,7 @@ function _makeQueueItemDraggable(el, idx) {
   el.addEventListener('drop', e => {
     e.preventDefault();
     el.classList.remove('drag-over');
+    if (e.dataTransfer.types.includes('application/anchorcast-item')) return;
     const targetIdx = parseInt(el.dataset.idx);
     if (_dragSrcIdx === null || _dragSrcIdx === targetIdx) return;
     // Reorder
@@ -4520,6 +4525,87 @@ function _makeQueueItemDraggable(el, idx) {
     }
     _dragSrcIdx = null;
     renderQueue();
+  });
+}
+
+function _makeQueueDropTarget(el, idx) {
+  el.addEventListener('dragover', e => {
+    if (!e.dataTransfer.types.includes('application/anchorcast-item')) return;
+    e.preventDefault();
+    e.dataTransfer.dropEffect = 'copy';
+    document.querySelectorAll('.queue-item, .queue-section').forEach(x => x.classList.remove('drag-over'));
+    el.classList.add('drag-over');
+  });
+  el.addEventListener('dragleave', () => el.classList.remove('drag-over'));
+  el.addEventListener('drop', e => {
+    const raw = e.dataTransfer.getData('application/anchorcast-item');
+    if (!raw) return;
+    e.preventDefault();
+    e.stopPropagation();
+    el.classList.remove('drag-over');
+    let payload;
+    try { payload = JSON.parse(raw); } catch { return; }
+    let newItem;
+    if (payload.type === 'verse') {
+      if (State.queue.find(q => q.type === 'verse' && q.ref === payload.ref)) {
+        toast(`Already in schedule: ${payload.ref}`); return;
+      }
+      newItem = { type: 'verse', book: payload.book, chapter: payload.chapter, verse: payload.verse, ref: payload.ref };
+    } else if (payload.type === 'song') {
+      if (State.queue.find(q => q.type === 'song' && String(q.songId) === String(payload.songId))) {
+        toast(`"${payload.songTitle}" already in schedule`); return;
+      }
+      newItem = { type: 'song', songId: payload.songId, songTitle: payload.songTitle, author: payload.author || '' };
+    } else if (payload.type === 'media') {
+      if (State.queue.find(q => q.type === 'media' && String(q.mediaId) === String(payload.mediaId))) {
+        toast(`"${payload.name}" already in schedule`); return;
+      }
+      newItem = { type: 'media', mediaId: payload.mediaId, name: payload.name, mediaType: payload.mediaType };
+    } else { return; }
+    const insertAt = idx + 1;
+    State.queue.splice(insertAt, 0, newItem);
+    if (State.currentQueueIdx !== null && State.currentQueueIdx >= insertAt) State.currentQueueIdx++;
+    renderQueue();
+    toast(`📋 Dropped: ${newItem.ref || newItem.songTitle || newItem.name}`);
+  });
+}
+
+function _makeQueueBodyDropTarget() {
+  const body = document.getElementById('queueBody');
+  if (!body) return;
+  body.addEventListener('dragover', e => {
+    if (!e.dataTransfer.types.includes('application/anchorcast-item')) return;
+    if (e.target.closest('.queue-item, .queue-section')) return;
+    e.preventDefault();
+    e.dataTransfer.dropEffect = 'copy';
+  });
+  body.addEventListener('drop', e => {
+    const raw = e.dataTransfer.getData('application/anchorcast-item');
+    if (!raw) return;
+    if (e.target.closest('.queue-item, .queue-section')) return;
+    e.preventDefault();
+    let payload;
+    try { payload = JSON.parse(raw); } catch { return; }
+    let newItem;
+    if (payload.type === 'verse') {
+      if (State.queue.find(q => q.type === 'verse' && q.ref === payload.ref)) {
+        toast(`Already in schedule: ${payload.ref}`); return;
+      }
+      newItem = { type: 'verse', book: payload.book, chapter: payload.chapter, verse: payload.verse, ref: payload.ref };
+    } else if (payload.type === 'song') {
+      if (State.queue.find(q => q.type === 'song' && String(q.songId) === String(payload.songId))) {
+        toast(`"${payload.songTitle}" already in schedule`); return;
+      }
+      newItem = { type: 'song', songId: payload.songId, songTitle: payload.songTitle, author: payload.author || '' };
+    } else if (payload.type === 'media') {
+      if (State.queue.find(q => q.type === 'media' && String(q.mediaId) === String(payload.mediaId))) {
+        toast(`"${payload.name}" already in schedule`); return;
+      }
+      newItem = { type: 'media', mediaId: payload.mediaId, name: payload.name, mediaType: payload.mediaType };
+    } else { return; }
+    State.queue.push(newItem);
+    renderQueue();
+    toast(`📋 Added: ${newItem.ref || newItem.songTitle || newItem.name}`);
   });
 }
 
@@ -5414,7 +5500,7 @@ function renderSongList(filter = '') {
   body.innerHTML = list.map(s => {
     const isActive = String(s.id) === String(State.currentSongId);
     const slides   = s.sections?.length || 0;
-    return `<div class="song-list-item${isActive ? ' active' : ''}" data-songid="${s.id}">
+    return `<div class="song-list-item${isActive ? ' active' : ''}" data-songid="${s.id}" draggable="true">
       <div class="song-item-main">
         <div class="song-item-title">${escapeHtml(s.title || 'Untitled')}</div>
         <div class="song-item-meta">${escapeHtml(s.author || '')}${s.author ? ' · ' : ''}${slides} slide${slides !== 1 ? 's' : ''}</div>
@@ -5438,6 +5524,17 @@ function _songListClickHandler(e) {
   if (action === 'schedule') { addSongToQueue(song.id); return; }
   if (action === 'edit')     { if (window.electronAPI) window.electronAPI.openSongManager({ songId: song.id }); return; }
   selectSong(song.id);
+}
+function _songListDragHandler(e) {
+  const item = e.target.closest('.song-list-item');
+  if (!item) return;
+  const rawId = item.dataset.songid;
+  const song = (State.songs || []).find(s => String(s.id) === rawId);
+  if (!song) return;
+  e.dataTransfer.setData('application/anchorcast-item', JSON.stringify({
+    type: 'song', songId: song.id, songTitle: song.title, author: song.author || ''
+  }));
+  e.dataTransfer.effectAllowed = 'copy';
 }
 
 // ── Song selection — loads slides into Program Preview ────────────────────────
@@ -5970,6 +6067,13 @@ function renderMediaList(filter = '') {
         <button class="media-row-btn" data-action="del" title="Remove from library">✕</button>
       </div>`;
 
+    row.draggable = true;
+    row.addEventListener('dragstart', e => {
+      e.dataTransfer.setData('application/anchorcast-item', JSON.stringify({
+        type: 'media', mediaId: item.id, name: item.name, mediaType: item.type
+      }));
+      e.dataTransfer.effectAllowed = 'copy';
+    });
     row.addEventListener('click', e => {
       const action = e.target.closest('[data-action]')?.dataset.action;
       if (action === 'live')  { presentMedia(item); return; }
@@ -7629,6 +7733,13 @@ function renderSearchResults() {
     const ref = `${State.currentBook} ${State.currentChapter}:${verse}`;
 
     if (!isPlaceholder) {
+      div.draggable = true;
+      div.addEventListener('dragstart', (e) => {
+        e.dataTransfer.setData('application/anchorcast-item', JSON.stringify({
+          type: 'verse', book: State.currentBook, chapter: State.currentChapter, verse, ref
+        }));
+        e.dataTransfer.effectAllowed = 'copy';
+      });
       div.addEventListener('click', (e) => {
         if (e.target.closest('.vr-actions')) return;
         presentVerse(State.currentBook, State.currentChapter, verse, ref);

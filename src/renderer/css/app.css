@@ -525,7 +525,8 @@ body {
   background: rgba(201,168,76,.08);
   border-left: 3px solid var(--gold);
 }
-.queue-item.drag-over { border-top: 2px solid var(--gold); }
+.queue-item.drag-over,
+.queue-section.drag-over { border-top: 2px solid var(--gold); }
 .queue-item.dragging  { opacity: .4; }
 
 /* Drag handle */
