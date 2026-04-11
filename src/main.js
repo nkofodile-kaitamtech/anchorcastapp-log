@@ -874,6 +874,13 @@ function buildMenu(){
       {label:'Import Schedule from File…',
         click:()=>mainWindow?.webContents.send('menu-schedule-import')},
       {type:'separator'},
+      {label:'Save Preset…',
+        click:()=>mainWindow?.webContents.send('menu-preset-save')},
+      {label:'Load Preset…',
+        click:()=>mainWindow?.webContents.send('menu-preset-load')},
+      {label:'Manage Presets…',
+        click:()=>mainWindow?.webContents.send('menu-preset-manage')},
+      {type:'separator'},
       {label:'Exit',accelerator:'Alt+F4',role:'quit'},
     ]},
     // ── Settings ──────────────────────────────────────────────────────────

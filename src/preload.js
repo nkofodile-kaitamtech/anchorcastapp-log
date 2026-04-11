@@ -161,6 +161,7 @@ contextBridge.exposeInMainWorld('electronAPI',{
       'menu-schedule-new','menu-schedule-save','menu-schedule-save-as',
       'menu-schedule-open','menu-schedule-export','menu-schedule-import',
       'menu-schedule-load-file',
+      'menu-preset-save','menu-preset-load','menu-preset-manage',
       'show-created-slide',
       'pres-editor-load', 'pres-editor-saved',
       'show-presentation-slide',

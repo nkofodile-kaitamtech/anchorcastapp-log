@@ -5056,6 +5056,9 @@ function _wireMenuEvents() {
   window.electronAPI.on('menu-schedule-open',      () => openLoadScheduleModal());
   window.electronAPI.on('menu-schedule-export',    () => exportSchedule());
   window.electronAPI.on('menu-schedule-import',    () => importSchedule());
+  window.electronAPI.on('menu-preset-save',        () => savePresetDialog());
+  window.electronAPI.on('menu-preset-load',        () => togglePresetPopup());
+  window.electronAPI.on('menu-preset-manage',      () => openManagePresets());
   window.electronAPI.on('menu-schedule-load-file', async (file) => {
     const result = await window.electronAPI.loadScheduleFile(file);
     if (result?.success) _applyLoadedSchedule(result.schedule);
