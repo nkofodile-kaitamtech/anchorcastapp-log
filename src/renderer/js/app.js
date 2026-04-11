@@ -10839,7 +10839,7 @@ async function _refreshPresetList() {
 function savePresetDialog() {
   const overlay = document.getElementById('savePresetOverlay');
   if (!overlay) return;
-  overlay.style.display = 'flex';
+  overlay.classList.add('show');
   const inp = document.getElementById('presetNameInput');
   if (inp) { inp.value = ''; inp.focus(); }
   const bgInfo = document.getElementById('presetSaveBgInfo');
@@ -10857,7 +10857,7 @@ function savePresetDialog() {
 
 function closeSavePresetDialog() {
   const overlay = document.getElementById('savePresetOverlay');
-  if (overlay) overlay.style.display = 'none';
+  if (overlay) overlay.classList.remove('show');
 }
 
 async function confirmSavePreset() {
@@ -10971,13 +10971,13 @@ async function loadPreset(preset) {
 async function openManagePresets() {
   const overlay = document.getElementById('managePresetsOverlay');
   if (!overlay) return;
-  overlay.style.display = 'flex';
+  overlay.classList.add('show');
   await _refreshManagePresetsList();
 }
 
 function closeManagePresets() {
   const overlay = document.getElementById('managePresetsOverlay');
-  if (overlay) overlay.style.display = 'none';
+  if (overlay) overlay.classList.remove('show');
 }
 
 async function _refreshManagePresetsList() {
