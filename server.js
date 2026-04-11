@@ -11,7 +11,9 @@ const PORT = 5000;
 const emitter = new EventEmitter();
 
 const DATA_DIR = path.join(os.homedir(), '.anchorcast');
+const PRESETS_ASSETS = path.join(DATA_DIR, 'PresetAssets');
 if (!fs.existsSync(DATA_DIR)) fs.mkdirSync(DATA_DIR, { recursive: true });
+if (!fs.existsSync(PRESETS_ASSETS)) fs.mkdirSync(PRESETS_ASSETS, { recursive: true });
 
 const SETTINGS_FILE = path.join(DATA_DIR, 'settings.json');
 const TRANSCRIPTS_FILE = path.join(DATA_DIR, 'transcripts.json');
@@ -37,6 +39,7 @@ app.use(express.json({ limit: '50mb' }));
 
 app.use('/assets', express.static(path.join(__dirname, 'assets')));
 app.use('/data', express.static(path.join(__dirname, 'data')));
+app.use('/preset-assets', express.static(PRESETS_ASSETS));
 
 app.use(express.static(path.join(__dirname, 'src', 'renderer'), {
   setHeaders: (res) => {
@@ -283,6 +286,58 @@ app.get('/api/app-info', (req, res) => {
     isElectron: false,
     isWeb: true,
   });
+});
+
+const PRESETS_FILE = path.join(DATA_DIR, 'presets.json');
+
+app.get('/api/presets', (req, res) => {
+  res.json(readJSON(PRESETS_FILE, []));
+});
+
+app.post('/api/presets', (req, res) => {
+  try {
+    let presets = readJSON(PRESETS_FILE, []);
+    if (!Array.isArray(presets)) presets = [];
+    const preset = req.body;
+    const safeId = String(preset.id || '').replace(/[^a-zA-Z0-9_-]/g, '');
+    if (!safeId) return res.json({ success: false, error: 'Invalid preset id' });
+    preset.id = safeId;
+    if (preset.logoOverlay?.fileData) {
+      const rawExt = path.extname(preset.logoOverlay.fileName || '.png') || '.png';
+      const ext = rawExt.replace(/[^a-zA-Z0-9.]/g, '');
+      const safeName = `preset_logo_${safeId}${ext}`;
+      const dest = path.join(PRESETS_ASSETS, safeName);
+      if (!dest.startsWith(PRESETS_ASSETS)) return res.json({ success: false, error: 'Invalid path' });
+      fs.writeFileSync(dest, Buffer.from(preset.logoOverlay.fileData, 'base64'));
+      preset.logoOverlay.savedPath = dest;
+      delete preset.logoOverlay.fileData;
+    } else if (preset.logoOverlay) {
+      delete preset.logoOverlay.savedPath;
+      const existing = presets.find(p => p.id === safeId);
+      if (existing?.logoOverlay?.savedPath) preset.logoOverlay.savedPath = existing.logoOverlay.savedPath;
+    }
+    const idx = presets.findIndex(p => p.id === safeId);
+    if (idx >= 0) presets[idx] = preset;
+    else presets.push(preset);
+    writeJSON(PRESETS_FILE, presets);
+    res.json({ success: true });
+  } catch(e) { res.json({ success: false, error: e.message }); }
+});
+
+app.post('/api/presets/delete', (req, res) => {
+  try {
+    let presets = readJSON(PRESETS_FILE, []);
+    const preset = presets.find(p => p.id === req.body.id);
+    if (preset?.logoOverlay?.savedPath) {
+      const resolved = path.resolve(preset.logoOverlay.savedPath);
+      if (resolved.startsWith(PRESETS_ASSETS)) {
+        try { fs.unlinkSync(resolved); } catch(_) {}
+      }
+    }
+    presets = presets.filter(p => p.id !== req.body.id);
+    writeJSON(PRESETS_FILE, presets);
+    res.json({ success: true });
+  } catch(e) { res.json({ success: false, error: e.message }); }
 });
 
 app.get('/api/remote-info', (req, res) => {

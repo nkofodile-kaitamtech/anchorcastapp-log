@@ -557,6 +557,9 @@ function wmAction(id) {
     case 'schedule-open':   if (typeof openSchedule === 'function') openSchedule(); break;
     case 'schedule-export': if (typeof exportSchedule === 'function') exportSchedule(); break;
     case 'schedule-import': if (typeof importSchedule === 'function') importSchedule(); break;
+    case 'preset-save':   savePresetDialog(); break;
+    case 'preset-load':   togglePresetPopup(); break;
+    case 'preset-manage': openManagePresets(); break;
     case 'preferences':     openSettings(); break;
     case 'sermon-notes':    showModal('notesOverlay'); break;
     case 'countdown-timer': showModal('timerOverlay'); _highlightTimerPosBtn(); break;
@@ -10763,3 +10766,277 @@ document.addEventListener('click', (e) => {
   const modal = document.getElementById('clipGeneratorModal');
   if (modal && e.target === modal) closeClipGenerator();
 });
+
+function _updateLogoOverlayControls() {
+  const lo = State._logoOverlay;
+  if (!lo) return;
+  const sizeSlider = document.getElementById('logoOverlaySize');
+  const sizeVal = document.getElementById('logoOverlaySizeVal');
+  const opSlider = document.getElementById('logoOverlayOpacity');
+  const opVal = document.getElementById('logoOverlayOpacityVal');
+  const showBtn = document.getElementById('logoOverlayShowBtn');
+  if (sizeSlider) sizeSlider.value = lo.sizePct || 15;
+  if (sizeVal) sizeVal.textContent = (lo.sizePct || 15) + '%';
+  if (opSlider) opSlider.value = lo.opacity ?? 100;
+  if (opVal) opVal.textContent = (lo.opacity ?? 100) + '%';
+  if (showBtn) showBtn.textContent = lo.visible !== false ? 'Showing' : 'Show';
+  const posButtons = document.querySelectorAll('#logoOverlayPopup [data-pos]');
+  posButtons.forEach(b => {
+    b.style.background = b.dataset.pos === lo.position ? 'var(--gold)' : '';
+    b.style.color = b.dataset.pos === lo.position ? '#000' : '';
+  });
+}
+
+// ── Preset System ──────────────────────────────────────────────────────────
+
+function togglePresetPopup() {
+  const pop = document.getElementById('presetPopup');
+  if (!pop) return;
+  const vis = pop.style.display !== 'none' && pop.style.display !== '';
+  pop.style.display = vis ? 'none' : 'flex';
+  if (!vis) _refreshPresetList();
+}
+
+async function _refreshPresetList() {
+  const list = document.getElementById('presetList');
+  if (!list) return;
+  let presets = [];
+  try { presets = await window.electronAPI.getPresets(); } catch(_) {}
+  if (!Array.isArray(presets) || presets.length === 0) {
+    list.innerHTML = '<div style="font-size:10px;color:var(--text-dim);padding:4px 0">No presets saved</div>';
+    return;
+  }
+  list.innerHTML = '';
+  presets.forEach(p => {
+    const row = document.createElement('div');
+    row.style.cssText = 'display:flex;align-items:center;gap:6px;padding:3px 6px;border-radius:4px;cursor:pointer;font-size:11px;color:var(--text)';
+    row.onmouseenter = () => row.style.background = 'var(--hover)';
+    row.onmouseleave = () => row.style.background = '';
+    const name = document.createElement('span');
+    name.style.cssText = 'flex:1;overflow:hidden;text-overflow:ellipsis;white-space:nowrap';
+    name.textContent = p.name || 'Untitled';
+    const info = document.createElement('span');
+    info.style.cssText = 'font-size:9px;color:var(--text-dim);white-space:nowrap';
+    const parts = [];
+    if (p.bgMediaId) parts.push('BG');
+    if (p.logoOverlay?.src || p.logoOverlay?.savedPath) parts.push('Logo');
+    info.textContent = parts.join('+') || 'empty';
+    const loadBtn = document.createElement('button');
+    loadBtn.className = 'btn-sm';
+    loadBtn.style.cssText = 'font-size:9px;padding:2px 6px';
+    loadBtn.textContent = 'Load';
+    loadBtn.onclick = (e) => { e.stopPropagation(); loadPreset(p); };
+    row.appendChild(name);
+    row.appendChild(info);
+    row.appendChild(loadBtn);
+    list.appendChild(row);
+  });
+}
+
+function savePresetDialog() {
+  const overlay = document.getElementById('savePresetOverlay');
+  if (!overlay) return;
+  overlay.style.display = 'flex';
+  const inp = document.getElementById('presetNameInput');
+  if (inp) { inp.value = ''; inp.focus(); }
+  const bgInfo = document.getElementById('presetSaveBgInfo');
+  const logoInfo = document.getElementById('presetSaveLogoInfo');
+  if (bgInfo) {
+    const bgId = State.settings?.logoMediaId;
+    const bgItem = bgId ? State.media.find(m => m.id === bgId) : null;
+    bgInfo.innerHTML = 'Background: ' + (bgItem ? `<strong>${bgItem.name || bgItem.fileName}</strong>` : '<em>none</em>');
+  }
+  if (logoInfo) {
+    const lo = State._logoOverlay;
+    logoInfo.innerHTML = 'Logo Overlay: ' + (lo?.src ? `<strong>${lo.fileName || 'image'}</strong> (${lo.sizePct || 15}%, ${lo.opacity || 100}% opacity)` : '<em>none</em>');
+  }
+}
+
+function closeSavePresetDialog() {
+  const overlay = document.getElementById('savePresetOverlay');
+  if (overlay) overlay.style.display = 'none';
+}
+
+async function confirmSavePreset() {
+  const nameInput = document.getElementById('presetNameInput');
+  const name = (nameInput?.value || '').trim();
+  if (!name) { toast('Please enter a preset name'); if (nameInput) nameInput.focus(); return; }
+  const preset = {
+    id: 'preset_' + Date.now() + '_' + Math.random().toString(36).substr(2, 6),
+    name,
+    createdAt: Date.now(),
+    bgMediaId: State.settings?.logoMediaId || null,
+  };
+  const lo = State._logoOverlay;
+  if (lo?.src) {
+    const overlayData = {
+      fileName: lo.fileName || 'logo.png',
+      type: lo.type || 'image',
+      position: lo.position || 'top-right',
+      xPct: lo.xPct,
+      yPct: lo.yPct,
+      sizePct: lo.sizePct || 15,
+      opacity: lo.opacity ?? 100,
+      visible: lo.visible !== false,
+    };
+    try {
+      const resp = await fetch(lo.src);
+      const blob = await resp.blob();
+      const reader = new FileReader();
+      const b64 = await new Promise((resolve, reject) => {
+        reader.onload = () => {
+          const dataUrl = reader.result;
+          resolve(dataUrl.split(',')[1]);
+        };
+        reader.onerror = reject;
+        reader.readAsDataURL(blob);
+      });
+      overlayData.fileData = b64;
+    } catch(e) {
+      console.warn('Could not read logo overlay file for preset', e);
+    }
+    preset.logoOverlay = overlayData;
+  }
+  try {
+    const res = await window.electronAPI.savePreset(preset);
+    if (res?.success) {
+      toast('Preset saved: ' + name);
+      closeSavePresetDialog();
+      _refreshPresetList();
+    } else {
+      toast('Failed to save preset: ' + (res?.error || 'unknown error'));
+    }
+  } catch(e) {
+    toast('Error saving preset');
+    console.error(e);
+  }
+}
+
+async function loadPreset(preset) {
+  if (!preset) return;
+  if (preset.bgMediaId) {
+    const item = State.media.find(m => m.id === preset.bgMediaId);
+    if (item) {
+      State.settings.logoMediaId = item.id;
+      await _saveSettings();
+      _updateBgLogoBtnState();
+      toast('Background set from preset');
+    } else {
+      toast('Background media not found in library');
+    }
+  } else {
+    if (State.settings.logoMediaId) {
+      State.settings.logoMediaId = null;
+      await _saveSettings();
+      _updateBgLogoBtnState();
+    }
+  }
+  if (preset.logoOverlay) {
+    const lo = preset.logoOverlay;
+    let src = lo.src || '';
+    if (lo.savedPath) {
+      if (!window.electronAPI?.isWeb) {
+        src = 'file://' + lo.savedPath;
+      } else {
+        const fileName = lo.savedPath.split(/[\\/]/).pop();
+        src = '/preset-assets/' + encodeURIComponent(fileName);
+      }
+    }
+    State._logoOverlay = {
+      src,
+      type: lo.type || 'image',
+      fileName: lo.fileName || 'logo.png',
+      position: lo.position || 'top-right',
+      xPct: lo.xPct,
+      yPct: lo.yPct,
+      sizePct: lo.sizePct || 15,
+      opacity: lo.opacity ?? 100,
+      visible: lo.visible !== false,
+    };
+    _sendLogoOverlay();
+    _updateLogoOverlayControls();
+    toast('Logo overlay loaded from preset');
+  } else {
+    if (State._logoOverlay?.src) {
+      State._logoOverlay = { src: '', visible: false, sizePct: 15, opacity: 100, position: 'top-right' };
+      _sendLogoOverlay();
+      _updateLogoOverlayControls();
+    }
+  }
+}
+
+async function openManagePresets() {
+  const overlay = document.getElementById('managePresetsOverlay');
+  if (!overlay) return;
+  overlay.style.display = 'flex';
+  await _refreshManagePresetsList();
+}
+
+function closeManagePresets() {
+  const overlay = document.getElementById('managePresetsOverlay');
+  if (overlay) overlay.style.display = 'none';
+}
+
+async function _refreshManagePresetsList() {
+  const list = document.getElementById('managePresetsList');
+  if (!list) return;
+  let presets = [];
+  try { presets = await window.electronAPI.getPresets(); } catch(_) {}
+  if (!Array.isArray(presets) || presets.length === 0) {
+    list.innerHTML = '<div style="font-size:12px;color:var(--text-dim);padding:12px 0;text-align:center">No presets saved</div>';
+    return;
+  }
+  list.innerHTML = '';
+  presets.forEach(p => {
+    const row = document.createElement('div');
+    row.style.cssText = 'display:flex;align-items:center;gap:8px;padding:8px 10px;border-radius:6px;background:var(--deep);border:1px solid var(--border)';
+    const info = document.createElement('div');
+    info.style.cssText = 'flex:1;min-width:0';
+    const nameEl = document.createElement('div');
+    nameEl.style.cssText = 'font-size:12px;font-weight:600;color:var(--text);overflow:hidden;text-overflow:ellipsis;white-space:nowrap';
+    nameEl.textContent = p.name || 'Untitled';
+    const meta = document.createElement('div');
+    meta.style.cssText = 'font-size:10px;color:var(--text-dim);margin-top:2px';
+    const parts = [];
+    if (p.bgMediaId) parts.push('Background');
+    if (p.logoOverlay?.savedPath || p.logoOverlay?.src) parts.push('Logo Overlay');
+    meta.textContent = parts.join(' + ') || 'Empty preset';
+    if (p.createdAt) meta.textContent += ' \u2022 ' + new Date(p.createdAt).toLocaleDateString();
+    info.appendChild(nameEl);
+    info.appendChild(meta);
+    const loadBtn = document.createElement('button');
+    loadBtn.className = 'btn-sm';
+    loadBtn.style.cssText = 'font-size:10px;padding:4px 10px';
+    loadBtn.textContent = 'Load';
+    loadBtn.onclick = () => { loadPreset(p); closeManagePresets(); };
+    const delBtn = document.createElement('button');
+    delBtn.className = 'btn-sm';
+    delBtn.style.cssText = 'font-size:10px;padding:4px 8px;color:#ff6b6b';
+    delBtn.textContent = 'Delete';
+    delBtn.onclick = async () => {
+      if (delBtn.dataset.confirmPending) {
+        try {
+          await window.electronAPI.deletePreset(p.id);
+          toast('Preset deleted');
+          _refreshManagePresetsList();
+          _refreshPresetList();
+        } catch(e) { toast('Error deleting preset'); }
+      } else {
+        delBtn.dataset.confirmPending = '1';
+        delBtn.textContent = 'Confirm?';
+        delBtn.style.color = '#fff';
+        delBtn.style.background = '#c0392b';
+        setTimeout(() => {
+          delete delBtn.dataset.confirmPending;
+          delBtn.textContent = 'Delete';
+          delBtn.style.color = '#ff6b6b';
+          delBtn.style.background = '';
+        }, 3000);
+      }
+    };
+    row.appendChild(info);
+    row.appendChild(loadBtn);
+    row.appendChild(delBtn);
+    list.appendChild(row);
+  });
+}

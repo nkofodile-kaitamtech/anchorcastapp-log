@@ -46,6 +46,10 @@
           <div class="web-menu-sep"></div>
           <div class="web-menu-item" onclick="wmAction('schedule-export')">Export Schedule to File…</div>
           <div class="web-menu-item" onclick="wmAction('schedule-import')">Import Schedule from File…</div>
+          <div class="web-menu-sep"></div>
+          <div class="web-menu-item" onclick="wmAction('preset-save')">Save Preset…</div>
+          <div class="web-menu-item" onclick="wmAction('preset-load')">Load Preset…</div>
+          <div class="web-menu-item" onclick="wmAction('preset-manage')">Manage Presets…</div>
         </div>
       </div>
       <div class="web-menu" data-menu="settings">
@@ -605,6 +609,7 @@
             <button class="icon-btn" id="timerBtn" title="Countdown timer" onclick="toggleTimerPopup()" style="font-size:11px;opacity:0.7"><svg width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><circle cx="12" cy="13" r="8"/><path d="M12 9v4l2 2"/><path d="M5 3l2 2"/><path d="M19 3l-2 2"/><line x1="12" y1="1" x2="12" y2="3"/></svg></button>
             <!-- Alerts -->
             <button class="icon-btn" id="alertsBtn" title="Alerts" onclick="toggleAlertsPopup()" style="font-size:11px">🔔</button>
+            <button class="icon-btn" id="presetBtn" title="Presets" onclick="togglePresetPopup()" style="font-size:10px;font-weight:700;letter-spacing:.3px;opacity:0.7">☆</button>
             <button class="icon-btn" id="logoOverlayBtn" title="Logo overlay" onclick="toggleLogoOverlayPopup()" style="font-size:10px;font-weight:700;letter-spacing:.3px">LOGO</button>
             <button class="icon-btn" id="bgLogoBtn" title="Show background" onclick="toggleBgLogo()" style="font-size:10px;font-weight:700;letter-spacing:.3px">BG</button>
             <button class="icon-btn remove" id="clearLiveBtn" title="Clear live display">✕</button>
@@ -681,6 +686,18 @@
             <div style="flex:1"></div>
             <button class="btn-sm" id="logoOverlayShowBtn" onclick="toggleLogoOverlayVisibility()" style="font-size:10px;padding:3px 10px">Show</button>
             <button class="btn-sm" onclick="hideLogoOverlay()" style="font-size:10px;padding:3px 8px">Hide</button>
+          </div>
+        </div>
+
+        <!-- Preset popup (inline control bar) -->
+        <div id="presetPopup" style="display:none;padding:10px 12px;background:var(--deep);border-bottom:1px solid var(--border);flex-direction:column;gap:6px">
+          <div style="display:flex;align-items:center;gap:6px">
+            <span style="font-size:10px;color:var(--text-dim);font-weight:700;letter-spacing:.06em;text-transform:uppercase;white-space:nowrap">Presets</span>
+            <div style="flex:1"></div>
+            <button class="btn-sm" onclick="savePresetDialog()" style="font-size:10px;padding:3px 8px">Save Current…</button>
+          </div>
+          <div id="presetList" style="max-height:120px;overflow-y:auto;display:flex;flex-direction:column;gap:2px">
+            <div style="font-size:10px;color:var(--text-dim);padding:4px 0">No presets saved</div>
           </div>
         </div>
 
@@ -1643,6 +1660,52 @@
           <button onclick="saveSelectedClipPackage()">Save Clip Package</button>
         </div>
       </div>
+    </div>
+  </div>
+</div>
+
+<!-- Save Preset dialog -->
+<div class="modal-overlay" id="savePresetOverlay" style="display:none">
+  <div class="modal" style="width:420px">
+    <div class="modal-header">
+      <div class="modal-title">Save Preset</div>
+      <button class="icon-btn remove" onclick="closeSavePresetDialog()">✕</button>
+    </div>
+    <div class="modal-body" style="padding:16px">
+      <div style="font-size:12px;color:var(--text-dim);margin-bottom:12px">Save the current Background and Logo Overlay settings as a named preset you can load later.</div>
+      <div class="form-group">
+        <label class="form-label">Preset Name</label>
+        <input class="form-input" id="presetNameInput" type="text" placeholder="e.g. Sunday Service, Youth Night…" autofocus>
+      </div>
+      <div style="margin-top:8px;font-size:11px;color:var(--text-dim)">
+        <div>This preset will save:</div>
+        <ul style="margin:4px 0 0 16px;padding:0">
+          <li id="presetSaveBgInfo">Background: <em>none</em></li>
+          <li id="presetSaveLogoInfo">Logo Overlay: <em>none</em></li>
+        </ul>
+      </div>
+    </div>
+    <div class="modal-footer" style="padding:12px 16px;display:flex;gap:8px;justify-content:flex-end;border-top:1px solid var(--border)">
+      <button class="btn-cancel" onclick="closeSavePresetDialog()">Cancel</button>
+      <button class="btn-gold" onclick="confirmSavePreset()">Save Preset</button>
+    </div>
+  </div>
+</div>
+
+<!-- Manage Presets dialog -->
+<div class="modal-overlay" id="managePresetsOverlay" style="display:none">
+  <div class="modal" style="width:520px">
+    <div class="modal-header">
+      <div class="modal-title">Manage Presets</div>
+      <button class="icon-btn remove" onclick="closeManagePresets()">✕</button>
+    </div>
+    <div class="modal-body" style="padding:16px;max-height:400px;overflow-y:auto">
+      <div id="managePresetsList" style="display:flex;flex-direction:column;gap:6px">
+        <div style="font-size:12px;color:var(--text-dim);padding:12px 0;text-align:center">No presets saved</div>
+      </div>
+    </div>
+    <div class="modal-footer" style="padding:12px 16px;display:flex;gap:8px;justify-content:flex-end;border-top:1px solid var(--border)">
+      <button class="btn-cancel" onclick="closeManagePresets()">Close</button>
     </div>
   </div>
 </div>

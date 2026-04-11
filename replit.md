@@ -112,6 +112,18 @@ All four manager pages include `electron-shim.js` and have full web-mode support
 - **IPC**: `send-logo-overlay` (controller→projection), `logo-overlay-drag-update` (projection→controller)
 - **Web mode**: Uses SSE events `logo-overlay` and `logo-overlay-drag-update`; POST to `/api/render-state` with module `logo-overlay` does not overwrite main render state
 
+### Preset System
+- **Purpose**: Save and load named configurations of Background + Logo Overlay settings
+- **Storage**: `~/.anchorcast/presets.json` (JSON array); logo overlay image files copied to `~/AnchorCastData/PresetAssets/`
+- **UI entry points**:
+  - ☆ button in Live Display panel header → inline preset popup (list + Save Current)
+  - File menu → Save Preset / Load Preset / Manage Presets
+  - Manage Presets modal (load/delete with inline confirmation)
+- **Preset data**: `{ id, name, createdAt, bgMediaId, logoOverlay: { fileName, savedPath, position, sizePct, opacity, visible, xPct, yPct } }`
+- **IPC**: `get-presets`, `save-preset`, `delete-preset` (Electron); `/api/presets` GET/POST, `/api/presets/delete` POST (web)
+- **Security**: Preset IDs sanitized (alphanumeric + underscore/hyphen only); file write/delete constrained to PRESETS_ASSETS directory; client-provided `savedPath` is stripped and never trusted
+- **Logo file persistence**: On save, logo overlay image is read as base64, sent to backend, written to `PresetAssets/preset_logo_{id}.{ext}`. On load, Electron uses `file://` path; web mode uses `/preset-assets/` static route
+
 ### Remote Control (Web Mode)
 The remote control page is served at `/remote` from `server.js`. Architecture:
 - **`/api/control`** — Accepts `{action, data}` POSTs with validated actions. Each command gets a unique sequential ID. Broadcasts via SSE `remote-control` event + stores in server-side queue (max 50).

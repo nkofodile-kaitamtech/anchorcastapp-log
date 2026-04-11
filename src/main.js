@@ -137,8 +137,10 @@ const LEGACY_BIBLE_DIR    = path.join(app.getAppPath(), 'data');
 const LEGACY_PRES_ASSETS  = path.join(ASSETS_DIR, 'Presentations');
 const LEGACY_MEDIA_ASSETS = path.join(ASSETS_DIR, 'Media');
 const LEGACY_SCHEDULES_DIR= path.join(LEGACY_DATA_DIR, 'schedules');
+const PRESETS_FILE    = path.join(DATA_DIR, 'presets.json');
+const PRESETS_ASSETS  = path.join(APPDATA_ROOT, 'PresetAssets');
 // Ensure folders exist on first run
-[APPDATA_ROOT, DATA_DIR, BIBLE_DIR, PRES_ASSETS, VIDEO_ASSETS, AUDIO_ASSETS, IMAGE_ASSETS, SCHEDULES_DIR].forEach(d => {
+[APPDATA_ROOT, DATA_DIR, BIBLE_DIR, PRES_ASSETS, VIDEO_ASSETS, AUDIO_ASSETS, IMAGE_ASSETS, SCHEDULES_DIR, PRESETS_ASSETS].forEach(d => {
   try { fs.mkdirSync(d, { recursive: true }); } catch(e) {}
 });
 ensureBundledKjv();
@@ -5999,6 +6001,62 @@ ipcMain.handle('logo-overlay-drag-update', (_, data) => {
     mainWindow.webContents.send('logo-overlay-drag-update', data);
   }
   return { success: true };
+});
+
+// ── Presets ──────────────────────────────────────────────────────────────────
+ipcMain.handle('get-presets', () => {
+  try {
+    if (fs.existsSync(PRESETS_FILE)) return JSON.parse(fs.readFileSync(PRESETS_FILE, 'utf8'));
+  } catch(_) {}
+  return [];
+});
+
+ipcMain.handle('save-preset', async (_, preset) => {
+  try {
+    let presets = [];
+    try { if (fs.existsSync(PRESETS_FILE)) presets = JSON.parse(fs.readFileSync(PRESETS_FILE, 'utf8')); } catch(_) {}
+    if (!Array.isArray(presets)) presets = [];
+    const safeId = String(preset.id || '').replace(/[^a-zA-Z0-9_-]/g, '');
+    if (!safeId) return { success: false, error: 'Invalid preset id' };
+    preset.id = safeId;
+    if (preset.logoOverlay?.fileData) {
+      const rawExt = path.extname(preset.logoOverlay.fileName || '.png') || '.png';
+      const ext = rawExt.replace(/[^a-zA-Z0-9.]/g, '');
+      const safeName = `preset_logo_${safeId}${ext}`;
+      const dest = path.join(PRESETS_ASSETS, safeName);
+      if (!dest.startsWith(PRESETS_ASSETS)) return { success: false, error: 'Invalid path' };
+      const buf = Buffer.from(preset.logoOverlay.fileData, 'base64');
+      fs.writeFileSync(dest, buf);
+      preset.logoOverlay.savedPath = dest;
+      delete preset.logoOverlay.fileData;
+    } else if (preset.logoOverlay) {
+      delete preset.logoOverlay.savedPath;
+      const existing = presets.find(p => p.id === safeId);
+      if (existing?.logoOverlay?.savedPath) preset.logoOverlay.savedPath = existing.logoOverlay.savedPath;
+    }
+    const idx = presets.findIndex(p => p.id === safeId);
+    if (idx >= 0) presets[idx] = preset;
+    else presets.push(preset);
+    fs.writeFileSync(PRESETS_FILE, JSON.stringify(presets, null, 2));
+    return { success: true };
+  } catch(e) { return { success: false, error: e.message }; }
+});
+
+ipcMain.handle('delete-preset', (_, id) => {
+  try {
+    let presets = [];
+    try { if (fs.existsSync(PRESETS_FILE)) presets = JSON.parse(fs.readFileSync(PRESETS_FILE, 'utf8')); } catch(_) {}
+    const preset = presets.find(p => p.id === id);
+    if (preset?.logoOverlay?.savedPath) {
+      const resolved = path.resolve(preset.logoOverlay.savedPath);
+      if (resolved.startsWith(PRESETS_ASSETS)) {
+        try { fs.unlinkSync(resolved); } catch(_) {}
+      }
+    }
+    presets = presets.filter(p => p.id !== id);
+    fs.writeFileSync(PRESETS_FILE, JSON.stringify(presets, null, 2));
+    return { success: true };
+  } catch(e) { return { success: false, error: e.message }; }
 });
 
 // Show native error dialog for unsupported media formats
