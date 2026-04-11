@@ -145,6 +145,9 @@ mark.help-mark{background:rgba(201,168,76,.18);color:var(--gold-b);padding:0 2px
       <div class="nav-item" data-section="songs"><span class="nav-icon">🎵</span> Song Manager</div>
       <div class="nav-item" data-section="presentations"><span class="nav-icon">🖼</span> Presentation Editor</div>
       <div class="nav-item" data-section="themes"><span class="nav-icon">🎨</span> Themes</div>
+      <div class="nav-item" data-section="background"><span class="nav-icon">🌄</span> Background</div>
+      <div class="nav-item" data-section="logo-overlay"><span class="nav-icon">🏷</span> Logo Overlay</div>
+      <div class="nav-item" data-section="presets"><span class="nav-icon">☆</span> Presets</div>
       <div class="nav-item" data-section="sermon-notes"><span class="nav-icon">📝</span> Sermon Notes</div>
       <div class="nav-item" data-section="sermon-history"><span class="nav-icon">📜</span> Sermon History</div>
       <div class="nav-item" data-section="countdown-timer"><span class="nav-icon">⏱</span> Countdown Timer</div>
@@ -641,12 +644,45 @@ mark.help-mark{background:rgba(201,168,76,.18);color:var(--gold-b);padding:0 2px
       <p class="lead">The Schedule panel (middle column) lets you build a service order and stage multiple items in advance — verses, songs, media, and presentations.</p>
 
       <h2>Adding to the Schedule</h2>
+      <p>There are several ways to add items to the schedule:</p>
       <ul>
-        <li>Click <strong>+ Queue</strong> on any verse in Bible Search or AI Detections</li>
-        <li>Drag songs from the Song Library tab into the schedule</li>
-        <li>Drag media or presentations from their library tabs</li>
-        <li>Items can be reordered by dragging within the schedule</li>
-        <li>Right-click any item to remove it or move it up/down</li>
+        <li>Click the <strong>+</strong> button on any verse in Bible Search or AI Detections</li>
+        <li>Click <strong>+📋</strong> on any song in the Songs tab to add it to the schedule</li>
+        <li>Click <strong>+</strong> on any media item in the Media tab</li>
+        <li>Click <strong>+ Schedule</strong> on any presentation in the Presentations tab</li>
+      </ul>
+
+      <h2>Drag & Drop</h2>
+      <p>You can drag content directly from the content panels into the schedule:</p>
+      <ul>
+        <li><strong>Bible verses</strong> — Drag any verse row from the Bible Search results and drop it onto the schedule</li>
+        <li><strong>Songs</strong> — Drag a song from the Songs tab into the schedule</li>
+        <li><strong>Media</strong> — Drag images, videos, or audio from the Media tab into the schedule</li>
+      </ul>
+      <p>When you drop an item onto an existing schedule item or section header, the new item is inserted directly below the drop target. If you drop onto the empty area at the bottom of the schedule, the item is appended to the end.</p>
+      <p>A gold highlight indicator shows where the item will be placed as you drag over the schedule.</p>
+
+      <h2>Reordering Items</h2>
+      <p>Items already in the schedule can be rearranged by dragging:</p>
+      <ul>
+        <li>Grab the dotted drag handle on the left edge of any schedule item</li>
+        <li>Drag it up or down to a new position</li>
+        <li>Release to drop it in place — the currently active item index is tracked automatically</li>
+      </ul>
+
+      <h2>Section Headers</h2>
+      <p>Organise your service order with section dividers:</p>
+      <ul>
+        <li>Click the <strong>§</strong> button in the Schedule panel header to add a section divider</li>
+        <li>Type a label (e.g. "Worship", "Sermon", "Announcements") directly into the section header</li>
+        <li>Section headers are visual dividers — they are skipped when navigating with arrow keys</li>
+        <li>You can drag and drop content onto a section header to insert it below that section</li>
+      </ul>
+
+      <h2>Deleting Items</h2>
+      <ul>
+        <li>Click the <strong>✕</strong> button on any schedule item to remove it</li>
+        <li>Songs and media can also be deleted from their library tabs using the <strong>🗑</strong> button — a confirmation dialog will appear before deletion</li>
       </ul>
 
       <h2>Schedule Item Types</h2>
@@ -658,9 +694,25 @@ mark.help-mark{background:rgba(201,168,76,.18);color:var(--gold-b);padding:0 2px
         <li><strong>Presentations</strong> — Custom slide decks from the Presentation Editor</li>
       </ul>
 
+      <h2>Auto-Play</h2>
+      <p>The <strong>Auto</strong> button in the Schedule panel header lets you auto-play through all schedule items hands-free:</p>
+      <ul>
+        <li>Click <strong>▶ Auto</strong> to start — the button turns red and shows <strong>⏹ Stop</strong></li>
+        <li>Each item type has a different hold time:
+          <ul>
+            <li><strong>Images</strong> — 5 seconds</li>
+            <li><strong>Bible verses</strong> — 8 seconds</li>
+            <li><strong>Songs</strong> — 10 seconds per slide</li>
+            <li><strong>Videos / Audio</strong> — Waits for the media to finish playing</li>
+          </ul>
+        </li>
+        <li>Click <strong>⏹ Stop</strong> at any time to halt auto-play</li>
+        <li>A toast notification appears when auto-play finishes the last item</li>
+      </ul>
+
       <h2>Presenting from Schedule</h2>
       <ul>
-        <li>Click <strong>Present</strong> on any schedule item to present it</li>
+        <li>Click any schedule item to present it in Program Preview</li>
         <li>Press <span class="kbd">→</span> / <span class="kbd">↓</span> to go to the next item</li>
         <li>Press <span class="kbd">←</span> / <span class="kbd">↑</span> to go to the previous item</li>
         <li>Press <span class="kbd">Enter</span> to push the current preview to Live</li>
@@ -828,6 +880,135 @@ mark.help-mark{background:rgba(201,168,76,.18);color:var(--gold-b);padding:0 2px
 
       <h2>Deleting a Theme</h2>
       <p>Select a custom theme in the sidebar. A delete button appears next to the rename field. Click it and confirm to delete. Built-in themes cannot be deleted.</p>
+    </div>
+
+    <!-- ═══════════════════════════════════════════════════════════════════ -->
+    <!-- BACKGROUND -->
+    <!-- ═══════════════════════════════════════════════════════════════════ -->
+    <div class="section" id="sec-background" data-topics="display themes output">
+      <h1>Background</h1>
+      <p class="lead">Set a persistent background image or video that appears behind all projected content — scripture, songs, and presentations.</p>
+
+      <h2>Setting a Background</h2>
+      <div class="steps">
+        <div class="step"><div class="step-num">1</div><div class="step-body"><div class="step-title">Open the Live Display panel</div><div class="step-desc">The Live Display panel is on the right side of the main window. Look for the <strong>BG</strong> button in the panel header.</div></div></div>
+        <div class="step"><div class="step-num">2</div><div class="step-body"><div class="step-title">Click BG</div><div class="step-desc">Click the <strong>BG</strong> button to open a file picker. Select an image or video from your media library to use as the persistent background.</div></div></div>
+        <div class="step"><div class="step-num">3</div><div class="step-body"><div class="step-title">Background appears on projection</div><div class="step-desc">Once set, the background appears behind all content on the projection screen. Scripture and song text will display on top of this background.</div></div></div>
+      </div>
+
+      <h2>Clearing the Background</h2>
+      <p>Click the <strong>BG</strong> button again and choose to clear/remove the background, or select a different image or video to replace it.</p>
+
+      <h2>Background vs Media</h2>
+      <p>There is an important distinction between a <strong>background</strong> and <strong>presenting media</strong>:</p>
+      <ul>
+        <li><strong>Background</strong> — Persists behind all content. Scripture and songs overlay on top of it. It stays until you explicitly clear it.</li>
+        <li><strong>Presenting media</strong> — A one-time display of an image or video. When you present a different item, the media changes.</li>
+      </ul>
+
+      <div class="tip">
+        <div class="tip-icon">💡</div>
+        <div class="tip-text"><strong>Save with Presets:</strong> Your background setting is saved as part of <a href="#" onclick="showSection('presets');return false" style="color:var(--gold)">Presets</a>, so you can quickly switch between different service looks including their backgrounds.</div>
+      </div>
+    </div>
+
+    <!-- ═══════════════════════════════════════════════════════════════════ -->
+    <!-- LOGO OVERLAY -->
+    <!-- ═══════════════════════════════════════════════════════════════════ -->
+    <div class="section" id="sec-logo-overlay" data-topics="display output themes">
+      <h1>Logo Overlay</h1>
+      <p class="lead">Add your church's logo as a persistent overlay on the projection screen — it appears on top of all content including backgrounds, scripture, songs, and media.</p>
+
+      <h2>Adding a Logo</h2>
+      <div class="steps">
+        <div class="step"><div class="step-num">1</div><div class="step-body"><div class="step-title">Click LOGO in the Live Display panel</div><div class="step-desc">Look for the <strong>LOGO</strong> button in the Live Display panel header (top-right area). Click it to open the logo settings.</div></div></div>
+        <div class="step"><div class="step-num">2</div><div class="step-body"><div class="step-title">Upload your logo image</div><div class="step-desc">Click <strong>Choose Logo</strong> to select a PNG or image file from your computer. Transparent PNG files work best — the transparent areas will show the content behind them.</div></div></div>
+        <div class="step"><div class="step-num">3</div><div class="step-body"><div class="step-title">Position your logo</div><div class="step-desc">Choose from preset positions: <strong>Top-Left</strong>, <strong>Top-Right</strong>, <strong>Bottom-Left</strong>, <strong>Bottom-Right</strong>, <strong>Center</strong>, or <strong>Drag</strong> for custom placement.</div></div></div>
+      </div>
+
+      <h2>Logo Controls</h2>
+      <ul>
+        <li><strong>Position</strong> — Choose a corner, center, or drag freely to any position on the projection screen</li>
+        <li><strong>Size</strong> — Adjust the logo size using the size slider</li>
+        <li><strong>Opacity</strong> — Control the logo's transparency with the opacity slider — useful for a subtle watermark effect</li>
+        <li><strong>Show / Hide</strong> — Toggle the logo visibility on or off without removing it</li>
+      </ul>
+
+      <h2>Custom Drag Positioning</h2>
+      <p>When the position is set to <strong>Drag</strong>, you can freely move and resize the logo on the projection window:</p>
+      <ul>
+        <li>Click and drag the logo to reposition it anywhere on the screen</li>
+        <li>Use the corner handle to resize the logo</li>
+        <li>The position and size are saved and sync back to the controller</li>
+      </ul>
+
+      <div class="tip">
+        <div class="tip-icon">💡</div>
+        <div class="tip-text"><strong>Save with Presets:</strong> Logo settings (image, position, size, opacity, visibility) are all saved as part of <a href="#" onclick="showSection('presets');return false" style="color:var(--gold)">Presets</a>. Switch between different logo configurations for different services or events.</div>
+      </div>
+
+      <div class="tip">
+        <div class="tip-icon">💡</div>
+        <div class="tip-text"><strong>Best format:</strong> Use a <strong>transparent PNG</strong> for your logo so it blends seamlessly over any background or content.</div>
+      </div>
+    </div>
+
+    <!-- ═══════════════════════════════════════════════════════════════════ -->
+    <!-- PRESETS -->
+    <!-- ═══════════════════════════════════════════════════════════════════ -->
+    <div class="section" id="sec-presets" data-topics="display themes output service">
+      <h1>Presets</h1>
+      <p class="lead">Save and load named configurations of your entire service look — background, logo, themes, schedule, and settings — so you can switch between different setups instantly.</p>
+
+      <h2>What a Preset Saves</h2>
+      <p>Each preset captures:</p>
+      <ul>
+        <li><strong>Background</strong> — The current background image or video</li>
+        <li><strong>Logo Overlay</strong> — Logo image, position, size, opacity, and visibility</li>
+        <li><strong>Themes</strong> — Scripture theme, song theme, and presentation theme selections</li>
+        <li><strong>Schedule</strong> — The entire service order including all items and the schedule name</li>
+        <li><strong>Settings</strong> — All application preferences (API keys are excluded for security)</li>
+      </ul>
+
+      <h2>Saving a Preset</h2>
+      <div class="steps">
+        <div class="step"><div class="step-num">1</div><div class="step-body"><div class="step-title">Set up your service look</div><div class="step-desc">Configure your background, logo, themes, and schedule the way you want them.</div></div></div>
+        <div class="step"><div class="step-num">2</div><div class="step-body"><div class="step-title">Click the star button</div><div class="step-desc">Click the <strong>☆</strong> button in the Live Display panel header. A preset popup appears.</div></div></div>
+        <div class="step"><div class="step-num">3</div><div class="step-body"><div class="step-title">Click Save Current</div><div class="step-desc">Click <strong>Save Current</strong> in the preset popup. Enter a name for your preset (e.g. "Sunday Morning", "Youth Night", "Christmas Service").</div></div></div>
+        <div class="step"><div class="step-num">4</div><div class="step-body"><div class="step-title">Confirm the save</div><div class="step-desc">Click <strong>Save</strong> to store the preset. It will now appear in your preset list.</div></div></div>
+      </div>
+
+      <h2>Loading a Preset</h2>
+      <ul>
+        <li>Click the <strong>☆</strong> button to open the preset popup</li>
+        <li>Click any preset name to load it immediately</li>
+        <li>All saved settings — background, logo, themes, schedule, and preferences — are restored</li>
+      </ul>
+
+      <h2>Managing Presets</h2>
+      <p>Open <strong>File → Manage Presets</strong> or click <strong>Manage</strong> in the preset popup to open the Manage Presets window:</p>
+      <ul>
+        <li><strong>Load</strong> — Click the load button to apply a preset</li>
+        <li><strong>Delete</strong> — Click the delete button, then confirm to permanently remove the preset</li>
+      </ul>
+
+      <h2>Accessing Presets from the Menu</h2>
+      <p>Presets are also available from the <strong>File</strong> menu:</p>
+      <ul>
+        <li><strong>File → Save Preset</strong> — Save the current configuration as a new preset</li>
+        <li><strong>File → Load Preset</strong> — Choose from your saved presets to load</li>
+        <li><strong>File → Manage Presets</strong> — Open the full preset manager</li>
+      </ul>
+
+      <div class="tip">
+        <div class="tip-icon">💡</div>
+        <div class="tip-text"><strong>Ideal for recurring services:</strong> Save a preset for each type of service your church runs — Sunday morning, evening service, youth night, holiday events. Before each service, load the appropriate preset and everything is configured instantly.</div>
+      </div>
+
+      <div class="tip">
+        <div class="tip-icon">💡</div>
+        <div class="tip-text"><strong>Security note:</strong> API keys are never stored in presets. When you load a preset, your current API key and sensitive credentials are preserved.</div>
+      </div>
     </div>
 
     <!-- ═══════════════════════════════════════════════════════════════════ -->
