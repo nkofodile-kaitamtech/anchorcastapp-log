@@ -1672,7 +1672,7 @@
       <button class="icon-btn remove" onclick="closeSavePresetDialog()">✕</button>
     </div>
     <div class="modal-body" style="padding:16px">
-      <div style="font-size:12px;color:var(--text-dim);margin-bottom:12px">Save the current Background and Logo Overlay settings as a named preset you can load later.</div>
+      <div style="font-size:12px;color:var(--text-dim);margin-bottom:12px">Save your complete setup — schedule, preferences, theme, background, and logo overlay — as a named preset you can load anytime.</div>
       <div class="form-group">
         <label class="form-label">Preset Name</label>
         <input class="form-input" id="presetNameInput" type="text" placeholder="e.g. Sunday Service, Youth Night…" autofocus>
@@ -1680,6 +1680,9 @@
       <div style="margin-top:8px;font-size:11px;color:var(--text-dim)">
         <div>This preset will save:</div>
         <ul style="margin:4px 0 0 16px;padding:0">
+          <li id="presetSaveSettingsInfo">Settings: <em>all preferences</em></li>
+          <li id="presetSaveThemeInfo">Theme: <em>none</em></li>
+          <li id="presetSaveScheduleInfo">Schedule: <em>none</em></li>
           <li id="presetSaveBgInfo">Background: <em>none</em></li>
           <li id="presetSaveLogoInfo">Logo Overlay: <em>none</em></li>
         </ul>

@@ -10821,6 +10821,9 @@ async function _refreshPresetList() {
     const info = document.createElement('span');
     info.style.cssText = 'font-size:9px;color:var(--text-dim);white-space:nowrap';
     const parts = [];
+    if (p.settings) parts.push('Set');
+    if (p.theme) parts.push('Thm');
+    if (p.schedule?.items?.length) parts.push('Sch');
     if (p.bgMediaId) parts.push('BG');
     if (p.logoOverlay?.src || p.logoOverlay?.savedPath) parts.push('Logo');
     info.textContent = parts.join('+') || 'empty';
@@ -10842,13 +10845,29 @@ function savePresetDialog() {
   overlay.classList.add('show');
   const inp = document.getElementById('presetNameInput');
   if (inp) { inp.value = ''; inp.focus(); }
+  const settingsInfo = document.getElementById('presetSaveSettingsInfo');
+  if (settingsInfo) settingsInfo.innerHTML = 'Settings: <strong>all current preferences</strong>';
+  const themeInfo = document.getElementById('presetSaveThemeInfo');
+  if (themeInfo) {
+    const themeId = State.currentTheme || 'sanctuary';
+    themeInfo.innerHTML = 'Theme: <strong>' + themeId + '</strong>';
+  }
+  const schedInfo = document.getElementById('presetSaveScheduleInfo');
+  if (schedInfo) {
+    const items = (State.queue || []).filter(q => q.type !== 'section');
+    if (items.length > 0) {
+      schedInfo.innerHTML = 'Schedule: <strong>' + (State.scheduleName || 'Untitled') + '</strong> (' + items.length + ' items)';
+    } else {
+      schedInfo.innerHTML = 'Schedule: <em>empty (will clear schedule on load)</em>';
+    }
+  }
   const bgInfo = document.getElementById('presetSaveBgInfo');
-  const logoInfo = document.getElementById('presetSaveLogoInfo');
   if (bgInfo) {
     const bgId = State.settings?.logoMediaId;
     const bgItem = bgId ? State.media.find(m => m.id === bgId) : null;
     bgInfo.innerHTML = 'Background: ' + (bgItem ? `<strong>${bgItem.name || bgItem.fileName}</strong>` : '<em>none</em>');
   }
+  const logoInfo = document.getElementById('presetSaveLogoInfo');
   if (logoInfo) {
     const lo = State._logoOverlay;
     logoInfo.innerHTML = 'Logo Overlay: ' + (lo?.src ? `<strong>${lo.fileName || 'image'}</strong> (${lo.sizePct || 15}%, ${lo.opacity || 100}% opacity)` : '<em>none</em>');
@@ -10864,11 +10883,21 @@ async function confirmSavePreset() {
   const nameInput = document.getElementById('presetNameInput');
   const name = (nameInput?.value || '').trim();
   if (!name) { toast('Please enter a preset name'); if (nameInput) nameInput.focus(); return; }
+  const settingsSnapshot = State.settings ? JSON.parse(JSON.stringify(State.settings)) : {};
+  delete settingsSnapshot.apiKey;
   const preset = {
     id: 'preset_' + Date.now() + '_' + Math.random().toString(36).substr(2, 6),
     name,
     createdAt: Date.now(),
     bgMediaId: State.settings?.logoMediaId || null,
+    schedule: {
+      name: State.scheduleName || null,
+      items: JSON.parse(JSON.stringify(State.queue || [])),
+    },
+    settings: settingsSnapshot,
+    theme: State.currentTheme || null,
+    songTheme: State.currentSongTheme || null,
+    presTheme: State.currentPresTheme || null,
   };
   const lo = State._logoOverlay;
   if (lo?.src) {
@@ -10917,13 +10946,41 @@ async function confirmSavePreset() {
 
 async function loadPreset(preset) {
   if (!preset) return;
+  const loaded = [];
+
+  if (preset.settings && typeof preset.settings === 'object') {
+    const saved = JSON.parse(JSON.stringify(preset.settings));
+    delete saved.apiKey;
+    const currentKey = State.settings?.apiKey;
+    Object.assign(State.settings, saved);
+    if (currentKey) State.settings.apiKey = currentKey;
+    applySettings(State.settings);
+    await _saveSettings();
+    loaded.push('Settings');
+  }
+
+  if (preset.theme) {
+    if (typeof setTheme === 'function') setTheme(preset.theme);
+    loaded.push('Theme');
+  }
+  if (preset.songTheme) State.currentSongTheme = preset.songTheme;
+  if (preset.presTheme) State.currentPresTheme = preset.presTheme;
+
+  if (preset.schedule) {
+    State.queue = Array.isArray(preset.schedule.items) ? JSON.parse(JSON.stringify(preset.schedule.items)) : [];
+    State.scheduleName = preset.schedule.name || null;
+    if (typeof renderQueue === 'function') renderQueue();
+    if (typeof updateScheduleNameBar === 'function') updateScheduleNameBar();
+    loaded.push('Schedule' + (preset.schedule.name ? ` "${preset.schedule.name}"` : ''));
+  }
+
   if (preset.bgMediaId) {
     const item = State.media.find(m => m.id === preset.bgMediaId);
     if (item) {
       State.settings.logoMediaId = item.id;
       await _saveSettings();
       _updateBgLogoBtnState();
-      toast('Background set from preset');
+      loaded.push('Background');
     } else {
       toast('Background media not found in library');
     }
@@ -10934,6 +10991,7 @@ async function loadPreset(preset) {
       _updateBgLogoBtnState();
     }
   }
+
   if (preset.logoOverlay) {
     const lo = preset.logoOverlay;
     let src = lo.src || '';
@@ -10958,7 +11016,7 @@ async function loadPreset(preset) {
     };
     _sendLogoOverlay();
     _updateLogoOverlayControls();
-    toast('Logo overlay loaded from preset');
+    loaded.push('Logo Overlay');
   } else {
     if (State._logoOverlay?.src) {
       State._logoOverlay = { src: '', visible: false, sizePct: 15, opacity: 100, position: 'top-right' };
@@ -10966,6 +11024,8 @@ async function loadPreset(preset) {
       _updateLogoOverlayControls();
     }
   }
+
+  toast('Preset loaded: ' + (loaded.length ? loaded.join(', ') : preset.name));
 }
 
 async function openManagePresets() {
@@ -11001,8 +11061,11 @@ async function _refreshManagePresetsList() {
     const meta = document.createElement('div');
     meta.style.cssText = 'font-size:10px;color:var(--text-dim);margin-top:2px';
     const parts = [];
-    if (p.bgMediaId) parts.push('Background');
-    if (p.logoOverlay?.savedPath || p.logoOverlay?.src) parts.push('Logo Overlay');
+    if (p.settings) parts.push('Settings');
+    if (p.theme) parts.push('Theme');
+    if (p.schedule?.items?.length) parts.push('Schedule (' + p.schedule.items.filter(i => i.type !== 'section').length + ')');
+    if (p.bgMediaId) parts.push('BG');
+    if (p.logoOverlay?.savedPath || p.logoOverlay?.src) parts.push('Logo');
     meta.textContent = parts.join(' + ') || 'Empty preset';
     if (p.createdAt) meta.textContent += ' \u2022 ' + new Date(p.createdAt).toLocaleDateString();
     info.appendChild(nameEl);

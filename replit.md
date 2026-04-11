@@ -119,7 +119,8 @@ All four manager pages include `electron-shim.js` and have full web-mode support
   - ☆ button in Live Display panel header → inline preset popup (list + Save Current)
   - File menu → Save Preset / Load Preset / Manage Presets
   - Manage Presets modal (load/delete with inline confirmation)
-- **Preset data**: `{ id, name, createdAt, bgMediaId, logoOverlay: { fileName, savedPath, position, sizePct, opacity, visible, xPct, yPct } }`
+- **Preset data**: `{ id, name, createdAt, bgMediaId, logoOverlay: { fileName, savedPath, position, sizePct, opacity, visible, xPct, yPct }, schedule: { name, items }, settings: { ...allPreferences }, theme, songTheme, presTheme }`
+- **Settings safety**: API key is never saved in presets; on load, the current API key is preserved
 - **IPC**: `get-presets`, `save-preset`, `delete-preset` (Electron); `/api/presets` GET/POST, `/api/presets/delete` POST (web)
 - **Security**: Preset IDs sanitized (alphanumeric + underscore/hyphen only); file write/delete constrained to PRESETS_ASSETS directory; client-provided `savedPath` is stripped and never trusted
 - **Logo file persistence**: On save, logo overlay image is read as base64, sent to backend, written to `PresetAssets/preset_logo_{id}.{ext}`. On load, Electron uses `file://` path; web mode uses `/preset-assets/` static route
