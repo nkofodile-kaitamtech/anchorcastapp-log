@@ -10790,6 +10790,114 @@ function _updateLogoOverlayControls() {
   });
 }
 
+// ── Auto-Play Schedule ─────────────────────────────────────────────────────
+
+let _autoPlayActive = false;
+let _autoPlayTimer = null;
+const AUTO_PLAY_IMAGE_HOLD = 5000;
+const AUTO_PLAY_VERSE_HOLD = 8000;
+const AUTO_PLAY_SONG_HOLD = 10000;
+
+function toggleAutoPlay() {
+  if (_autoPlayActive) stopAutoPlay();
+  else startAutoPlay();
+}
+
+function startAutoPlay() {
+  const realItems = (State.queue || []).filter(q => q.type !== 'section');
+  if (realItems.length === 0) { toast('Schedule is empty'); return; }
+  _autoPlayActive = true;
+  _updateAutoPlayBtn();
+  toast('▶ Auto-play started');
+  const firstRealIdx = State.queue.findIndex(q => q.type !== 'section');
+  if (firstRealIdx >= 0) {
+    presentQueueItem(State.queue[firstRealIdx], firstRealIdx);
+    _scheduleAutoAdvance(State.queue[firstRealIdx]);
+  }
+}
+
+function stopAutoPlay() {
+  _autoPlayActive = false;
+  if (_autoPlayTimer) { clearTimeout(_autoPlayTimer); _autoPlayTimer = null; }
+  _updateAutoPlayBtn();
+  _cleanupAutoPlayMediaListeners();
+  toast('⏹ Auto-play stopped');
+}
+
+function _updateAutoPlayBtn() {
+  const btn = document.getElementById('autoPlayBtn');
+  if (!btn) return;
+  if (_autoPlayActive) {
+    btn.textContent = '⏹ Stop';
+    btn.style.color = '#ff6b6b';
+    btn.style.background = 'rgba(255,107,107,.12)';
+    btn.style.borderColor = 'rgba(255,107,107,.3)';
+  } else {
+    btn.textContent = '▶ Auto';
+    btn.style.color = '';
+    btn.style.background = '';
+    btn.style.borderColor = '';
+  }
+}
+
+function _scheduleAutoAdvance(item) {
+  if (!_autoPlayActive) return;
+  if (_autoPlayTimer) { clearTimeout(_autoPlayTimer); _autoPlayTimer = null; }
+  _cleanupAutoPlayMediaListeners();
+
+  if (item.type === 'media') {
+    const mediaItem = (State.media || []).find(m => String(m.id) === String(item.mediaId));
+    if (mediaItem && (mediaItem.type === 'video' || mediaItem.type === 'audio')) {
+      _waitForMediaEnd();
+      return;
+    }
+    _autoPlayTimer = setTimeout(_autoAdvance, AUTO_PLAY_IMAGE_HOLD);
+  } else if (item.type === 'song' || item.type === 'song-slide') {
+    _autoPlayTimer = setTimeout(_autoAdvance, AUTO_PLAY_SONG_HOLD);
+  } else if (item.type === 'presentation') {
+    _autoPlayTimer = setTimeout(_autoAdvance, AUTO_PLAY_IMAGE_HOLD);
+  } else {
+    _autoPlayTimer = setTimeout(_autoAdvance, AUTO_PLAY_VERSE_HOLD);
+  }
+}
+
+let _autoPlayMediaEndHandler = null;
+function _waitForMediaEnd() {
+  const liveDisplay = document.getElementById('liveDisplay');
+  if (!liveDisplay) { _autoPlayTimer = setTimeout(_autoAdvance, AUTO_PLAY_IMAGE_HOLD); return; }
+  const mediaEl = liveDisplay.querySelector('video, audio');
+  if (!mediaEl) { _autoPlayTimer = setTimeout(_autoAdvance, AUTO_PLAY_IMAGE_HOLD); return; }
+  mediaEl.loop = false;
+  _autoPlayMediaEndHandler = () => {
+    _autoPlayMediaEndHandler = null;
+    if (_autoPlayActive) _autoAdvance();
+  };
+  mediaEl.addEventListener('ended', _autoPlayMediaEndHandler, { once: true });
+}
+
+function _cleanupAutoPlayMediaListeners() {
+  if (_autoPlayMediaEndHandler) {
+    const liveDisplay = document.getElementById('liveDisplay');
+    const mediaEl = liveDisplay?.querySelector('video, audio');
+    if (mediaEl) mediaEl.removeEventListener('ended', _autoPlayMediaEndHandler);
+    _autoPlayMediaEndHandler = null;
+  }
+}
+
+function _autoAdvance() {
+  if (!_autoPlayActive) return;
+  const currentIdx = State.currentQueueIdx ?? -1;
+  let nextIdx = currentIdx + 1;
+  while (nextIdx < State.queue.length && State.queue[nextIdx].type === 'section') nextIdx++;
+  if (nextIdx >= State.queue.length) {
+    stopAutoPlay();
+    toast('Auto-play finished — end of schedule');
+    return;
+  }
+  presentQueueItem(State.queue[nextIdx], nextIdx);
+  _scheduleAutoAdvance(State.queue[nextIdx]);
+}
+
 // ── Preset System ──────────────────────────────────────────────────────────
 
 function togglePresetPopup() {
